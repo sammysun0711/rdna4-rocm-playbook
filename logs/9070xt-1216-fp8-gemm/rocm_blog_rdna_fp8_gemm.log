@@ -1,0 +1,25 @@
+Device: AMD Radeon RX 9070 XT (gfx1201)
+=== M=8192 N=8192 K=8192 ===
+   hipBLASLt                             4.7055 ms    233.66 TFLOPS  (reference)
+   128x96 k64 2x2 1buf                   4.8979 ms    224.49 TFLOPS   17.5 KB  PASS
+   256x256 k64 4x4 1buf                  4.6428 ms    236.82 TFLOPS   40.0 KB  PASS
+   256x160 k128 4x2 1buf                 4.3451 ms    253.05 TFLOPS   58.5 KB  PASS
+   192x192 k128 2x4 1buf                 4.2669 ms    257.69 TFLOPS   54.0 KB  PASS
+=== M=8192 N=28672 K=8192 ===
+   hipBLASLt                            16.7167 ms    230.21 TFLOPS  (reference)
+   128x96 k64 2x2 1buf                  17.4755 ms    220.21 TFLOPS   17.5 KB  PASS
+   256x256 k64 4x4 1buf                 16.1203 ms    238.72 TFLOPS   40.0 KB  PASS
+   256x160 k128 4x2 1buf                15.0852 ms    255.10 TFLOPS   58.5 KB  PASS
+   192x192 k128 2x4 1buf                14.9589 ms    257.26 TFLOPS   54.0 KB  PASS
+=== M=8192 N=10240 K=8192 ===
+   hipBLASLt                             5.9506 ms    230.97 TFLOPS  (reference)
+   128x96 k64 2x2 1buf                   6.1269 ms    224.32 TFLOPS   17.5 KB  PASS
+   256x256 k64 4x4 1buf                  5.7968 ms    237.09 TFLOPS   40.0 KB  PASS
+   256x160 k128 4x2 1buf                 5.3939 ms    254.80 TFLOPS   58.5 KB  PASS
+   192x192 k128 2x4 1buf                 5.3574 ms    256.54 TFLOPS   54.0 KB  PASS
+=== M=3072 N=4096 K=8192 ===
+   hipBLASLt                             1.1988 ms    171.98 TFLOPS  (reference)
+   128x96 k64 2x2 1buf                   0.9792 ms    210.53 TFLOPS   17.5 KB  PASS
+   256x256 k64 4x4 1buf                  0.9118 ms    226.10 TFLOPS   40.0 KB  PASS
+   256x160 k128 4x2 1buf                 0.8414 ms    245.02 TFLOPS   58.5 KB  PASS
+   192x192 k128 2x4 1buf                 0.8693 ms    237.16 TFLOPS   54.0 KB  PASS

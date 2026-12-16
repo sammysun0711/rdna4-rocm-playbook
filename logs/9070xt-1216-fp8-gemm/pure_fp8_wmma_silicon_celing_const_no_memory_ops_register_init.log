@@ -1,0 +1,19 @@
+=== Pure FP8 WMMA (constant 1.0, zero memory ops, operands stay strictly inside on-chip VGPR registers) ===
+  Const Run 27: 34.698 ms | 386.82 TFLOPS
+  Const Run 28: 34.653 ms | 387.32 TFLOPS
+  Const Run 29: 34.284 ms | 391.49 TFLOPS
+  Const Run 30: 34.223 ms | 392.19 TFLOPS
+  Const Run 31: 34.268 ms | 391.67 TFLOPS
+  Const Run 32: 34.283 ms | 391.50 TFLOPS
+  Const Run 33: 34.248 ms | 391.90 TFLOPS
+  Const Run 34: 34.233 ms | 392.07 TFLOPS
+
+=== Pure FP8 WMMA (random FP8, zero memory ops, operands stay strictly inside on-chip VGPR registers) ===
+  Rand  Run 27: 40.102 ms | 334.69 TFLOPS
+  Rand  Run 28: 40.102 ms | 334.69 TFLOPS
+  Rand  Run 29: 40.102 ms | 334.69 TFLOPS
+  Rand  Run 30: 40.077 ms | 334.90 TFLOPS
+  Rand  Run 31: 40.090 ms | 334.79 TFLOPS
+  Rand  Run 32: 40.106 ms | 334.65 TFLOPS
+  Rand  Run 33: 40.094 ms | 334.76 TFLOPS
+  Rand  Run 34: 40.069 ms | 334.97 TFLOPS
