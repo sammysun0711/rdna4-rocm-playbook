@@ -139,19 +139,25 @@ t0 = time.time()
 cur_phase = ["IDLE (pre)"]
 cur_kernel = [None]
 records = []
+smi_errors = []
 stop_flag = False
 
 def monitor_loop():
     while not stop_flag:
         dt = time.time() - t0
+        phase_before = cur_phase[0]
+        kernel_before = cur_kernel[0]
         try:
             m = query_smi()
+            # Discard kernel label if phase/kernel transitioned while query_smi() was executing
+            phase_after = cur_phase[0]
+            kernel_after = cur_kernel[0]
             m["t"] = dt
-            m["phase"] = cur_phase[0]
-            m["kernel"] = cur_kernel[0]
+            m["phase"] = phase_before
+            m["kernel"] = kernel_before if (phase_before == phase_after and kernel_before == kernel_after) else None
             records.append(m)
-        except Exception:
-            pass
+        except Exception as exc:
+            smi_errors.append(str(exc))
         time.sleep(interval)
 
 th = threading.Thread(target=monitor_loop, daemon=True)
@@ -217,6 +223,9 @@ th.join()
 
 if rc != 0:
     raise SystemExit(f"Benchmark exited with code {rc}")
+if not records:
+    err_detail = f" (last error: {smi_errors[-1]})" if smi_errors else ""
+    raise SystemExit(f"Telemetry capture failed: 0 amd-smi samples collected{err_detail}")
 
 # Aggregate telemetry per (shape, kernel) timed interval, with fallback to per-shape
 by_shape = {}
@@ -261,8 +270,8 @@ md.append("| Shape | Best Kernel | Slots | Mean TFLOPS | Med TFLOPS | p10–p90 
 md.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 
 for sh, best in best_by_shape.items():
-    # Prefer samples collected strictly during the winning kernel's timed interval
-    srecs = by_shape_kernel.get((sh, best["kernel"])) or by_shape.get(sh, [])
+    # Use only samples collected strictly during the winning kernel's timed interval (no cross-config fallback)
+    srecs = by_shape_kernel.get((sh, best["kernel"]), [])
     # Filter to active compute samples (>=150 W) so hipMalloc/init pauses don't skew SCLK/Power
     active_srecs = [r for r in srecs if r["power"] is not None and r["power"] >= 150.0] or srecs
     sclks = [r["sclk"] for r in active_srecs if r["sclk"] is not None]
@@ -322,9 +331,16 @@ if active_recs:
     md.append("")
     md.append("## 4. Key Telemetry Takeaways")
     md.append("")
-    md.append(f"- **Observed Socket Power:** Active samples ranged **{min(all_pwr):.0f}–{max(all_pwr):.0f} W** (median **{statistics.median(all_pwr):.0f} W**); `amd-smi` throttle status reported `{', '.join(all_thr)}`.")
-    md.append(f"- **Sustained Clocks & Voltage:** Active SCLK ranged **{min(all_sclk):.0f}–{max(all_sclk):.0f} MHz** (median **{statistics.median(all_sclk):.0f} MHz**) at `V_gfx` **{min(all_volt):.0f}–{max(all_volt):.0f} mV**.")
-    md.append(f"- **Thermal Envelope:** Peak Hotspot reached **{max(all_hot):.0f} °C** and Peak Memory reached **{max(all_mem):.0f} °C**.")
+    if all_pwr:
+        thr_str = f"; `amd-smi` throttle status reported `{', '.join(all_thr)}`" if all_thr else ""
+        md.append(f"- **Observed Socket Power:** Active samples ranged **{min(all_pwr):.0f}–{max(all_pwr):.0f} W** (median **{statistics.median(all_pwr):.0f} W**){thr_str}.")
+    if all_sclk:
+        volt_str = f" at `V_gfx` **{min(all_volt):.0f}–{max(all_volt):.0f} mV**" if all_volt else ""
+        md.append(f"- **Sustained Clocks & Voltage:** Active SCLK ranged **{min(all_sclk):.0f}–{max(all_sclk):.0f} MHz** (median **{statistics.median(all_sclk):.0f} MHz**){volt_str}.")
+    if all_hot or all_mem:
+        hot_str = f"**{max(all_hot):.0f} °C**" if all_hot else "`N/A`"
+        mem_str = f"**{max(all_mem):.0f} °C**" if all_mem else "`N/A`"
+        md.append(f"- **Thermal Envelope:** Peak Hotspot reached {hot_str} and Peak Memory reached {mem_str}.")
 
 os.makedirs(os.path.dirname(os.path.abspath(out_md)), exist_ok=True)
 with open(out_md, "w") as f:
