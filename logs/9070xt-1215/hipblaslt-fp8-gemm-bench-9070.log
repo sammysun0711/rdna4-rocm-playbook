@@ -1,0 +1,235 @@
+~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 8129 -n 8192 -k 8192 --iters 500
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,hipblaslt-Gflops,hipblaslt-GB/s,us
+    T,N,0,1,8129,8192,8192,1,8192,66592768,0,8192,67108864,8129,66592768,8129,66592768,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,134782,30.7053,8094.96
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --rotating 512 --initialization trig_float --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Fatal glibc error: malloc.c:4376 (_int_malloc): assertion failed: (unsigned long) (size) >= (unsigned long) (nb)
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    T,N,0,1,16384,16384,8192,1,8192,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,146935,25.0569,29931.9
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    T,N,0,1,16384,16384,8192,1,8192,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,146756,25.0264,29968.4
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,8192,1,16384,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,204860,34.9348,21468.6
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB T --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,T,0,1,16384,16384,8192,1,16384,134217728,0,16384,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,199230,33.9747,22075.3
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --swizzleA --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+For swizzle-A, problem type must be FP16 or BF16 or FP8 TN
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --swizzleA --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+For swizzle-A, problem type must be FP16 or BF16 or FP8 TN
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --swizzleB --rotating 512 --cold_iters 80
+Option --swizzleB is not defined.
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500 --swizzleA --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+For swizzle-A, problem type must be FP16 or BF16 or FP8 TN
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500  --rotating 512 --initialization trig_float --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Fatal glibc error: malloc.c:4376 (_int_malloc): assertion failed: (unsigned long) (size) >= (unsigned long) (nb)
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,8192,1,16384,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,205124,34.9798,21440.9
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    T,N,0,1,16384,16384,8192,1,8192,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,146337,24.9549,30054.2
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,8192,1,16384,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,203535,34.7089,21608.3
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 16384 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 1024 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,16384,1,16384,268435456,0,16384,268435456,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,149494,16.9955,58838.9
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 32768 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 1536 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,32768,1,16384,536870912,0,32768,536870912,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,140552,11.9842,125165
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA T --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 32768 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 1536 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    T,N,0,1,16384,16384,32768,1,32768,536870912,0,32768,536870912,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,67731.5,5.77514,259734
+free(): invalid pointer
+Aborted (core dumped)
+root@9070xt:~/workspace/hipBLASLt/build/clients/staging# ./hipblaslt-bench --api_method c --precision f8_r --a_type f8_r --b_type f8_r --c_type bf16_r --d_type bf16_r --compute_type f32_r  --compute_input_typeA f8_r --compute_input_typeB f8_r --transA N --transB N --alpha 1 --beta 0 -m 16384 -n 16384 -k 8192 --iters 500  --rotating 512 --cold_iters 80
+hipBLASLt version: 100500
+hipBLASLt git version: 8faffed0f
+Query device success: there are 2 devices. (Target device ID is 0)
+Device ID 0 : AMD Radeon RX 9070 XT gfx1201
+with 17.1 GB memory, max. SCLK 2460 MHz, max. MCLK 1258 MHz, compute capability 12.0
+maxGridDimX 2147483647, sharedMemPerBlock 65.5 KB, maxThreadsPerBlock 1024, warpSize 32
+
+WARNING: ROCm-SMI is fully deprecated as of ROCm 10.1 (https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.1-blog/README.html). Please switch to AMD-SMI (https://github.com/ROCm/amdsmi).
+Rotating buffer 512 MiB. Needed Size: 768 MiB. Needed block count: 1 (Capped to max iters: 500)
+Is supported 1 / Total solutions: 1
+[0]:transA,transB,grouped_gemm,batch_count,m,n,k,alpha,lda,stride_a,beta,ldb,stride_b,ldc,stride_c,ldd,stride_d,a_type,b_type,c_type,d_type,compute_type,scaleA,scaleB,scaleC,scaleD,amaxD,activation_type,bias_vector,bias_type,aux_type,rotating_buffer,hipblaslt-Gflops,hipblaslt-GB/s,us
+    N,N,0,1,16384,16384,8192,1,16384,134217728,0,8192,134217728,16384,268435456,16384,268435456,f8_r,f8_r,bf16_r,bf16_r,f32_r,0,0,0,0,0,none,0,bf16_r,bf16_r,512,202913,34.6028,21674.6
+free(): invalid pointer
+Aborted (core dumped)

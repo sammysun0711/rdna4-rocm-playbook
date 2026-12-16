@@ -1,0 +1,45 @@
+# Python cache & environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+build/
+dist/
+
+# ROCm / Torch / Triton / AITER build & JIT artifacts
+.cache/
+.triton/
+*.so
+*.hsaco
+*.o
+*.a
+core
+core.*
+
+# Model weights, installers & large binaries
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+*.iso
+*.deb
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Local scratch
+*.tmp

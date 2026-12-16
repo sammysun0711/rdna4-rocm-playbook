@@ -1,0 +1,1053 @@
+~/workspace/aiter# HIP_VISIBLE_DEVICES=0 CU_NUM=32 python3 op_tests/test_moe_2stage.py         -d bf16         -q 5         -a silu         -e 256         -k 8         -dim 2048,128 2048,256         -p t         -s f         -hip 0,0         -t 1 2 4 8 16 32 64 128 256 512 1024 2048         --stage2-bias f 2>&1 | tee qwen3.5-35b-fp8-moe.log
+
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_aiter_core.so
+[aiter] moe_2stage: route workspace capacity passed
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 1,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+W1215 08:27:00.020720    9387 queue_controller.cpp:221] [queue-intercept] replacing hsa_amd_queue_create queue with a system-memory InterceptQueue for agent 256832352; priority and CU mask from the descriptor are not preserved
+[aiter] import [module_moe_asm] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_moe_asm.so
+[aiter] merge tuned file under model_configs/ and configs/ /usr/local/lib/python3.14/dist-packages/aiter/configs/tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik2_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/minimax_m25_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_ds_v3.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_vl_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/gptoss_fp8fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/minimax_m3_a16w4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik3_a4w4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/gptoss_a16w4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_5_35b_fp8_ptpc_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/hunyuan3_fp8_per_tensor_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/dsv3_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_8_2400b_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_glm5_3_flash_gfx950.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_glm5_1.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_6_35b_a3b_fp8_tuned_fmoe_gfx1201.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/dsv41_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_glm5_3_flash_shared_gfx950.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik3_i4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3next_80b_fp8_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_glm5.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik3_a8w4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_minimax-m2_5.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/minimax_m3_fp8_ptpc_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_6_35b_a3b_bf16_tuned_fmoe_gfx1201.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik2_i4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/glm5_mxfp8_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/glm5_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/minimax_m3_mxfp8_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik2_fp8fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_5_397b_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/gptoss_fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/dsv4_fp8fp4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_qwen3_5_397b.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/k2_horizon_375b_bf16_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/glm47_fp8_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_5_397b_fp8_ptpc_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/qwen3_235b_bf16_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/mimo_v2_5_pro_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/glm5_ptpc_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_fmoe_qwen3_235b.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/kimik3_a16w4_tuned_fmoe.csv:/usr/local/lib/python3.14/dist-packages/aiter/configs/model_configs/minimax_m3_fp4_tuned_fmoe.csv
+[aiter] [fused_moe] duplicate tuned rows after disabling act_type in /tmp/aiter_configs/tuned_fmoe.csv; keeping first match for 85 rows
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] import [module_moe_sorting_opus] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_moe_sorting_opus.so
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] import [module_quant] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_quant.so
+[aiter] import [module_moe_ck2stages_f8_f8_preshuffle_on_b16_silu_per_1x128_mulWeightStage2] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_moe_ck2stages_f8_f8_preshuffle_on_b16_silu_per_1x128_mulWeightStage2.so
+[aiter] type hints mismatch, override to --> ck_moe_stage1(hidden_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, sorted_token_ids: torch.Tensor, sorted_expert_ids: torch.Tensor, num_valid_ids: torch.Tensor, out: torch.Tensor, topk: int, kernelName: str = None, w1_scale: Optional[torch.Tensor] = None, a1_scale: Optional[torch.Tensor] = None, block_m: Optional[int] = 32, sorted_weights: Optional[torch.Tensor] = None, quant_type: int = 0, activation: int = 0, splitk: Optional[int] = 1, non_temporal_load: bool = False, dst_type: Optional[str] = None, is_shuffled: bool = True) -> None
+[aiter] type hints mismatch, override to --> ck_moe_stage2(inter_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, sorted_token_ids: torch.Tensor, sorted_expert_ids: torch.Tensor, num_valid_ids: torch.Tensor, out: torch.Tensor, topk: int, kernelName: str = None, w2_scale: Optional[torch.Tensor] = None, a2_scale: Optional[torch.Tensor] = None, block_m: Optional[int] = 32, sorted_weights: Optional[torch.Tensor] = None, quant_type: int = 0, activation: int = 0, splitk: Optional[int] = 1, non_temporal_load: bool = False, dst_type: Optional[str] = None, is_shuffled: bool = True) -> None
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   50.69 us,     0.25 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([1, 2048])
+           tensor([  229.,  -376.,  -760., -1152.,  -440., -2976.,  -596.,  1480.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([1, 2048])
+           tensor([  224.,  -392.,  -736., -1176.,  -432., -2944.,  -608.,  1464.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 5., 16., 24., 24.,  8., 32., 12., 16.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:128.0, delta details: 15.5% (318 of 2048) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 2,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   62.13 us,     0.41 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([2, 2048])
+           tensor([-2656.,  -404., -1168.,  1808., -5568.,  1720.,  -748.,  3648.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([2, 2048])
+           tensor([-2624.,  -396., -1184.,  1784., -5504.,  1696.,  -728.,  3696.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([32.,  8., 16., 24., 64., 24., 20., 48.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.0% (613 of 4096) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 4,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 4, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 4, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:00 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   71.93 us,     0.70 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([4, 2048])
+           tensor([  964.0000, -1144.0000,  1832.0000,   168.0000,    25.8750, -8896.0000,
+        -5408.0000,  2176.0000], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([4, 2048])
+           tensor([  944., -1128.,  1808.,   180.,    28., -9024., -5344.,  2208.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 20.0000,  16.0000,  24.0000,  12.0000,   2.1250, 128.0000,  64.0000,
+         32.0000], device='cuda:0', dtype=torch.bfloat16)
+[aiter] -->max abs delta:128.0, delta details: 15.2% (1242 of 8192) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 8,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 8, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 8, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   89.17 us,     1.13 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([8, 2048])
+           tensor([ 2040.0000,   -17.7500,   716.0000, -2880.0000,  2480.0000,   -47.5000,
+         1168.0000,   352.0000], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([8, 2048])
+           tensor([ 2016.,    -8.,   700., -2848.,  2544.,   -69.,  1184.,   336.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([24.0000,  9.7500, 16.0000, 32.0000, 64.0000, 21.5000, 16.0000, 16.0000],
+       device='cuda:0', dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 16.2% (2652 of 16384) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 16,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 16, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 16, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  144.72 us,     1.39 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([16, 2048])
+           tensor([ 1864.,  2640.,  -560., -5056.,   908.,   800.,  1576.,  2096.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([16, 2048])
+           tensor([ 1840.,  2672.,  -536., -4960.,   896.,   792.,  1552.,  2128.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([24., 32., 24., 96., 12.,  8., 24., 32.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:192.0, delta details: 16.2% (5303 of 32768) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 32,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 32, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 32, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  242.34 us,     1.66 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([32, 2048])
+           tensor([-3664.,  1416.,   564.,  1496.,  -243.,  1360., -1024.,  -356.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([32, 2048])
+           tensor([-3616.,  1440.,   576.,  1464.,  -260.,  1336., -1040.,  -360.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([48., 24., 12., 32., 17., 24., 16.,  4.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 15.7% (10318 of 65536) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 64,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 64, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 64, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  314.82 us,     2.56 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([64, 2048])
+           tensor([  374., -3008., -8000., -2832.,   672.,  -492., -3664.,  -207.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([64, 2048])
+           tensor([  368., -2976., -8096., -2800.,   664.,  -508., -3712.,  -204.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 6., 32., 96., 32.,  8., 16., 48.,  3.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.9% (20809 of 131072) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 128,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 128, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 128, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:01 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  390.89 us,     4.12 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([128, 2048])
+           tensor([ 1312.,   892., -2736.,   576.,  -462.,   174.,   640.,  -141.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([128, 2048])
+           tensor([ 1328.,   880., -2784.,   596.,  -450.,   172.,   600.,  -144.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([16., 12., 48., 20., 12.,  2., 40.,  3.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.8% (41505 of 262144) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 256,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 256, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 256, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  542.23 us,     5.94 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([256, 2048])
+           tensor([ 1304., -3168.,   388.,  -217.,    61.,   712., 11200., -2112.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([256, 2048])
+           tensor([ 1328., -3136.,   376.,  -212.,    68.,   732., 11072., -2080.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 24.,  32.,  12.,   5.,   7.,  20., 128.,  32.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.9% (83432 of 524288) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 512,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 512, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 512, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  836.90 us,     7.70 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([512, 2048])
+           tensor([ -55.7500,  600.0000,  848.0000, -310.0000, 4960.0000, 1848.0000,
+        -624.0000, 3024.0000], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([512, 2048])
+           tensor([ -64.,  592.,  860., -288., 5024., 1824., -608., 3056.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 8.2500,  8.0000, 12.0000, 22.0000, 64.0000, 24.0000, 16.0000, 32.0000],
+       device='cuda:0', dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.7% (165146 of 1048576) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 1024,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] run_1stage = False, xbf16 = False, ksplit = 0 q_type = QuantType.per_1x128 block_m = 64 use_nt = True, estimated_m_per_expert = 32
+[aiter] [fused_moe] using 2stage default for ('gfx1201', 32, 1024, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] run_1stage = False, xbf16 = False, ksplit = 0 q_type = QuantType.per_1x128 block_m = 64 use_nt = True, estimated_m_per_expert = 32
+[aiter] [fused_moe] using 2stage default for ('gfx1201', 32, 1024, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages: 1514.47 us,     8.51 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([1024, 2048])
+           tensor([  358., -1096.,   380., -1520.,  1176.,  -364.,   254., -1336.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([1024, 2048])
+           tensor([  348., -1072.,   376., -1536.,  1192.,  -372.,   266., -1296.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([10., 24.,  4., 16., 16.,  8., 12., 40.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 15.8% (330631 of 2097152) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 2048,
+                  model_dim                    = 2048,
+                  inter_dim                    = 128,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2048, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2048, 2048, 128, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:02 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages: 2587.63 us,     9.96 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([2048, 2048])
+           tensor([ -560.,   260., -3024.,   157.,  -247., 10432., -1296.,  1488.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([2048, 2048])
+           tensor([ -584.,   280., -2992.,   140.,  -264., 10304., -1312.,  1512.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 24.,  20.,  32.,  17.,  17., 128.,  16.,  24.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 15.8% (661851 of 4194304) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 1,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   50.54 us,     0.50 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([1, 2048])
+           tensor([-1496.,  1688.,  -916.,  -744.,  1352.,  -500., -1832.,  5056.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([1, 2048])
+           tensor([-1520.,  1664.,  -896.,  -736.,  1376.,  -512., -1872.,  5120.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([24., 24., 20.,  8., 24., 12., 40., 64.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 16.5% (338 of 2048) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 2,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 2, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   58.52 us,     0.86 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([2, 2048])
+           tensor([ -4928.,  -1432.,    612.,   -732., -11200.,   1328.,   -266.,  -1368.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([2, 2048])
+           tensor([ -4864.,  -1416.,    640.,   -724., -11072.,   1312.,   -276.,  -1384.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 64.,  16.,  28.,   8., 128.,  16.,  10.,  16.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.5% (634 of 4096) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 4,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 4, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 4, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:   93.78 us,     1.07 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([4, 2048])
+           tensor([ -600.0000, -6432.0000, -2672.0000, -1032.0000, -2864.0000,  1256.0000,
+          844.0000,    26.2500], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([4, 2048])
+           tensor([ -608., -6336., -2752., -1008., -2896.,  1224.,   856.,    40.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 8.0000, 96.0000, 80.0000, 24.0000, 32.0000, 32.0000, 12.0000, 13.7500],
+       device='cuda:0', dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 14.7% (1206 of 8192) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 8,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 8, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_128x16x128x128_1x2_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 8, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  168.50 us,     1.19 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([8, 2048])
+           tensor([-4080., -6080.,  -233., -2096.,  -832., -1264.,  1536.,  2008.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([8, 2048])
+           tensor([-4128., -6144.,  -256., -2208.,  -816., -1296.,  1520.,  1984.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 48.,  64.,  23., 112.,  16.,  32.,  16.,  24.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 15.9% (2603 of 16384) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 16,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 16, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 16, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:03 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  297.01 us,     1.36 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([16, 2048])
+           tensor([ 155.,  908., -972., -184.,  470., -356.,  -99., 5056.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([16, 2048])
+           tensor([ 160.,  888., -960., -224.,  516., -376.,  -80., 5120.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([ 5., 20., 12., 40., 46., 20., 19., 64.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 15.8% (5164 of 32768) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 32,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 32, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 32, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  433.64 us,     1.86 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([32, 2048])
+           tensor([ 1344.0000,  -708.0000,  -229.0000,  1136.0000, -5024.0000,   716.0000,
+          -31.5000, -1632.0000], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([32, 2048])
+           tensor([ 1376.,  -688.,  -224.,  1120., -4928.,   704.,   -32., -1608.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([32.0000, 20.0000,  5.0000, 16.0000, 96.0000, 12.0000,  0.5000, 24.0000],
+       device='cuda:0', dtype=torch.bfloat16)
+[aiter] -->max abs delta:256.0, delta details: 16.1% (10570 of 65536) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 64,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 64, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 64, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  585.99 us,     2.75 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([64, 2048])
+           tensor([ 5504.0000,  -608.0000,  2544.0000,  5440.0000,  4736.0000,   -74.5000,
+         5856.0000, -1400.0000], device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([64, 2048])
+           tensor([ 5568.0000,  -600.0000,  2576.0000,  5504.0000,  4800.0000,   -78.5000,
+         5920.0000, -1384.0000], device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([64.,  8., 32., 64., 64.,  4., 64., 16.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:384.0, delta details: 15.9% (20851 of 131072) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 128,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 128, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 128, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  673.89 us,     4.78 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([128, 2048])
+           tensor([-2464.,  -800.,  1488., -3616.,  2880.,   -86.,   820.,  -454.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([128, 2048])
+           tensor([-2496.,  -768.,  1504., -3712.,  2848.,  -128.,   848.,  -464.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([32., 32., 16., 96., 32., 42., 28., 10.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.8% (41414 of 262144) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 256,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 256, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x32x128x128_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 256, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:04 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages:  774.66 us,     8.32 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([256, 2048])
+           tensor([-3072., -1488.,   912., -1224.,  6112.,   924., -2288.,   494.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([256, 2048])
+           tensor([-3104., -1472.,   928., -1248.,  6176.,   888., -2320.,   488.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([32., 16., 16., 24., 64., 36., 32.,  6.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.9% (83314 of 524288) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 512,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 512, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 512, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages: 1058.45 us,    12.17 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([512, 2048])
+           tensor([ -476.,   668.,   760., -1184.,  -260., -2688.,  5728.,  2688.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([512, 2048])
+           tensor([ -496.,   652.,   768., -1216.,  -264., -2656.,  5664.,  2656.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([20., 16.,  8., 32.,  4., 32., 64., 32.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.9% (166274 of 1048576) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 1024,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1024, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] [fused_moe] using 2stage (kernelName1='moe_ck2stages_gemm1_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight0_silu_F8_F8_B16', kernelName2='moe_ck2stages_gemm2_256x16x128x256_1x4_MulABScaleExpertWeightA8W8blkscale_v1_Nswizzle0_Quant4_MulRoutedWeight1_F8_F8_B16') for ('gfx1201', 32, 1024, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages: 1646.48 us,    15.65 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([1024, 2048])
+           tensor([ 3952., -2512.,  2656.,  -258., -1512., -2752., -2544.,  -294.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([1024, 2048])
+           tensor([ 3904., -2480.,  2688.,  -240., -1472., -2784., -2512.,  -280.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([48., 32., 32., 18., 40., 32., 32., 14.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.8% (330818 of 2097152) elements
+[aiter] 
+calling test_fmoe(dtype                        = torch.bfloat16,
+                  token                        = 2048,
+                  model_dim                    = 2048,
+                  inter_dim                    = 256,
+                  E                            = 256,
+                  topk                         = 8,
+                  actType                      = ActivationType.Silu,
+                  gateMode                     = separated,
+                  qType                        = QuantType.per_128x128,
+                  AQDType                      = torch.float8_e4m3fn,
+                  WQDType                      = torch.float8_e4m3fn,
+                  use_g1u1                     = True,
+                  doweight_stage1              = False,
+                  strict_accuracy              = False,
+                  check_aot_cache              = False,
+                  swiglu_limit                 = None,
+                  disable_stage2_bias          = True,
+                  kernel_bench                 = False,
+                  ref_dtype                    = bf16,
+                  hidden_pad                   = 0,
+                  intermediate_pad             = 0,
+                  preshuffle                   = True,
+                  beta                         = None,
+                  linear_beta                  = None)
+[aiter] run_1stage = False, xbf16 = False, ksplit = 0 q_type = QuantType.per_1x128 block_m = 64 use_nt = False, estimated_m_per_expert = 64
+[aiter] [fused_moe] using 2stage default for ('gfx1201', 32, 2048, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+[aiter] run_1stage = False, xbf16 = False, ksplit = 0 q_type = QuantType.per_1x128 block_m = 64 use_nt = False, estimated_m_per_expert = 64
+[aiter] [fused_moe] using 2stage default for ('gfx1201', 32, 2048, 2048, 256, 256, 8, <ActivationType.Silu: 0>, 'torch.bfloat16', 'torch.float8_e4m3fn', 'torch.float8_e4m3fn', 'QuantType.per_1x128', True, False) 
+/usr/local/lib/python3.14/dist-packages/torch/profiler/profiler.py:341: FutureWarning: with_modules is deprecated and will be removed in a future release. It only collects data for TorchScript models, which are themselves deprecated, and does nothing in eager mode. Use with_stack=True, which records nn.Module events for eager models.
+  self.profiler = prof.profile(
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-15 08:27:05 9387:9387 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[aiter] ck_moe_2stages: 3099.21 us,    16.63 tflops......(quant:torch.float8_e4m3fn)[checkAllclose atol=0.01 rtol=0.01 [31mfailed![0m]
+    a    : torch.Size([2048, 2048])
+           tensor([-5440., -3360.,  1176., -2528.,  2960., -2896., -2160.,  -225.],
+       device='cuda:0', dtype=torch.bfloat16)
+    b    : torch.Size([2048, 2048])
+           tensor([-5376., -3408.,  1216., -2560.,  2992., -2864., -2128.,  -236.],
+       device='cuda:0', dtype=torch.bfloat16)
+    delta:
+           tensor([64., 48., 40., 32., 32., 32., 32., 11.], device='cuda:0',
+       dtype=torch.bfloat16)
+[aiter] -->max abs delta:512.0, delta details: 15.8% (664494 of 4194304) elements
+[aiter] moe_2stage: scanned 24 cases, recorded 24 results (skipped 0)
+[aiter] moe_2stage summary (markdown):
+| dtype          |   token |   model_dim |   inter_dim |   E |   topk |   actType | gateMode   |   qType | AQDType             | WQDType             | use_g1u1   | doweight_stage1   | strict_accuracy   | check_aot_cache   | swiglu_limit   | disable_stage2_bias   | kernel_bench   | ref_dtype   |   hidden_pad |   intermediate_pad | preshuffle   | beta   | linear_beta   |        us |   logits_diff | model   |
+|:---------------|--------:|------------:|------------:|----:|-------:|----------:|:-----------|--------:|:--------------------|:--------------------|:-----------|:------------------|:------------------|:------------------|:---------------|:----------------------|:---------------|:------------|-------------:|-------------------:|:-------------|:-------|:--------------|----------:|--------------:|:--------|
+| torch.bfloat16 |       1 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   50.6853 |   9.53656e-06 | legacy  |
+| torch.bfloat16 |       2 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   62.1258 |   8.77363e-06 | legacy  |
+| torch.bfloat16 |       4 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   71.9263 |   9.0908e-06  | legacy  |
+| torch.bfloat16 |       8 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   89.1657 |   9.95643e-06 | legacy  |
+| torch.bfloat16 |      16 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  144.716  |   9.4506e-06  | legacy  |
+| torch.bfloat16 |      32 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  242.336  |   9.31998e-06 | legacy  |
+| torch.bfloat16 |      64 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  314.817  |   9.39425e-06 | legacy  |
+| torch.bfloat16 |     128 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  390.887  |   9.50291e-06 | legacy  |
+| torch.bfloat16 |     256 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  542.228  |   9.32208e-06 | legacy  |
+| torch.bfloat16 |     512 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  836.901  |   9.45549e-06 | legacy  |
+| torch.bfloat16 |    1024 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               | 1514.47   |   9.35717e-06 | legacy  |
+| torch.bfloat16 |    2048 |        2048 |         128 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               | 2587.63   |   9.39842e-06 | legacy  |
+| torch.bfloat16 |       1 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   50.5355 |   9.65091e-06 | legacy  |
+| torch.bfloat16 |       2 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   58.5155 |   1.02536e-05 | legacy  |
+| torch.bfloat16 |       4 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |   93.7758 |   9.10269e-06 | legacy  |
+| torch.bfloat16 |       8 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  168.497  |   9.16894e-06 | legacy  |
+| torch.bfloat16 |      16 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  297.008  |   9.65826e-06 | legacy  |
+| torch.bfloat16 |      32 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  433.638  |   9.62782e-06 | legacy  |
+| torch.bfloat16 |      64 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  585.989  |   9.46948e-06 | legacy  |
+| torch.bfloat16 |     128 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  673.889  |   9.34483e-06 | legacy  |
+| torch.bfloat16 |     256 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               |  774.66   |   9.40165e-06 | legacy  |
+| torch.bfloat16 |     512 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               | 1058.45   |   9.39126e-06 | legacy  |
+| torch.bfloat16 |    1024 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               | 1646.48   |   9.40211e-06 | legacy  |
+| torch.bfloat16 |    2048 |        2048 |         256 | 256 |      8 |         0 | separated  |       5 | torch.float8_e4m3fn | torch.float8_e4m3fn | True       | False             | False             | False             |                | True                  | False          | bf16        |            0 |                  0 | True         |        |               | 3099.21   |   9.3989e-06  | legacy  |
