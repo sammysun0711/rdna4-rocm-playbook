@@ -1,5 +1,5 @@
 [aiter] import [module_aiter_core] under /usr/local/lib/python3.14/dist-packages/aiter/jit/module_aiter_core.so
-W1216 08:14:04.164544   64174 queue_controller.cpp:221] [queue-intercept] replacing hsa_amd_queue_create queue with a system-memory InterceptQueue for agent 996703680; priority and CU mask from the descriptor are not preserved
-aiter Triton gemm_a8w8 4096x4096x4096 | slots= 8 ( 512 MiB) | cold=80 iters=200 |  0.636 ms | 215.94 TFLOPS | ('CLK: 831 MHz', 'SOCKET_POWER: 67 W')
-aiter Triton gemm_a8w8 8192x8192x8192 | slots= 2 ( 512 MiB) | cold=80 iters=100 |  5.077 ms | 216.55 TFLOPS | ('CLK: 2367 MHz', 'SOCKET_POWER: 316 W')
-aiter Triton gemm_a8w8 16384x16384x8192 | slots= 2 (1536 MiB) | cold=80 iters= 50 | 19.565 ms | 224.80 TFLOPS | ('CLK: 2324 MHz', 'SOCKET_POWER: 316 W')
+W1216 10:48:35.975048   88554 queue_controller.cpp:221] [queue-intercept] replacing hsa_amd_queue_create queue with a system-memory InterceptQueue for agent 1209387472; priority and CU mask from the descriptor are not preserved
+aiter Triton gemm_a8w8 4096x4096x4096 | slots= 8 ( 512 MiB) | cold=80 iters=2000 |  0.663 ms | 207.28 TFLOPS | SCLK=2431 MHz, Power=319 W (n=4)
+aiter Triton gemm_a8w8 8192x8192x8192 | slots= 2 ( 512 MiB) | cold=80 iters= 250 |  5.039 ms | 218.19 TFLOPS | SCLK=2261 MHz, Power=294 W (n=4)
+aiter Triton gemm_a8w8 16384x16384x8192 | slots= 2 (1536 MiB) | cold=80 iters=  80 | 19.459 ms | 226.01 TFLOPS | SCLK=2315 MHz, Power=309 W (n=6)

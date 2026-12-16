@@ -336,6 +336,8 @@ double bench_rotating(
     (void)hipDeviceSynchronize();
 
     // 1. Back-to-back aggregate timing (matches hipblaslt-bench methodology)
+    printf("[BEGIN_KERNEL] %s\n", name);
+    fflush(stdout);
     hipEvent_t s, e;
     (void)hipEventCreate(&s);
     (void)hipEventCreate(&e);
@@ -348,6 +350,8 @@ double bench_rotating(
     }
     (void)hipEventRecord(e);
     (void)hipEventSynchronize(e);
+    printf("[END_KERNEL] %s\n", name);
+    fflush(stdout);
     float total_ms = 0.f;
     (void)hipEventElapsedTime(&total_ms, s, e);
     double mean_ms = total_ms / (double)iters;
@@ -424,6 +428,7 @@ int main(int argc, char** argv) {
         (void)hipMemcpy(hC.data(), dC, M * N * 2, hipMemcpyDeviceToHost);
 
         float max_err = 0.f, max_rel = 0.f;
+        int non_finite = 0;
         for (int i = 0; i < 32; ++i)
             for (int j = 0; j < 32; ++j) {
                 int r = (i * 17) % M, c = (j * 23) % N;
@@ -431,13 +436,20 @@ int main(int argc, char** argv) {
                 for (int k = 0; k < K; ++k) ref += e4m3_to_f32(hA[r * K + k]) * e4m3_to_f32(hB[c * K + k]);
                 ref *= hsa[r] * hsb[c];
                 float got = bf16_to_f32(hC[r * N + c]);
+                if (!std::isfinite(got) || !std::isfinite(ref)) {
+                    non_finite++;
+                    continue;
+                }
                 float err = fabsf(got - ref);
                 max_err = fmaxf(max_err, err);
                 if (fabsf(ref) > 1.0f) max_rel = fmaxf(max_rel, err / fabsf(ref));
             }
-        printf("Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=%.6f, max_rel_err=%.6f %s\n",
-               max_err, max_rel, max_rel < 0.01f ? "PASS" : "FAIL");
+        bool pass = (non_finite == 0) && (max_rel < 0.01f);
+        printf("Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=%.6f, max_rel_err=%.6f, non_finite=%d %s\n",
+               max_err, max_rel, non_finite, pass ? "PASS" : "FAIL");
+        fflush(stdout);
         (void)hipFree(dA); (void)hipFree(dB); (void)hipFree(dB_shuf); (void)hipFree(dsa); (void)hipFree(dsb); (void)hipFree(dC);
+        if (!pass) return 1;
     }
 
     // 2. Rotating-buffer benchmark matching hipblaslt-bench (--rotating, --cold_iters, --iters)
@@ -455,17 +467,21 @@ int main(int argc, char** argv) {
         size_t bytes_c = (size_t)M * N * 2;
         size_t problem_bytes = bytes_a + bytes_b + bytes_c;
         size_t rot_bytes = (size_t)rotating_mib * 1024ULL * 1024ULL;
-        int num_slots = (rotating_mib > 0) ? (int)((rot_bytes + problem_bytes - 1) / problem_bytes) : 1;
-        if (num_slots < min_slots) num_slots = min_slots;
-        // Cap total allocation to <= 6 GB so it safely fits in 16 GB VRAM
-        while (num_slots > 1 && (size_t)num_slots * problem_bytes > 6ULL * 1024 * 1024 * 1024) {
-            num_slots--;
+        int num_slots = 1;
+        if (rotating_mib > 0) {
+            num_slots = (int)((rot_bytes + problem_bytes - 1) / problem_bytes);
+            if (num_slots < min_slots) num_slots = min_slots;
+            // Cap total allocation to <= 6 GB so it safely fits in 16 GB VRAM
+            while (num_slots > 1 && (size_t)num_slots * problem_bytes > 6ULL * 1024 * 1024 * 1024) {
+                num_slots--;
+            }
         }
 
-        int iters = iters_override > 0 ? iters_override : ((M <= 4096) ? 500 : (M <= 8192 ? 200 : (K <= 8192 ? 150 : 60)));
+        int iters = iters_override > 0 ? iters_override : ((M <= 4096) ? 1000 : (M <= 8192 ? 200 : (K <= 8192 ? 150 : 60)));
         printf("\n=== Shape %dx%dx%d | problem=%.0f MiB | rotating=%d MiB => %d slots (total %.0f MiB) | cold=%d iters=%d ===\n",
                M, N, K, problem_bytes / (1024.0 * 1024.0), rotating_mib, num_slots,
                (num_slots * problem_bytes) / (1024.0 * 1024.0), cold_iters, iters);
+        fflush(stdout);
 
         uint8_t* dB_tmp = nullptr;
         (void)hipMalloc(&dB_tmp, bytes_b);

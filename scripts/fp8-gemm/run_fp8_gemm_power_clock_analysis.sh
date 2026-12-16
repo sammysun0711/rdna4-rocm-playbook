@@ -137,6 +137,7 @@ def get_gpu_name():
 gpu_name = get_gpu_name()
 t0 = time.time()
 cur_phase = ["IDLE (pre)"]
+cur_kernel = [None]
 records = []
 stop_flag = False
 
@@ -147,6 +148,7 @@ def monitor_loop():
             m = query_smi()
             m["t"] = dt
             m["phase"] = cur_phase[0]
+            m["kernel"] = cur_kernel[0]
             records.append(m)
         except Exception:
             pass
@@ -171,6 +173,12 @@ proc = subprocess.Popen(
 )
 for line in proc.stdout:
     line = line.rstrip()
+    if line.startswith("[BEGIN_KERNEL] "):
+        cur_kernel[0] = line[len("[BEGIN_KERNEL] "):].strip()
+        continue
+    elif line.startswith("[END_KERNEL] "):
+        cur_kernel[0] = None
+        continue
     print(line, flush=True)
     raw_lines.append(line)
     if line.startswith("Accuracy check"):
@@ -181,6 +189,7 @@ for line in proc.stdout:
             cur_shape = m.group(1)
             cur_prob = m.group(2).strip()
             cur_phase[0] = cur_shape
+            cur_kernel[0] = None
     elif cur_shape and "TFLOPS" in line and "slots=" in line:
         m = re.match(
             r"\s*(\S+\s+\S+)\s*\|\s*slots=\s*(\d+)\s*\|\s*mean\s+([\d.]+)\s+ms\s+\(([\d.]+)\s+TFLOPS\)\s*\|\s*med\s+([\d.]+)\s+ms\s+\(([\d.]+)\s+TFLOPS\)\s*\|\s*p10=([\d.]+)\s+p90=([\d.]+)",
@@ -209,13 +218,16 @@ th.join()
 if rc != 0:
     raise SystemExit(f"Benchmark exited with code {rc}")
 
-# Aggregate telemetry per shape
+# Aggregate telemetry per (shape, kernel) timed interval, with fallback to per-shape
 by_shape = {}
+by_shape_kernel = {}
 for r in records:
     sh = r["phase"]
     if sh.startswith("IDLE"):
         continue
     by_shape.setdefault(sh, []).append(r)
+    if r.get("kernel"):
+        by_shape_kernel.setdefault((sh, r["kernel"]), []).append(r)
 
 # Pick best kernel per shape
 best_by_shape = {}
@@ -249,7 +261,8 @@ md.append("| Shape | Best Kernel | Slots | Mean TFLOPS | Med TFLOPS | p10–p90 
 md.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 
 for sh, best in best_by_shape.items():
-    srecs = by_shape.get(sh, [])
+    # Prefer samples collected strictly during the winning kernel's timed interval
+    srecs = by_shape_kernel.get((sh, best["kernel"])) or by_shape.get(sh, [])
     # Filter to active compute samples (>=150 W) so hipMalloc/init pauses don't skew SCLK/Power
     active_srecs = [r for r in srecs if r["power"] is not None and r["power"] >= 150.0] or srecs
     sclks = [r["sclk"] for r in active_srecs if r["sclk"] is not None]
@@ -305,13 +318,15 @@ if active_recs:
     all_volt = [r["volt"] for r in active_recs if r["volt"] is not None]
     all_hot = [r["hotspot"] for r in active_recs if r["hotspot"] is not None]
     all_mem = [r["mem_t"] for r in active_recs if r["mem_t"] is not None]
+    all_thr = sorted({r["throttle"] for r in active_recs if r.get("throttle")})
     md.append("")
     md.append("## 4. Key Telemetry Takeaways")
     md.append("")
-    md.append(f"- **Power Cap Saturation:** Active socket power ranged **{min(all_pwr):.0f}–{max(all_pwr):.0f} W** (median **{statistics.median(all_pwr):.0f} W**), confirming the workload is strictly TBP power-limited rather than thermally throttled.")
+    md.append(f"- **Observed Socket Power:** Active samples ranged **{min(all_pwr):.0f}–{max(all_pwr):.0f} W** (median **{statistics.median(all_pwr):.0f} W**); `amd-smi` throttle status reported `{', '.join(all_thr)}`.")
     md.append(f"- **Sustained Clocks & Voltage:** Active SCLK ranged **{min(all_sclk):.0f}–{max(all_sclk):.0f} MHz** (median **{statistics.median(all_sclk):.0f} MHz**) at `V_gfx` **{min(all_volt):.0f}–{max(all_volt):.0f} mV**.")
     md.append(f"- **Thermal Envelope:** Peak Hotspot reached **{max(all_hot):.0f} °C** and Peak Memory reached **{max(all_mem):.0f} °C**.")
 
+os.makedirs(os.path.dirname(os.path.abspath(out_md)), exist_ok=True)
 with open(out_md, "w") as f:
     f.write("\n".join(md) + "\n")
 

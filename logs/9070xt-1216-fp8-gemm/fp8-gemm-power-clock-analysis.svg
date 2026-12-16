@@ -1,0 +1,563 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 1440" width="2200" height="1440">
+<rect x="0.0" y="0.0" width="2200.0" height="1440.0" fill="#F8FAFC" stroke="none" stroke-width="0"/>
+<rect x="0.0" y="0.0" width="2200.0" height="112.0" fill="#0F172A" stroke="none" stroke-width="0"/>
+<text x="40.0" y="50.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="31" font-weight="bold" fill="#FFFFFF" text-anchor="start">AMD Radeon RX 9070 XT (gfx1201) — 95.1s FP8 GEMM Power, Clock &amp; Thermal Time Series</text>
+<text x="40.0" y="88.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="normal" fill="#94A3B8" text-anchor="start">fp8_gemm_gfx1201 --rotating 512 --cold_iters 80 --min_slots 2  ·  amd-smi 0.5s telemetry  ·  5 shapes (4096³ → 16384²×32768)</text>
+<rect x="36.0" y="134.0" width="2128.0" height="440.0" rx="14" ry="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="58.0" y="170.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="bold" fill="#0F172A" text-anchor="start">1. Shader Core Clock (SCLK, MHz) &amp; Core Voltage (V_gfx, mV) — Per-Kernel Switching Visible in Real Time</text>
+<line x1="1520.0" y1="162.0" x2="1558.0" y2="162.0" stroke="#2563EB" stroke-width="4"/>
+<text x="1566.0" y="168.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#1E40AF" text-anchor="start">SCLK (MHz, left)</text>
+<line x1="1740.0" y1="162.0" x2="1778.0" y2="162.0" stroke="#7C3AED" stroke-width="4"/>
+<text x="1786.0" y="168.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#5B21B6" text-anchor="start">V_gfx (mV, right)</text>
+<line x1="1955.0" y1="162.0" x2="1993.0" y2="162.0" stroke="#DC2626" stroke-width="3" stroke-dasharray="6,4"/>
+<text x="2001.0" y="168.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="normal" fill="#DC2626" text-anchor="start">2460 MHz KFD</text>
+<rect x="155.0" y="192.0" width="0.0" height="344.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<rect x="155.0" y="192.0" width="33.3" height="344.0" fill="#EFF6FF" stroke="none" stroke-width="0"/>
+<rect x="188.3" y="192.0" width="100.0" height="344.0" fill="#F0FDF4" stroke="none" stroke-width="0"/>
+<line x1="188.3" y1="192.0" x2="188.3" y2="536.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="238.4" y="214.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">8192³</text>
+<text x="238.4" y="232.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">(249.0T)</text>
+<rect x="288.4" y="192.0" width="337.3" height="344.0" fill="#FFFBEB" stroke="none" stroke-width="0"/>
+<line x1="288.4" y1="192.0" x2="288.4" y2="536.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="457.0" y="214.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">16384²×8192</text>
+<text x="457.0" y="232.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">(258.5T)</text>
+<rect x="625.7" y="192.0" width="435.4" height="344.0" fill="#FDF2F8" stroke="none" stroke-width="0"/>
+<line x1="625.7" y1="192.0" x2="625.7" y2="536.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="843.4" y="214.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">16384²×16384</text>
+<text x="843.4" y="232.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">(254.4T)</text>
+<rect x="1061.1" y="192.0" width="904.2" height="344.0" fill="#F5F3FF" stroke="none" stroke-width="0"/>
+<line x1="1061.1" y1="192.0" x2="1061.1" y2="536.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="1513.2" y="214.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">16384²×32768</text>
+<text x="1513.2" y="232.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#334155" text-anchor="middle">(236.8T)</text>
+<rect x="1965.3" y="192.0" width="54.9" height="344.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<line x1="1965.3" y1="192.0" x2="1965.3" y2="536.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<line x1="155.0" y1="536.0" x2="2030.0" y2="536.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="541.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">0</text>
+<line x1="155.0" y1="472.3" x2="2030.0" y2="472.3" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="477.3" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">500</text>
+<line x1="155.0" y1="408.6" x2="2030.0" y2="408.6" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="413.6" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">1000</text>
+<line x1="155.0" y1="344.9" x2="2030.0" y2="344.9" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="349.9" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">1500</text>
+<line x1="155.0" y1="281.2" x2="2030.0" y2="281.2" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="286.2" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">2000</text>
+<line x1="155.0" y1="217.5" x2="2030.0" y2="217.5" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="222.5" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1E40AF" text-anchor="end">2500</text>
+<text x="2042.0" y="541.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#5B21B6" text-anchor="start">0 mV</text>
+<text x="2042.0" y="468.6" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#5B21B6" text-anchor="start">200 mV</text>
+<text x="2042.0" y="396.2" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#5B21B6" text-anchor="start">400 mV</text>
+<text x="2042.0" y="323.7" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#5B21B6" text-anchor="start">600 mV</text>
+<text x="2042.0" y="251.3" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#5B21B6" text-anchor="start">800 mV</text>
+<line x1="155.0" y1="222.6" x2="2030.0" y2="222.6" stroke="#EF4444" stroke-width="2" stroke-dasharray="8,6"/>
+<polyline points="155.0,302.8 176.6,397.7 188.3,242.3 221.7,238.3 255.0,241.6 288.4,245.6 323.7,238.7 357.0,244.9 390.4,246.3 423.7,247.0 457.0,251.4 490.4,251.0 525.7,251.7 559.0,255.0 592.4,255.4 625.7,255.0 659.1,224.6 692.4,232.2 725.7,232.9 759.1,232.9 794.4,232.9 827.7,249.6 861.1,249.6 894.4,249.6 927.8,249.2 961.1,253.9 994.4,253.6 1027.8,253.2 1061.1,253.2 1084.7,248.9 1094.5,211.6 1129.8,233.3 1161.1,233.6 1194.5,234.4 1227.8,234.7 1261.2,235.1 1294.5,234.7 1329.8,235.8 1363.2,235.1 1396.5,235.8 1429.8,250.7 1463.2,250.3 1496.5,250.3 1529.9,250.3 1563.2,250.3 1596.6,250.3 1629.9,250.3 1663.2,250.3 1696.6,251.0 1731.9,252.5 1763.3,252.1 1796.6,252.5 1829.9,252.1 1863.3,252.1 1898.6,252.5 1931.9,252.1 1965.3,252.5 1998.6,388.3 2020.2,477.7" fill="none" stroke="#8B5CF6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="302.8" r="2.5" fill="#8B5CF6"/>
+<circle cx="176.6" cy="397.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="188.3" cy="242.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="221.7" cy="238.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="255.0" cy="241.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="288.4" cy="245.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="323.7" cy="238.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="357.0" cy="244.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="390.4" cy="246.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="423.7" cy="247.0" r="2.5" fill="#8B5CF6"/>
+<circle cx="457.0" cy="251.4" r="2.5" fill="#8B5CF6"/>
+<circle cx="490.4" cy="251.0" r="2.5" fill="#8B5CF6"/>
+<circle cx="525.7" cy="251.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="559.0" cy="255.0" r="2.5" fill="#8B5CF6"/>
+<circle cx="592.4" cy="255.4" r="2.5" fill="#8B5CF6"/>
+<circle cx="625.7" cy="255.0" r="2.5" fill="#8B5CF6"/>
+<circle cx="659.1" cy="224.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="692.4" cy="232.2" r="2.5" fill="#8B5CF6"/>
+<circle cx="725.7" cy="232.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="759.1" cy="232.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="794.4" cy="232.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="827.7" cy="249.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="861.1" cy="249.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="894.4" cy="249.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="927.8" cy="249.2" r="2.5" fill="#8B5CF6"/>
+<circle cx="961.1" cy="253.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="994.4" cy="253.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="1027.8" cy="253.2" r="2.5" fill="#8B5CF6"/>
+<circle cx="1061.1" cy="253.2" r="2.5" fill="#8B5CF6"/>
+<circle cx="1084.7" cy="248.9" r="2.5" fill="#8B5CF6"/>
+<circle cx="1094.5" cy="211.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="1129.8" cy="233.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1161.1" cy="233.6" r="2.5" fill="#8B5CF6"/>
+<circle cx="1194.5" cy="234.4" r="2.5" fill="#8B5CF6"/>
+<circle cx="1227.8" cy="234.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="1261.2" cy="235.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1294.5" cy="234.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="1329.8" cy="235.8" r="2.5" fill="#8B5CF6"/>
+<circle cx="1363.2" cy="235.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1396.5" cy="235.8" r="2.5" fill="#8B5CF6"/>
+<circle cx="1429.8" cy="250.7" r="2.5" fill="#8B5CF6"/>
+<circle cx="1463.2" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1496.5" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1529.9" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1563.2" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1596.6" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1629.9" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1663.2" cy="250.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="1696.6" cy="251.0" r="2.5" fill="#8B5CF6"/>
+<circle cx="1731.9" cy="252.5" r="2.5" fill="#8B5CF6"/>
+<circle cx="1763.3" cy="252.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1796.6" cy="252.5" r="2.5" fill="#8B5CF6"/>
+<circle cx="1829.9" cy="252.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1863.3" cy="252.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1898.6" cy="252.5" r="2.5" fill="#8B5CF6"/>
+<circle cx="1931.9" cy="252.1" r="2.5" fill="#8B5CF6"/>
+<circle cx="1965.3" cy="252.5" r="2.5" fill="#8B5CF6"/>
+<circle cx="1998.6" cy="388.3" r="2.5" fill="#8B5CF6"/>
+<circle cx="2020.2" cy="477.7" r="2.5" fill="#8B5CF6"/>
+<polyline points="155.0,409.0 176.6,431.5 188.3,244.9 221.7,240.4 255.0,243.2 288.4,249.1 323.7,240.4 357.0,247.0 390.4,248.3 423.7,248.8 457.0,253.3 490.4,253.3 525.7,253.7 559.0,260.4 592.4,260.4 625.7,260.8 659.1,223.1 692.4,230.7 725.7,231.1 759.1,231.8 794.4,231.1 827.7,251.1 861.1,251.6 894.4,251.5 927.8,251.1 961.1,258.0 994.4,257.6 1027.8,257.4 1061.1,257.0 1084.7,252.9 1094.5,206.0 1129.8,231.1 1161.1,231.9 1194.5,233.2 1227.8,233.3 1261.2,233.9 1294.5,233.5 1329.8,235.1 1363.2,233.9 1396.5,234.2 1429.8,253.2 1463.2,253.3 1496.5,253.0 1529.9,253.4 1563.2,253.3 1596.6,253.4 1629.9,253.0 1663.2,253.3 1696.6,254.8 1731.9,256.7 1763.3,256.3 1796.6,256.6 1829.9,256.1 1863.3,256.5 1898.6,256.6 1931.9,256.6 1965.3,256.7 1998.6,430.1 2020.2,534.9" fill="none" stroke="#2563EB" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="409.0" r="3.2" fill="#2563EB"/>
+<circle cx="176.6" cy="431.5" r="3.2" fill="#2563EB"/>
+<circle cx="188.3" cy="244.9" r="3.2" fill="#2563EB"/>
+<circle cx="221.7" cy="240.4" r="3.2" fill="#2563EB"/>
+<circle cx="255.0" cy="243.2" r="3.2" fill="#2563EB"/>
+<circle cx="288.4" cy="249.1" r="3.2" fill="#2563EB"/>
+<circle cx="323.7" cy="240.4" r="3.2" fill="#2563EB"/>
+<circle cx="357.0" cy="247.0" r="3.2" fill="#2563EB"/>
+<circle cx="390.4" cy="248.3" r="3.2" fill="#2563EB"/>
+<circle cx="423.7" cy="248.8" r="3.2" fill="#2563EB"/>
+<circle cx="457.0" cy="253.3" r="3.2" fill="#2563EB"/>
+<circle cx="490.4" cy="253.3" r="3.2" fill="#2563EB"/>
+<circle cx="525.7" cy="253.7" r="3.2" fill="#2563EB"/>
+<circle cx="559.0" cy="260.4" r="3.2" fill="#2563EB"/>
+<circle cx="592.4" cy="260.4" r="3.2" fill="#2563EB"/>
+<circle cx="625.7" cy="260.8" r="3.2" fill="#2563EB"/>
+<circle cx="659.1" cy="223.1" r="3.2" fill="#2563EB"/>
+<circle cx="692.4" cy="230.7" r="3.2" fill="#2563EB"/>
+<circle cx="725.7" cy="231.1" r="3.2" fill="#2563EB"/>
+<circle cx="759.1" cy="231.8" r="3.2" fill="#2563EB"/>
+<circle cx="794.4" cy="231.1" r="3.2" fill="#2563EB"/>
+<circle cx="827.7" cy="251.1" r="3.2" fill="#2563EB"/>
+<circle cx="861.1" cy="251.6" r="3.2" fill="#2563EB"/>
+<circle cx="894.4" cy="251.5" r="3.2" fill="#2563EB"/>
+<circle cx="927.8" cy="251.1" r="3.2" fill="#2563EB"/>
+<circle cx="961.1" cy="258.0" r="3.2" fill="#2563EB"/>
+<circle cx="994.4" cy="257.6" r="3.2" fill="#2563EB"/>
+<circle cx="1027.8" cy="257.4" r="3.2" fill="#2563EB"/>
+<circle cx="1061.1" cy="257.0" r="3.2" fill="#2563EB"/>
+<circle cx="1084.7" cy="252.9" r="3.2" fill="#2563EB"/>
+<circle cx="1094.5" cy="206.0" r="3.2" fill="#2563EB"/>
+<circle cx="1129.8" cy="231.1" r="3.2" fill="#2563EB"/>
+<circle cx="1161.1" cy="231.9" r="3.2" fill="#2563EB"/>
+<circle cx="1194.5" cy="233.2" r="3.2" fill="#2563EB"/>
+<circle cx="1227.8" cy="233.3" r="3.2" fill="#2563EB"/>
+<circle cx="1261.2" cy="233.9" r="3.2" fill="#2563EB"/>
+<circle cx="1294.5" cy="233.5" r="3.2" fill="#2563EB"/>
+<circle cx="1329.8" cy="235.1" r="3.2" fill="#2563EB"/>
+<circle cx="1363.2" cy="233.9" r="3.2" fill="#2563EB"/>
+<circle cx="1396.5" cy="234.2" r="3.2" fill="#2563EB"/>
+<circle cx="1429.8" cy="253.2" r="3.2" fill="#2563EB"/>
+<circle cx="1463.2" cy="253.3" r="3.2" fill="#2563EB"/>
+<circle cx="1496.5" cy="253.0" r="3.2" fill="#2563EB"/>
+<circle cx="1529.9" cy="253.4" r="3.2" fill="#2563EB"/>
+<circle cx="1563.2" cy="253.3" r="3.2" fill="#2563EB"/>
+<circle cx="1596.6" cy="253.4" r="3.2" fill="#2563EB"/>
+<circle cx="1629.9" cy="253.0" r="3.2" fill="#2563EB"/>
+<circle cx="1663.2" cy="253.3" r="3.2" fill="#2563EB"/>
+<circle cx="1696.6" cy="254.8" r="3.2" fill="#2563EB"/>
+<circle cx="1731.9" cy="256.7" r="3.2" fill="#2563EB"/>
+<circle cx="1763.3" cy="256.3" r="3.2" fill="#2563EB"/>
+<circle cx="1796.6" cy="256.6" r="3.2" fill="#2563EB"/>
+<circle cx="1829.9" cy="256.1" r="3.2" fill="#2563EB"/>
+<circle cx="1863.3" cy="256.5" r="3.2" fill="#2563EB"/>
+<circle cx="1898.6" cy="256.6" r="3.2" fill="#2563EB"/>
+<circle cx="1931.9" cy="256.6" r="3.2" fill="#2563EB"/>
+<circle cx="1965.3" cy="256.7" r="3.2" fill="#2563EB"/>
+<circle cx="1998.6" cy="430.1" r="3.2" fill="#2563EB"/>
+<circle cx="2020.2" cy="534.9" r="3.2" fill="#2563EB"/>
+<rect x="155.0" y="192.0" width="1875.0" height="344.0" fill="none" stroke="#94A3B8" stroke-width="2"/>
+<rect x="36.0" y="594.0" width="2128.0" height="374.0" rx="14" ry="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="58.0" y="630.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="bold" fill="#0F172A" text-anchor="start">2. Socket Power (W) &amp; Memory Clock (MCLK, MHz) — Median 316 W @ 1258 MHz MCLK</text>
+<line x1="1535.0" y1="622.0" x2="1573.0" y2="622.0" stroke="#DC2626" stroke-width="4"/>
+<text x="1581.0" y="628.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#991B1B" text-anchor="start">Socket Power (W, left)</text>
+<line x1="1790.0" y1="622.0" x2="1828.0" y2="622.0" stroke="#0D9488" stroke-width="4"/>
+<text x="1836.0" y="628.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#0F766E" text-anchor="start">MCLK (MHz, right)</text>
+<rect x="155.0" y="650.0" width="0.0" height="282.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<rect x="155.0" y="650.0" width="33.3" height="282.0" fill="#EFF6FF" stroke="none" stroke-width="0"/>
+<rect x="188.3" y="650.0" width="100.0" height="282.0" fill="#F0FDF4" stroke="none" stroke-width="0"/>
+<line x1="188.3" y1="650.0" x2="188.3" y2="932.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="288.4" y="650.0" width="337.3" height="282.0" fill="#FFFBEB" stroke="none" stroke-width="0"/>
+<line x1="288.4" y1="650.0" x2="288.4" y2="932.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="625.7" y="650.0" width="435.4" height="282.0" fill="#FDF2F8" stroke="none" stroke-width="0"/>
+<line x1="625.7" y1="650.0" x2="625.7" y2="932.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="1061.1" y="650.0" width="904.2" height="282.0" fill="#F5F3FF" stroke="none" stroke-width="0"/>
+<line x1="1061.1" y1="650.0" x2="1061.1" y2="932.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="1965.3" y="650.0" width="54.9" height="282.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<line x1="1965.3" y1="650.0" x2="1965.3" y2="932.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<line x1="155.0" y1="932.0" x2="2030.0" y2="932.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="937.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#991B1B" text-anchor="end">0W</text>
+<line x1="155.0" y1="853.7" x2="2030.0" y2="853.7" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="858.7" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#991B1B" text-anchor="end">100W</text>
+<line x1="155.0" y1="775.3" x2="2030.0" y2="775.3" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="780.3" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#991B1B" text-anchor="end">200W</text>
+<line x1="155.0" y1="697.0" x2="2030.0" y2="697.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="702.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#991B1B" text-anchor="end">300W</text>
+<line x1="155.0" y1="657.8" x2="2030.0" y2="657.8" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="662.8" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#991B1B" text-anchor="end">350W</text>
+<text x="2042.0" y="937.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0F766E" text-anchor="start">0 MHz</text>
+<text x="2042.0" y="843.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0F766E" text-anchor="start">500 MHz</text>
+<text x="2042.0" y="749.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0F766E" text-anchor="start">1000 MHz</text>
+<text x="2042.0" y="655.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0F766E" text-anchor="start">1500 MHz</text>
+<line x1="155.0" y1="683.7" x2="2030.0" y2="683.7" stroke="#991B1B" stroke-width="2" stroke-dasharray="8,6"/>
+<polyline points="155.0,786.9 176.6,695.5 188.3,695.5 221.7,695.5 255.0,695.5 288.4,695.5 323.7,695.5 357.0,695.5 390.4,695.5 423.7,695.5 457.0,695.5 490.4,695.5 525.7,695.5 559.0,695.5 592.4,695.5 625.7,695.5 659.1,695.5 692.4,695.5 725.7,695.5 759.1,695.5 794.4,695.5 827.7,695.5 861.1,695.5 894.4,695.5 927.8,695.5 961.1,695.5 994.4,695.5 1027.8,695.5 1061.1,695.5 1084.7,695.5 1094.5,695.5 1129.8,695.5 1161.1,695.5 1194.5,695.5 1227.8,695.5 1261.2,695.5 1294.5,695.5 1329.8,695.5 1363.2,695.5 1396.5,695.5 1429.8,695.5 1463.2,695.5 1496.5,695.5 1529.9,695.5 1563.2,695.5 1596.6,695.5 1629.9,695.5 1663.2,695.5 1696.6,695.5 1731.9,695.5 1763.3,695.5 1796.6,695.5 1829.9,695.5 1863.3,695.5 1898.6,695.5 1931.9,695.5 1965.3,695.5 1998.6,914.0 2020.2,914.0" fill="none" stroke="#0D9488" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="786.9" r="2.5" fill="#0D9488"/>
+<circle cx="176.6" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="188.3" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="221.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="255.0" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="288.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="323.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="357.0" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="390.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="423.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="457.0" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="490.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="525.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="559.0" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="592.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="625.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="659.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="692.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="725.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="759.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="794.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="827.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="861.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="894.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="927.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="961.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="994.4" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1027.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1061.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1084.7" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1094.5" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1129.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1161.1" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1194.5" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1227.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1261.2" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1294.5" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1329.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1363.2" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1396.5" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1429.8" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1463.2" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1496.5" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1529.9" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1563.2" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1596.6" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1629.9" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1663.2" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1696.6" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1731.9" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1763.3" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1796.6" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1829.9" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1863.3" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1898.6" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1931.9" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1965.3" cy="695.5" r="2.5" fill="#0D9488"/>
+<circle cx="1998.6" cy="914.0" r="2.5" fill="#0D9488"/>
+<circle cx="2020.2" cy="914.0" r="2.5" fill="#0D9488"/>
+<polyline points="155.0,905.4 176.6,850.5 188.3,678.2 221.7,684.5 255.0,684.5 288.4,683.7 323.7,685.2 357.0,683.7 390.4,683.7 423.7,684.5 457.0,684.5 490.4,684.5 525.7,683.7 559.0,683.7 592.4,683.7 625.7,683.7 659.1,693.9 692.4,684.5 725.7,683.7 759.1,684.5 794.4,684.5 827.7,683.7 861.1,684.5 894.4,683.7 927.8,684.5 961.1,684.5 994.4,684.5 1027.8,683.7 1061.1,683.7 1084.7,691.5 1094.5,700.1 1129.8,683.7 1161.1,684.5 1194.5,684.5 1227.8,684.5 1261.2,683.7 1294.5,683.7 1329.8,683.7 1363.2,684.5 1396.5,683.7 1429.8,683.7 1463.2,683.7 1496.5,684.5 1529.9,684.5 1563.2,684.5 1596.6,683.7 1629.9,683.7 1663.2,683.7 1696.6,683.7 1731.9,683.7 1763.3,683.7 1796.6,683.7 1829.9,684.5 1863.3,684.5 1898.6,683.7 1931.9,684.5 1965.3,683.7 1998.6,866.2 2020.2,918.7" fill="none" stroke="#DC2626" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="905.4" r="3.2" fill="#DC2626"/>
+<circle cx="176.6" cy="850.5" r="3.2" fill="#DC2626"/>
+<circle cx="188.3" cy="678.2" r="3.2" fill="#DC2626"/>
+<circle cx="221.7" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="255.0" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="288.4" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="323.7" cy="685.2" r="3.2" fill="#DC2626"/>
+<circle cx="357.0" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="390.4" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="423.7" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="457.0" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="490.4" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="525.7" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="559.0" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="592.4" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="625.7" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="659.1" cy="693.9" r="3.2" fill="#DC2626"/>
+<circle cx="692.4" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="725.7" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="759.1" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="794.4" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="827.7" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="861.1" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="894.4" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="927.8" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="961.1" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="994.4" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1027.8" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1061.1" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1084.7" cy="691.5" r="3.2" fill="#DC2626"/>
+<circle cx="1094.5" cy="700.1" r="3.2" fill="#DC2626"/>
+<circle cx="1129.8" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1161.1" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1194.5" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1227.8" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1261.2" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1294.5" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1329.8" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1363.2" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1396.5" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1429.8" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1463.2" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1496.5" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1529.9" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1563.2" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1596.6" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1629.9" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1663.2" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1696.6" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1731.9" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1763.3" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1796.6" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1829.9" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1863.3" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1898.6" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1931.9" cy="684.5" r="3.2" fill="#DC2626"/>
+<circle cx="1965.3" cy="683.7" r="3.2" fill="#DC2626"/>
+<circle cx="1998.6" cy="866.2" r="3.2" fill="#DC2626"/>
+<circle cx="2020.2" cy="918.7" r="3.2" fill="#DC2626"/>
+<rect x="155.0" y="650.0" width="1875.0" height="282.0" fill="none" stroke="#94A3B8" stroke-width="2"/>
+<rect x="36.0" y="988.0" width="2128.0" height="420.0" rx="14" ry="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="58.0" y="1024.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="bold" fill="#0F172A" text-anchor="start">3. Thermal Profile (°C) — Peak Hotspot 84°C / Memory 82°C / Edge 53°C</text>
+<line x1="1460.0" y1="1016.0" x2="1498.0" y2="1016.0" stroke="#EA580C" stroke-width="4"/>
+<text x="1506.0" y="1022.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#9A3412" text-anchor="start">Hotspot (Peak 84°C)</text>
+<line x1="1695.0" y1="1016.0" x2="1733.0" y2="1016.0" stroke="#D97706" stroke-width="4"/>
+<text x="1741.0" y="1022.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#92400E" text-anchor="start">Memory (Peak 82°C)</text>
+<line x1="1925.0" y1="1016.0" x2="1963.0" y2="1016.0" stroke="#0284C7" stroke-width="4"/>
+<text x="1971.0" y="1022.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="bold" fill="#0369A1" text-anchor="start">Edge (Peak 53°C)</text>
+<rect x="155.0" y="1044.0" width="0.0" height="292.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<rect x="155.0" y="1044.0" width="33.3" height="292.0" fill="#EFF6FF" stroke="none" stroke-width="0"/>
+<rect x="188.3" y="1044.0" width="100.0" height="292.0" fill="#F0FDF4" stroke="none" stroke-width="0"/>
+<line x1="188.3" y1="1044.0" x2="188.3" y2="1336.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="288.4" y="1044.0" width="337.3" height="292.0" fill="#FFFBEB" stroke="none" stroke-width="0"/>
+<line x1="288.4" y1="1044.0" x2="288.4" y2="1336.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="625.7" y="1044.0" width="435.4" height="292.0" fill="#FDF2F8" stroke="none" stroke-width="0"/>
+<line x1="625.7" y1="1044.0" x2="625.7" y2="1336.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="1061.1" y="1044.0" width="904.2" height="292.0" fill="#F5F3FF" stroke="none" stroke-width="0"/>
+<line x1="1061.1" y1="1044.0" x2="1061.1" y2="1336.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="1965.3" y="1044.0" width="54.9" height="292.0" fill="#F1F5F9" stroke="none" stroke-width="0"/>
+<line x1="1965.3" y1="1044.0" x2="1965.3" y2="1336.0" stroke="#CBD5E1" stroke-width="1.5"/>
+<line x1="155.0" y1="1294.3" x2="2030.0" y2="1294.3" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1299.3" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">40°C</text>
+<line x1="155.0" y1="1252.6" x2="2030.0" y2="1252.6" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1257.6" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">50°C</text>
+<line x1="155.0" y1="1210.9" x2="2030.0" y2="1210.9" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1215.9" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">60°C</text>
+<line x1="155.0" y1="1169.1" x2="2030.0" y2="1169.1" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1174.1" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">70°C</text>
+<line x1="155.0" y1="1127.4" x2="2030.0" y2="1127.4" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1132.4" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">80°C</text>
+<line x1="155.0" y1="1085.7" x2="2030.0" y2="1085.7" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1090.7" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">90°C</text>
+<line x1="155.0" y1="1044.0" x2="2030.0" y2="1044.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="143.0" y="1049.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="end">100°C</text>
+<polyline points="155.0,1331.8 176.6,1331.8 188.3,1315.1 221.7,1306.8 255.0,1302.6 288.4,1298.5 323.7,1294.3 357.0,1290.1 390.4,1285.9 423.7,1281.8 457.0,1277.6 490.4,1277.6 525.7,1273.4 559.0,1269.3 592.4,1269.3 625.7,1265.1 659.1,1265.1 692.4,1260.9 725.7,1260.9 759.1,1256.7 794.4,1256.7 827.7,1252.6 861.1,1252.6 894.4,1252.6 927.8,1252.6 961.1,1252.6 994.4,1252.6 1027.8,1248.4 1061.1,1248.4 1084.7,1248.4 1094.5,1248.4 1129.8,1248.4 1161.1,1248.4 1194.5,1248.4 1227.8,1248.4 1261.2,1248.4 1294.5,1244.2 1329.8,1244.2 1363.2,1244.2 1396.5,1244.2 1429.8,1244.2 1463.2,1244.2 1496.5,1244.2 1529.9,1244.2 1563.2,1240.1 1596.6,1244.2 1629.9,1244.2 1663.2,1244.2 1696.6,1244.2 1731.9,1244.2 1763.3,1244.2 1796.6,1240.1 1829.9,1240.1 1863.3,1240.1 1898.6,1240.1 1931.9,1240.1 1965.3,1240.1 1998.6,1248.4 2020.2,1256.7" fill="none" stroke="#0284C7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="1331.8" r="3.0" fill="#0284C7"/>
+<circle cx="176.6" cy="1331.8" r="3.0" fill="#0284C7"/>
+<circle cx="188.3" cy="1315.1" r="3.0" fill="#0284C7"/>
+<circle cx="221.7" cy="1306.8" r="3.0" fill="#0284C7"/>
+<circle cx="255.0" cy="1302.6" r="3.0" fill="#0284C7"/>
+<circle cx="288.4" cy="1298.5" r="3.0" fill="#0284C7"/>
+<circle cx="323.7" cy="1294.3" r="3.0" fill="#0284C7"/>
+<circle cx="357.0" cy="1290.1" r="3.0" fill="#0284C7"/>
+<circle cx="390.4" cy="1285.9" r="3.0" fill="#0284C7"/>
+<circle cx="423.7" cy="1281.8" r="3.0" fill="#0284C7"/>
+<circle cx="457.0" cy="1277.6" r="3.0" fill="#0284C7"/>
+<circle cx="490.4" cy="1277.6" r="3.0" fill="#0284C7"/>
+<circle cx="525.7" cy="1273.4" r="3.0" fill="#0284C7"/>
+<circle cx="559.0" cy="1269.3" r="3.0" fill="#0284C7"/>
+<circle cx="592.4" cy="1269.3" r="3.0" fill="#0284C7"/>
+<circle cx="625.7" cy="1265.1" r="3.0" fill="#0284C7"/>
+<circle cx="659.1" cy="1265.1" r="3.0" fill="#0284C7"/>
+<circle cx="692.4" cy="1260.9" r="3.0" fill="#0284C7"/>
+<circle cx="725.7" cy="1260.9" r="3.0" fill="#0284C7"/>
+<circle cx="759.1" cy="1256.7" r="3.0" fill="#0284C7"/>
+<circle cx="794.4" cy="1256.7" r="3.0" fill="#0284C7"/>
+<circle cx="827.7" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="861.1" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="894.4" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="927.8" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="961.1" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="994.4" cy="1252.6" r="3.0" fill="#0284C7"/>
+<circle cx="1027.8" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1061.1" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1084.7" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1094.5" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1129.8" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1161.1" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1194.5" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1227.8" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1261.2" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="1294.5" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1329.8" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1363.2" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1396.5" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1429.8" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1463.2" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1496.5" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1529.9" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1563.2" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1596.6" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1629.9" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1663.2" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1696.6" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1731.9" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1763.3" cy="1244.2" r="3.0" fill="#0284C7"/>
+<circle cx="1796.6" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1829.9" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1863.3" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1898.6" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1931.9" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1965.3" cy="1240.1" r="3.0" fill="#0284C7"/>
+<circle cx="1998.6" cy="1248.4" r="3.0" fill="#0284C7"/>
+<circle cx="2020.2" cy="1256.7" r="3.0" fill="#0284C7"/>
+<polyline points="155.0,1235.9 176.6,1235.9 188.3,1227.5 221.7,1219.2 255.0,1219.2 288.4,1210.9 323.7,1202.5 357.0,1194.2 390.4,1185.8 423.7,1185.8 457.0,1185.8 490.4,1185.8 525.7,1185.8 559.0,1177.5 592.4,1177.5 625.7,1169.1 659.1,1169.1 692.4,1160.8 725.7,1160.8 759.1,1160.8 794.4,1152.5 827.7,1160.8 861.1,1160.8 894.4,1160.8 927.8,1160.8 961.1,1160.8 994.4,1160.8 1027.8,1152.5 1061.1,1152.5 1084.7,1152.5 1094.5,1144.1 1129.8,1144.1 1161.1,1144.1 1194.5,1144.1 1227.8,1144.1 1261.2,1144.1 1294.5,1144.1 1329.8,1144.1 1363.2,1144.1 1396.5,1144.1 1429.8,1135.8 1463.2,1135.8 1496.5,1127.4 1529.9,1127.4 1563.2,1127.4 1596.6,1127.4 1629.9,1127.4 1663.2,1127.4 1696.6,1127.4 1731.9,1127.4 1763.3,1127.4 1796.6,1127.4 1829.9,1127.4 1863.3,1127.4 1898.6,1127.4 1931.9,1127.4 1965.3,1119.1 1998.6,1135.8 2020.2,1144.1" fill="none" stroke="#D97706" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="1235.9" r="3.0" fill="#D97706"/>
+<circle cx="176.6" cy="1235.9" r="3.0" fill="#D97706"/>
+<circle cx="188.3" cy="1227.5" r="3.0" fill="#D97706"/>
+<circle cx="221.7" cy="1219.2" r="3.0" fill="#D97706"/>
+<circle cx="255.0" cy="1219.2" r="3.0" fill="#D97706"/>
+<circle cx="288.4" cy="1210.9" r="3.0" fill="#D97706"/>
+<circle cx="323.7" cy="1202.5" r="3.0" fill="#D97706"/>
+<circle cx="357.0" cy="1194.2" r="3.0" fill="#D97706"/>
+<circle cx="390.4" cy="1185.8" r="3.0" fill="#D97706"/>
+<circle cx="423.7" cy="1185.8" r="3.0" fill="#D97706"/>
+<circle cx="457.0" cy="1185.8" r="3.0" fill="#D97706"/>
+<circle cx="490.4" cy="1185.8" r="3.0" fill="#D97706"/>
+<circle cx="525.7" cy="1185.8" r="3.0" fill="#D97706"/>
+<circle cx="559.0" cy="1177.5" r="3.0" fill="#D97706"/>
+<circle cx="592.4" cy="1177.5" r="3.0" fill="#D97706"/>
+<circle cx="625.7" cy="1169.1" r="3.0" fill="#D97706"/>
+<circle cx="659.1" cy="1169.1" r="3.0" fill="#D97706"/>
+<circle cx="692.4" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="725.7" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="759.1" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="794.4" cy="1152.5" r="3.0" fill="#D97706"/>
+<circle cx="827.7" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="861.1" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="894.4" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="927.8" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="961.1" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="994.4" cy="1160.8" r="3.0" fill="#D97706"/>
+<circle cx="1027.8" cy="1152.5" r="3.0" fill="#D97706"/>
+<circle cx="1061.1" cy="1152.5" r="3.0" fill="#D97706"/>
+<circle cx="1084.7" cy="1152.5" r="3.0" fill="#D97706"/>
+<circle cx="1094.5" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1129.8" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1161.1" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1194.5" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1227.8" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1261.2" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1294.5" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1329.8" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1363.2" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1396.5" cy="1144.1" r="3.0" fill="#D97706"/>
+<circle cx="1429.8" cy="1135.8" r="3.0" fill="#D97706"/>
+<circle cx="1463.2" cy="1135.8" r="3.0" fill="#D97706"/>
+<circle cx="1496.5" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1529.9" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1563.2" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1596.6" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1629.9" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1663.2" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1696.6" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1731.9" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1763.3" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1796.6" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1829.9" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1863.3" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1898.6" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1931.9" cy="1127.4" r="3.0" fill="#D97706"/>
+<circle cx="1965.3" cy="1119.1" r="3.0" fill="#D97706"/>
+<circle cx="1998.6" cy="1135.8" r="3.0" fill="#D97706"/>
+<circle cx="2020.2" cy="1144.1" r="3.0" fill="#D97706"/>
+<polyline points="155.0,1327.7 176.6,1206.7 188.3,1202.5 221.7,1185.8 255.0,1169.1 288.4,1173.3 323.7,1160.8 357.0,1156.6 390.4,1152.5 423.7,1152.5 457.0,1148.3 490.4,1139.9 525.7,1139.9 559.0,1139.9 592.4,1139.9 625.7,1135.8 659.1,1135.8 692.4,1127.4 725.7,1123.3 759.1,1123.3 794.4,1123.3 827.7,1114.9 861.1,1123.3 894.4,1114.9 927.8,1123.3 961.1,1123.3 994.4,1119.1 1027.8,1119.1 1061.1,1119.1 1084.7,1123.3 1094.5,1114.9 1129.8,1114.9 1161.1,1114.9 1194.5,1114.9 1227.8,1114.9 1261.2,1110.7 1294.5,1114.9 1329.8,1110.7 1363.2,1110.7 1396.5,1110.7 1429.8,1114.9 1463.2,1114.9 1496.5,1114.9 1529.9,1114.9 1563.2,1114.9 1596.6,1114.9 1629.9,1114.9 1663.2,1114.9 1696.6,1114.9 1731.9,1119.1 1763.3,1119.1 1796.6,1119.1 1829.9,1127.4 1863.3,1110.7 1898.6,1114.9 1931.9,1114.9 1965.3,1114.9 1998.6,1227.5 2020.2,1244.2" fill="none" stroke="#EA580C" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155.0" cy="1327.7" r="3.0" fill="#EA580C"/>
+<circle cx="176.6" cy="1206.7" r="3.0" fill="#EA580C"/>
+<circle cx="188.3" cy="1202.5" r="3.0" fill="#EA580C"/>
+<circle cx="221.7" cy="1185.8" r="3.0" fill="#EA580C"/>
+<circle cx="255.0" cy="1169.1" r="3.0" fill="#EA580C"/>
+<circle cx="288.4" cy="1173.3" r="3.0" fill="#EA580C"/>
+<circle cx="323.7" cy="1160.8" r="3.0" fill="#EA580C"/>
+<circle cx="357.0" cy="1156.6" r="3.0" fill="#EA580C"/>
+<circle cx="390.4" cy="1152.5" r="3.0" fill="#EA580C"/>
+<circle cx="423.7" cy="1152.5" r="3.0" fill="#EA580C"/>
+<circle cx="457.0" cy="1148.3" r="3.0" fill="#EA580C"/>
+<circle cx="490.4" cy="1139.9" r="3.0" fill="#EA580C"/>
+<circle cx="525.7" cy="1139.9" r="3.0" fill="#EA580C"/>
+<circle cx="559.0" cy="1139.9" r="3.0" fill="#EA580C"/>
+<circle cx="592.4" cy="1139.9" r="3.0" fill="#EA580C"/>
+<circle cx="625.7" cy="1135.8" r="3.0" fill="#EA580C"/>
+<circle cx="659.1" cy="1135.8" r="3.0" fill="#EA580C"/>
+<circle cx="692.4" cy="1127.4" r="3.0" fill="#EA580C"/>
+<circle cx="725.7" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="759.1" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="794.4" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="827.7" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="861.1" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="894.4" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="927.8" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="961.1" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="994.4" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1027.8" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1061.1" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1084.7" cy="1123.3" r="3.0" fill="#EA580C"/>
+<circle cx="1094.5" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1129.8" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1161.1" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1194.5" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1227.8" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1261.2" cy="1110.7" r="3.0" fill="#EA580C"/>
+<circle cx="1294.5" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1329.8" cy="1110.7" r="3.0" fill="#EA580C"/>
+<circle cx="1363.2" cy="1110.7" r="3.0" fill="#EA580C"/>
+<circle cx="1396.5" cy="1110.7" r="3.0" fill="#EA580C"/>
+<circle cx="1429.8" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1463.2" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1496.5" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1529.9" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1563.2" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1596.6" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1629.9" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1663.2" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1696.6" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1731.9" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1763.3" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1796.6" cy="1119.1" r="3.0" fill="#EA580C"/>
+<circle cx="1829.9" cy="1127.4" r="3.0" fill="#EA580C"/>
+<circle cx="1863.3" cy="1110.7" r="3.0" fill="#EA580C"/>
+<circle cx="1898.6" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1931.9" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1965.3" cy="1114.9" r="3.0" fill="#EA580C"/>
+<circle cx="1998.6" cy="1227.5" r="3.0" fill="#EA580C"/>
+<circle cx="2020.2" cy="1244.2" r="3.0" fill="#EA580C"/>
+<rect x="155.0" y="1044.0" width="1875.0" height="292.0" fill="none" stroke="#94A3B8" stroke-width="2"/>
+<line x1="155.0" y1="1336.0" x2="155.0" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="155.0" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">0s</text>
+<line x1="351.1" y1="1336.0" x2="351.1" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="351.1" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">10s</text>
+<line x1="547.3" y1="1336.0" x2="547.3" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="547.3" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">20s</text>
+<line x1="743.4" y1="1336.0" x2="743.4" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="743.4" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">30s</text>
+<line x1="939.5" y1="1336.0" x2="939.5" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="939.5" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">40s</text>
+<line x1="1135.6" y1="1336.0" x2="1135.6" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="1135.6" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">50s</text>
+<line x1="1331.8" y1="1336.0" x2="1331.8" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="1331.8" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">60s</text>
+<line x1="1527.9" y1="1336.0" x2="1527.9" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="1527.9" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">70s</text>
+<line x1="1724.0" y1="1336.0" x2="1724.0" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="1724.0" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">80s</text>
+<line x1="1920.2" y1="1336.0" x2="1920.2" y2="1344.0" stroke="#475569" stroke-width="2"/>
+<text x="1920.2" y="1362.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="middle">90s</text>
+<text x="1092.5" y="1390.0" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="bold" fill="#0F172A" text-anchor="middle">Elapsed Time (seconds)</text>
+</svg>

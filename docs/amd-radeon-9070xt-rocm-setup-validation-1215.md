@@ -176,10 +176,10 @@ vllm serve /models/Qwen3.5-4B/ \
 
 ### 2.4 Run Client Smoke Test
 
-Script: [test_qwen3.5-4b.py](../scripts/test_qwen3.5-4b.py)
+Script: [test_qwen3.5-4b.py](../scripts/vllm/test_qwen3.5-4b.py)
 
 ```bash
-python3 scripts/test_qwen3.5-4b.py
+python3 scripts/vllm/test_qwen3.5-4b.py
 ```
 
 ```bash
@@ -291,7 +291,7 @@ Notes from the run:
 - `--swizzleA` requires `FP16`/`BF16`/`FP8` with `TN` layout and rejects other combinations.
 - `free(): invalid pointer` aborts at process exit *after* timing lines are printed. Because `--verify` was not enabled and the allocator error has not yet been root-caused, treat these throughput figures as provisional performance-only measurements until a clean, correctness-verified run is completed.
 
-> **Deep-Dive FP8 GEMM Investigation (Custom WMMA, Triton, FlyDSL & 317 W Power Roofline):** See [`fp8-gemm-gfx1201-investigation-1216.md`](fp8-gemm-gfx1201-investigation-1216.md) and [`scripts/fp8-gemm/README.md`](../scripts/fp8-gemm/README.md) for ISA root-cause analysis, pure WMMA ceiling (`391.2 T` const / `328.8 T` random), `aiter` Triton (`218–226 TFLOPS`), ROCm Blog `rdna-fp8-gemm` (`260.7 TFLOPS` burst), and Custom Hybrid `B-Preshuffle` (**250.6–259.0 TFLOPS** rotating).
+> **Deep-Dive FP8 GEMM Investigation (Custom WMMA, Triton, FlyDSL & 317 W Power Roofline):** See [`fp8-gemm-gfx1201-investigation-1216.md`](fp8-gemm-gfx1201-investigation-1216.md) and [`scripts/fp8-gemm/README.md`](../scripts/fp8-gemm/README.md) for ISA root-cause analysis, pure WMMA ceiling (`391.2 T` const / `328.8–335.0 T` random), `aiter` Triton (`207–226 TFLOPS` rotating), ROCm Blog `rdna-fp8-gemm` (`260.7 TFLOPS` burst), and Custom Hybrid `B-Preshuffle` (**249.0–258.5 TFLOPS** rotating).
 
 ---
 

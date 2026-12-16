@@ -7,9 +7,9 @@ Standalone HIP/Triton benchmarks and telemetry scripts for characterizing FP8 (`
 | File | Purpose | Typical RX 9070 XT Result |
 |---|---|---|
 | `wmma_fp8_peak_bench.hip` | Pure register-resident `v_wmma_f32_16x16x16_fp8_fp8` hardware ceiling (`--mode const\|rand\|both`) | **391.2 TFLOPS** (const `1.0` @ 3.05 GHz) / **323.7–328.8 TFLOPS** (random FP8 @ 2.62 GHz) |
-| `fp8_gemm_gfx1201.hip` | Custom Hybrid B-Preshuffle FP8 → BF16 GEMM with fused per-token/per-channel scales, rotating buffers (`--rotating 512 --cold_iters 80 --min_slots 2`), and `--const_data` option | **250.6–259.0 TFLOPS** (random FP8, rotating @ 2.19–2.32 GHz) / **322.8 TFLOPS** (const `1.0` @ 2.80 GHz) |
+| `fp8_gemm_gfx1201.hip` | Custom Hybrid B-Preshuffle FP8 → BF16 GEMM with fused per-token/per-channel scales, rotating buffers (`--rotating 512 --cold_iters 80 --min_slots 2`), and `--const_data` option | **249.0–258.5 TFLOPS** (random FP8, rotating @ 2.22–2.30 GHz) / **315.4–322.8 TFLOPS** (const `1.0` @ 2.80 GHz) |
 | `hipblaslt_bench_rotate_buffer.hip` | Direct `hipBLASLt` C++ API rotating-buffer (`--rotating 512 --cold_iters 80`) FP8 GEMM benchmark (`f32_r` `T,N` and `bf16_r` `N,N`) avoiding `hipblaslt-bench` multi-slot `_int_malloc` crashes | **188.2–205.3 TFLOPS** (`f32_r`, `T,N`) / **185.7–202.4 TFLOPS** (`bf16_r`, `N,N`) |
-| `bench_triton_a8w8.py` | `aiter` Triton `gemm_a8w8` (`128×128×128`) rotating-buffer benchmark with live `amd-smi` SCLK/power sampling | **218.9–226.1 TFLOPS** (rotating @ 2.30–2.39 GHz) |
+| `bench_triton_a8w8.py` | `aiter` Triton `gemm_a8w8` (`128×128×128`) rotating-buffer benchmark with live `amd-smi` SCLK/power sampling | **207.3–226.0 TFLOPS** (rotating @ 2.26–2.43 GHz) |
 | `bench_flydsl_fp8.py` | `ROCm/FlyDSL` `rdna_fp8_preshuffle_gemm.py` (zero-LDS decode vs. large-M sweep) | **40.1 TFLOPS** (decode `32×8192×6144`) / **12.3–45.8 TFLOPS** (large-M) |
 | `run_fp8_gemm_power_clock_analysis.sh` | Automated build + rotating-buffer benchmark + `0.5s` `amd-smi` telemetry recorder that generates `fp8-gemm-power-clock-analysis.md` | Generates full Markdown power/clock/thermal report |
 
