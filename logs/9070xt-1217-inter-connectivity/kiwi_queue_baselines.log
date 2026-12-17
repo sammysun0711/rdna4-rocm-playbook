@@ -1,0 +1,65 @@
+=== 1. KIWI bench_pcie_latency (Raw PCIe Gen5 x16 GPU<->CPU) ===
+PCIe ping-pong: 100000 iterations (after 2000000 warmup), 130.3 ms total, 1.30 us avg round-trip
+
+=== 2. KIWI harness_queue_baselines_cpp (GPU->CPU->GPU Round-Trip) ===
+GPU->CPU handoff microbenchmark: kiwi-spsc-cpp (kiwi-spsc host side)
+Usage: ./build/benchmarks/queue_baselines/frontends/cpp/harness_queue_baselines_cpp [OPTIONS]
+
+Options:
+  -h,--help                   Print this help message and exit
+  -m,--mode TEXT:{latency,push-cost,throughput,idle-poll}
+                              latency | push-cost | throughput | idle-poll
+  -c,--capacity INT:POSITIVE  Slots per queue; power of two
+  --queues INT                Queues (0 = one per producer wave)
+  -w,--waves INT:POSITIVE     Producer waves (throughput, push-cost)
+  --waves-per-block INT:INT in [1 - 4]
+                              Waves per workgroup (throughput)
+  --check-overlap             push-cost/throughput: record wave spans and require all waves to overlap (diagnostic; perturbs the measurement)
+  -t,--threads INT:POSITIVE   Pinned proxy threads (throughput)
+  --batch INT:POSITIVE        Max pops per queue visit (throughput)
+  --idle-pause INT:NONNEGATIVE
+                              x86 pause instructions after an empty polling round (throughput)
+  --ack-mem TEXT:{device,host}
+                              latency: ack flag in 'device' (VRAM, polled locally) or 'host' memory (each poll is a PCIe read)
+  --timer TEXT:{shader,wall}  push-cost: 'shader' clock64() cycles or 'wall' wall_clock64() (constant clock, reported in ns)
+  --burst                     push-cost: time back-to-back pushes (loop time / pushes per wave)
+  -n,--iters INT:POSITIVE     Measured iterations (messages per wave)
+  --warmup INT                Warmup iterations (latency, push-cost)
+  --idle-rounds INT:POSITIVE  Polling rounds (idle-poll)
+# GPU 0 clock: 2837/2837 MHz, warmup skipped
+# queue=kiwi-spsc-cpp mode=latency capacity=1024 queues=1 waves=1 threads=1 descriptor_bytes=64
+# 16B message in one 64B line of 16B chunks (8B payload + 8B epoch signal each), one 16B store per lane; producer/cached-consumer index in registers; consumer index published per pop; no atomics
+RESULT queue=kiwi-spsc-cpp mode=latency ack_mem=device capacity=1024 iters=100000 valid=1 rtt_min_ns=960 rtt_p50_ns=1040 rtt_p90_ns=1160 rtt_p99_ns=1240 rtt_p999_ns=1840 rtt_max_ns=225040 rtt_avg_ns=1073.9
+
+=== 3. KIWI bench_queue_latency ===
+# GPU 0 clock: 2062 MHz (max 2460), warming up...
+# GPU 0 clock: 2871 MHz reached in 0.1s
+
+SPSC Round-Trip Latency Benchmark
+====================================
+Queue capacity: 1024 lines
+Message bytes: 56
+Push: collective
+Iterations: 1000000
+Latency stats: disabled
+Target: < 2 us average latency
+
+Total time: 1457.65 ms
+Throughput: 686034 ops/sec
+Average round-trip latency: 1457.65 ns
+
+
+=== 4. KIWI bench_invoke_latency ===
+invoke Round-Trip Latency Benchmark
+====================================
+Queue capacity: 1024
+Iterations: 1000000 (2000000 warmup)
+Latency stats: disabled
+Device ack mode: no (host coherent)
+Payload size: 4 bytes (1 ring lines)
+Target: < 2 us average latency
+
+Total time: 1433.53 ms
+Throughput: 697578 ops/sec
+Average round-trip latency: 1433.53 ns
+

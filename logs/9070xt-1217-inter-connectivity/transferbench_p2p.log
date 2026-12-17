@@ -1,0 +1,85 @@
+TransferBench v1.71.02 (develop:9c62f82) (with NIC+POD support) (Single-node mode)
+=============================================================================================================
+[Common]                              (Suppress by setting HIDE_ENV=1)
+ALWAYS_VALIDATE      =            0 : Validation after all iterations
+BLOCK_BYTES          =          256 : Each CU gets a mulitple of 256 bytes to copy
+BYTE_OFFSET          =            0 : Using byte offset of 0
+CU_MASK              =            0 : All
+FILL_COMPRESS        =            0 : Not specified
+FILL_PATTERN         =            0 : Element i = ((i * 517) modulo 383 + 31) * (srcBufferIdx + 1)
+GFX_BLOCK_ORDER      =            0 : Thread block ordering: Sequential
+GFX_BLOCK_SIZE       =          256 : Threadblock size of 256
+GFX_KERNEL           =            0 : force GpuReduceKernel
+GFX_SE_TYPE          =            0 : SubExecutor granularity: Threadblock
+GFX_SINGLE_TEAM      =            0 : Each CUs operates on its own disjoint subarray
+GFX_TEMPORAL         =            0 : Not using non-temporal loads/stores
+GFX_UNROLL           =            4 : Using GFX unroll factor of 4
+GFX_WAVE_ORDER       =            0 : Using GFX wave ordering of Unroll,Wavefront,CU
+GFX_WORD_SIZE        =            4 : Using GFX word size of 4 (DWORDx4)
+GPU_MAX_HW_QUEUES    =            4 : Max 4 hardware queues per GPU device
+IP_ADDRESS_FAMILY    =            4 : IP address family is set to IPv4
+IB_GID_INDEX         =           -1 : RoCE GID index is set to auto
+IB_PORT_NUMBER       =            1 : IB port number is set to 1
+NIC_CHUNK_BYTES      =   1073741824 : Sending 1073741824 bytes at a time for NIC RDMA
+NIC_CQ_POLL_BATCH    =            4 : Polling 4 CQ entries per ibv_poll_cq call
+NIC_RELAX_ORDER      =            1 : Using relaxed ordering for NIC RDMA
+NIC_SERVICE_LEVEL    =            0 : IB service level (sl) set to 0
+NIC_TRAFFIC_CLASS    =            0 : RoCE traffic class (DSCP) set to 0
+ROCE_VERSION         =            2 : RoCE version is set to 2
+MIN_VAR_SUBEXEC      =            1 : Using at least 1 subexecutor(s) for variable subExec tranfers
+MAX_VAR_SUBEXEC      =            0 : Using up to all available subexecutors for variable subExec transfers
+NUM_ITERATIONS       =           10 : Running 10  timed iteration(s)
+NUM_SUBITERATIONS    =            1 : Running 1 subiterations
+NUM_WARMUPS          =            3 : Running 3 warmup iteration(s) per Test
+PNP_FLAG_BUFFER      =            1 : Pingpong flag buffer of 1 bytes
+PNP_SPIN_LIMIT       =     67108864 : Pingpong waits give up after 67108864 polls without progress
+PNP_STRIDE           =            1 : Pingpong flag stride 1 bytes per lap
+SHOW_BORDERS         =            1 : Showing ASCII box-drawing characaters in tables
+SHOW_ITERATIONS      =            0 : Hiding per-iteration timing
+SHOW_PERCENTILES     =            0 : Disabled
+TDM_BLOCK_ORDER      =            0 : TDM Thread block ordering: Sequential
+TDM_BLOCK_SIZE       =          256 : TDM threadblock size of 256
+TDM_LDS_BYTES        =            0 : Using device max LDS bytes per workgroup
+USE_HIP_EVENTS       =            1 : Using HIP events for GFX/DMA/TDM Executor timing
+USE_HSA_DMA          =            0 : Using hipMemcpyAsync for DMA execution
+USE_INTERACTIVE      =            0 : Running in non-interactive mode
+USE_SINGLE_STREAM    =            1 : Using single stream per GFX device
+VALIDATE_DIRECT      =            0 : Validate GPU destination memory via CPU staging buffer
+VALIDATE_ON_DEVICE   =            0 : Validate GPU memory by copying to host
+VALIDATE_SOURCE      =            0 : Do not perform source validation after prep
+
+[P2P Related]
+CPU_MEM_TYPE         =            0 : Using default CPU (0=default, 1=coherent, 2=non-coherent, 3=uncached, 4=unpinned)
+GPU_MEM_TYPE         =            0 : Using default GPU (0=default, 1=fine-grained, 2=uncached, 3=managed)
+NUM_CPU_DEVICES      =            1 : Using 1 CPUs
+NUM_CPU_SE           =            4 : Using 4 CPU threads per Transfer
+NUM_GPU_DEVICES      =            1 : Using 1 GPUs
+NUM_GPU_SE           =           32 : Using 32 GPU subexecutors/CUs per Transfer
+P2P_MODE             =            0 : Running Uni + Bi transfers
+SHOW_ITERATIONS      =            0 : Showing compact info
+USE_GPU_DMA          =            0 : Using GPU-GFX as GPU executor
+USE_GPU_TDM          =            0 : Using GPU-GFX as GPU executor
+USE_REMOTE_READ      =            0 : Using SRC as executor
+
+Bytes Per Direction 268435456
+Unidirectional copy peak bandwidth GB/s [Local read / Remote write] (GPU-Executor: GFX)
+ SRC+EXE\DST    CPU 00       GPU 00
+  CPU 00  ->     19.62        23.92
+
+  GPU 00  ->     51.81       290.78
+                           CPU->CPU  CPU->GPU  GPU->CPU  GPU->GPU
+Averages (During UniDir):       N/A     23.92     51.81       N/A
+
+Bidirectional copy peak bandwidth GB/s [Local read / Remote write] (GPU-Executor: GFX)
+     SRC\DST    CPU 00       GPU 00
+  CPU 00  ->       N/A        21.71
+  CPU 00 <-        N/A        44.44
+  CPU 00 <->       N/A        66.14
+
+
+  GPU 00  ->     44.02          N/A
+  GPU 00 <-      21.74          N/A
+  GPU 00 <->     65.76          N/A
+                           CPU->CPU  CPU->GPU  GPU->CPU  GPU->GPU
+Averages (During  BiDir):       N/A     33.07     32.88       N/A
+

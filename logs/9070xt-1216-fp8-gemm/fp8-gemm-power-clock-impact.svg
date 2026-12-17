@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 1480" width="2200" height="1480">
+<rect x="0" y="0" width="2200" height="1480" fill="#F8FAFC" stroke="none" stroke-width="0"/>
+<rect x="0" y="0" width="2200" height="118" fill="#0F172A" stroke="none" stroke-width="0"/>
+<text x="40" y="52" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="33" font-weight="bold" fill="#FFFFFF" text-anchor="start">AMD Radeon RX 9070 XT (gfx1201 / RDNA4) — FP8 GEMM Performance, Power &amp; Frequency Analysis</text>
+<text x="40" y="92" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="normal" fill="#94A3B8" text-anchor="start">64 CUs (128 SIMD32)  ·  2048 FP8 FLOPs/cycle/CU  ·  389.3 TFLOPS @ 2.97 GHz Spec  ·  317 W Board Power Limit (TBP)</text>
+<rect x="36" y="148" width="924" height="1292" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="64" y="196" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">1. Where the 389.3 TFLOPS Spec Goes (317 W Power Cap)</text>
+<line x1="64" y1="214" x2="932" y2="214" stroke="#E2E8F0" stroke-width="2"/>
+<rect x="68" y="236" width="860" height="108" rx="12" ry="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="3"/>
+<text x="90" y="272" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#1E3A8A" text-anchor="start">RX 9070 XT Spec Peak:  389.3 TFLOPS @ 2.97 GHz (317 W TBP)</text>
+<text x="90" y="310" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="normal" fill="#1D4ED8" text-anchor="start">Pure WMMA (const 1.0, 0 mem):  391.2 TFLOPS @ 3.05 GHz / 317 W</text>
+<line x1="430" y1="344" x2="430" y2="424" stroke="#DC2626" stroke-width="3"/>
+<polygon points="422,422 438,422 430,434" fill="#DC2626"/>
+<rect x="448" y="356" width="480" height="66" rx="8" ry="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="2"/>
+<text x="462" y="381" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#991B1B" text-anchor="start">-420 MHz SCLK (-62 TFLOPS)</text>
+<text x="462" y="407" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7F1D1D" text-anchor="start">Dynamic bit-toggling power in 128 SIMD32 WMMA units</text>
+<rect x="68" y="436" width="860" height="104" rx="12" ry="12" fill="#F0FDFA" stroke="#0D9488" stroke-width="3"/>
+<text x="90" y="472" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#134E4A" text-anchor="start">Pure WMMA (random FP8, 0 mem):  328.8 TFLOPS @ 2.62 GHz / 317 W</text>
+<text x="90" y="510" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="normal" fill="#0F766E" text-anchor="start">True silicon compute ceiling for realistic FP8 data at stock 317 W TBP</text>
+<line x1="430" y1="540" x2="430" y2="638" stroke="#D97706" stroke-width="3"/>
+<polygon points="422,636 438,636 430,648" fill="#D97706"/>
+<rect x="448" y="550" width="480" height="86" rx="8" ry="8" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2"/>
+<text x="462" y="574" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#92400E" text-anchor="start">-230 to -430 MHz SCLK (-30 to -57 TFLOPS)</text>
+<text x="462" y="599" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#78350F" text-anchor="start">+25–35 W GDDR6 (1258 MHz) + 64 MB L3 + LDS traffic</text>
+<text x="462" y="623" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#78350F" text-anchor="start">+ thermal static leakage (Hotspot 74°C → 84°C)</text>
+<rect x="68" y="650" width="860" height="98" rx="12" ry="12" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/>
+<text x="90" y="686" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#78350F" text-anchor="start">Real FP8 GEMM Power-Capped Roof:  287 – 313 TFLOPS</text>
+<text x="90" y="724" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="normal" fill="#92400E" text-anchor="start">Sustained SCLK: 2.19 – 2.39 GHz @ 316–317 W  (0% thermal throttling)</text>
+<line x1="498" y1="748" x2="498" y2="790" stroke="#475569" stroke-width="3"/>
+<line x1="204" y1="790" x2="792" y2="790" stroke="#475569" stroke-width="3"/>
+<line x1="204" y1="790" x2="204" y2="836" stroke="#64748B" stroke-width="3"/>
+<polygon points="196,834 212,834 204,846" fill="#64748B"/>
+<line x1="498" y1="790" x2="498" y2="836" stroke="#0284C7" stroke-width="3"/>
+<polygon points="490,834 506,834 498,846" fill="#0284C7"/>
+<line x1="792" y1="790" x2="792" y2="836" stroke="#059669" stroke-width="3"/>
+<polygon points="784,834 800,834 792,846" fill="#059669"/>
+<rect x="68" y="848" width="272" height="258" rx="12" ry="12" fill="#F8FAFC" stroke="#64748B" stroke-width="3"/>
+<text x="84" y="886" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#334155" text-anchor="start">hipBLASLt (rot.)</text>
+<line x1="84" y1="902" x2="324" y2="902" stroke="#64748B" stroke-width="2"/>
+<text x="84" y="944" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">205.3 TFLOPS</text>
+<text x="84" y="980" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">2.33 GHz @ 316 W</text>
+<text x="84" y="1012" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#334155" text-anchor="start">67% WMMA eff.</text>
+<text x="84" y="1044" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0F172A" text-anchor="start">0.65 TFLOPS/W</text>
+<rect x="362" y="848" width="272" height="258" rx="12" ry="12" fill="#F0F9FF" stroke="#0284C7" stroke-width="3"/>
+<text x="378" y="886" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#0369A1" text-anchor="start">aiter Triton a8w8</text>
+<line x1="378" y1="902" x2="618" y2="902" stroke="#0284C7" stroke-width="2"/>
+<text x="378" y="944" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">229.5 TFLOPS</text>
+<text x="378" y="980" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">2.37 GHz @ 316 W</text>
+<text x="378" y="1012" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0369A1" text-anchor="start">74% WMMA eff.</text>
+<text x="378" y="1044" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0F172A" text-anchor="start">0.73 TFLOPS/W</text>
+<rect x="656" y="848" width="272" height="258" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="3"/>
+<text x="672" y="886" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#047857" text-anchor="start">Custom WMMA ★</text>
+<line x1="672" y1="902" x2="912" y2="902" stroke="#059669" stroke-width="2"/>
+<text x="672" y="944" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">258.7–260.7 T</text>
+<text x="672" y="980" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">2.19–2.60 GHz</text>
+<text x="672" y="1012" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">89–93% WMMA eff.</text>
+<text x="672" y="1044" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0F172A" text-anchor="start">0.82 TFLOPS/W</text>
+<text x="672" y="1080" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#059669" text-anchor="start">+26% vs hipBLASLt</text>
+<rect x="68" y="1140" width="860" height="272" rx="12" ry="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<text x="90" y="1178" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#0F172A" text-anchor="start">Key Architectural Takeaway</text>
+<text x="90" y="1216" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Hybrid B-Preshuffle (scripts/fp8-gemm/fp8_gemm_gfx1201.hip): A in double-buffered</text>
+<text x="90" y="1249" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  LDS (PAD=2, 0 bank conflicts) + B_shuf streamed via 2 KB global_load_b128 (0 LDS).</text>
+<text x="90" y="1282" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Sustains 250.6–259.0 TFLOPS across 4096³–16384²×16384 with --rotating 512</text>
+<text x="90" y="1315" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  --cold_iters 80 (p10–p90 jitter &lt; 0.6%), and 237.4 TFLOPS at K=32768.</text>
+<text x="90" y="1348" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• ROCm blog non-preshuffled 192×192 k128 hits 260.7 TFLOPS in burst mode</text>
+<text x="90" y="1381" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  (2.60 GHz, 10 warmup / 30 iters), converging on the same 317 W ceiling.</text>
+<rect x="992" y="148" width="1172" height="776" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="1020" y="196" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">2. Measured TFLOPS vs. Clock-Scaled Roofline (All @ ~316–317 W TBP)</text>
+<line x1="1020" y1="214" x2="2136" y2="214" stroke="#E2E8F0" stroke-width="2"/>
+<rect x="1020" y="228" width="22" height="18" rx="4" ry="4" fill="#059669" stroke="none" stroke-width="0"/>
+<text x="1050" y="243" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">Custom WMMA</text>
+<rect x="1185" y="228" width="22" height="18" rx="4" ry="4" fill="#2563EB" stroke="none" stroke-width="0"/>
+<text x="1215" y="243" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">Pure WMMA Ceiling</text>
+<rect x="1395" y="228" width="22" height="18" rx="4" ry="4" fill="#64748B" stroke="none" stroke-width="0"/>
+<text x="1425" y="243" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">hipBLASLt / Triton</text>
+<rect x="1595" y="228" width="22" height="18" rx="4" ry="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<text x="1625" y="243" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">Roof @ SCLK</text>
+<line x1="1760" y1="237" x2="1792" y2="237" stroke="#DC2626" stroke-width="3" stroke-dasharray="6,4"/>
+<text x="1800" y="243" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#DC2626" text-anchor="start">389.3T Spec (2.97 GHz)</text>
+<line x1="1295" y1="270" x2="1295" y2="862" stroke="#E2E8F0" stroke-width="2"/>
+<text x="1295" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">0</text>
+<line x1="1451" y1="270" x2="1451" y2="862" stroke="#E2E8F0" stroke-width="2"/>
+<text x="1451" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">100</text>
+<line x1="1607" y1="270" x2="1607" y2="862" stroke="#E2E8F0" stroke-width="2"/>
+<text x="1607" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">200</text>
+<line x1="1763" y1="270" x2="1763" y2="862" stroke="#E2E8F0" stroke-width="2"/>
+<text x="1763" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">300</text>
+<line x1="1919" y1="270" x2="1919" y2="862" stroke="#E2E8F0" stroke-width="2"/>
+<text x="1919" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">400</text>
+<text x="1615" y="910" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#334155" text-anchor="middle">Throughput (TFLOPS)</text>
+<line x1="1902" y1="270" x2="1902" y2="862" stroke="#DC2626" stroke-width="3" stroke-dasharray="8,6"/>
+<text x="1020" y="311" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Const WMMA (3.05 GHz)</text>
+<rect x="1295" y="284" width="623" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="284" width="610" height="42" rx="6" ry="6" fill="#1D4ED8" stroke="none" stroke-width="0"/>
+<text x="1895" y="311" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">391.2 T</text>
+<rect x="1922" y="291" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1926" y="311" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 399T (98% eff)</text>
+<text x="1020" y="385" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Rand WMMA (2.62 GHz)</text>
+<rect x="1295" y="358" width="537" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="358" width="513" height="42" rx="6" ry="6" fill="#0D9488" stroke="none" stroke-width="0"/>
+<text x="1798" y="385" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">328.8 T</text>
+<rect x="1836" y="365" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1840" y="385" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 344T (96% eff)</text>
+<text x="1020" y="459" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle Const (2.80G)</text>
+<rect x="1295" y="432" width="572" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="432" width="503" height="42" rx="6" ry="6" fill="#10B981" stroke="none" stroke-width="0"/>
+<text x="1788" y="459" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">322.8 T</text>
+<rect x="1871" y="439" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1875" y="459" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 367T (88% eff)</text>
+<text x="1020" y="533" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Blog Burst (2.60 GHz)</text>
+<rect x="1295" y="506" width="531" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="506" width="406" height="42" rx="6" ry="6" fill="#059669" stroke="none" stroke-width="0"/>
+<text x="1691" y="533" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">260.7 T</text>
+<rect x="1830" y="513" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1834" y="533" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 341T (76% burst)</text>
+<text x="1020" y="607" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle k128 (2.19G)</text>
+<rect x="1295" y="580" width="448" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="580" width="403" height="42" rx="6" ry="6" fill="#047857" stroke="none" stroke-width="0"/>
+<text x="1688" y="607" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">258.7 T</text>
+<rect x="1747" y="587" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1751" y="607" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">Roof 287T (90% eff ★)</text>
+<text x="1020" y="681" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle k64 (2.39G)</text>
+<rect x="1295" y="654" width="489" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="654" width="383" height="42" rx="6" ry="6" fill="#34D399" stroke="none" stroke-width="0"/>
+<text x="1668" y="681" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">245.7 T</text>
+<rect x="1788" y="661" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1792" y="681" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 313T (78% eff)</text>
+<text x="1020" y="755" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Triton a8w8 (2.37 GHz)</text>
+<rect x="1295" y="728" width="485" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="728" width="358" height="42" rx="6" ry="6" fill="#0284C7" stroke="none" stroke-width="0"/>
+<text x="1643" y="755" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">229.5 T</text>
+<rect x="1784" y="735" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1788" y="755" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 311T (74% eff)</text>
+<text x="1020" y="829" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">hipBLASLt (2.33 GHz)</text>
+<rect x="1295" y="802" width="476" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="802" width="320" height="42" rx="6" ry="6" fill="#64748B" stroke="none" stroke-width="0"/>
+<text x="1605" y="829" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">205.3 T</text>
+<rect x="1775" y="809" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1779" y="829" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 305T (67% eff)</text>
+<rect x="992" y="956" width="1172" height="484" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="1020" y="1004" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">3. Why Higher Kernel Efficiency Lowers SCLK (Yet Wins on TFLOPS)</text>
+<line x1="1020" y1="1022" x2="2136" y2="1022" stroke="#E2E8F0" stroke-width="2"/>
+<rect x="1020" y="1040" width="1116" height="62" rx="10" ry="10" fill="#0F172A" stroke="#334155" stroke-width="2"/>
+<text x="1578" y="1078" font-family="'DejaVu Sans Mono', monospace" font-size="19" font-weight="bold" fill="#38BDF8" text-anchor="middle">P_total  =  P_static(Temp)  +  P_mem(GDDR6 + L3)  +  C_eff(WMMA_util) × V² × f   ≤   317 W</text>
+<rect x="1020" y="1126" width="548" height="286" rx="12" ry="12" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+<text x="1040" y="1162" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#065F46" text-anchor="start">WMMA Utilization vs. SCLK Tradeoff</text>
+<text x="1040" y="1200" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• B-Preshuffle k128 (90%) vs k64 (78%) vs hipBLASLt (67%)</text>
+<text x="1040" y="1231" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• Higher WMMA occupancy raises C_eff (power/MHz).</text>
+<text x="1040" y="1262" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• SMU trims V_gfx (832 → 779 mV) and SCLK</text>
+<text x="1040" y="1293" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">  (2390 → 2189 MHz) to stay at 316 W.</text>
+<text x="1040" y="1324" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• Net TFLOPS STILL RISES (+53 T over hipBLASLt):</text>
+<text x="1040" y="1355" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">  +33% higher IPC easily outweighs -6% lower SCLK!</text>
+<text x="1040" y="1386" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• Energy efficiency: 0.82 vs 0.65 TFLOPS/W (+26%).</text>
+<rect x="1592" y="1126" width="544" height="286" rx="12" ry="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2"/>
+<text x="1612" y="1162" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#9A3412" text-anchor="start">Thermal Steady-State Leakage Effect</text>
+<text x="1612" y="1200" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">• Cold start (t=2–4s): Hotspot 74°C, Mem 66°C</text>
+<text x="1612" y="1231" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">  → Lower P_static allows 2269–2317 MHz (802–815 mV).</text>
+<text x="1612" y="1262" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">• Steady state (t=20–94s): Hotspot 82–84°C, Mem 82°C</text>
+<text x="1612" y="1293" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">  → Higher P_static leakage trims SCLK to 2189–2229 MHz</text>
+<text x="1612" y="1324" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">  (779–788 mV), causing ~1–2.5% back-to-back dip.</text>
+<text x="1612" y="1355" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">• 0% thermal throttling (TjMax well above 84°C);</text>
+<text x="1612" y="1386" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#7C2D12" text-anchor="start">  MCLK remains locked at 1258 MHz throughout.</text>
+</svg>

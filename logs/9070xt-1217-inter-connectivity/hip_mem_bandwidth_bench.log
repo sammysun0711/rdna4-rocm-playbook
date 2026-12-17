@@ -1,0 +1,28 @@
+Device 0: AMD Radeon RX 9070 XT (gfx1201) | VRAM: 15.92 GiB | CUs: 32 | MemClk: 1258 MHz | BusWidth: 256-bit
+Warmup: 10 | Timed iters: 30 | Bandwidth units: GB/s (1e9 B/s)
+
+=== 1. PCIe Host <-> Device Bandwidth (GB/s, 1e9 B/s) ===
+    Size |   H2D Pinned |   D2H Pinned | H2D Pageable | D2H Pageable |    BiDir H2D+D2H
+---------+--------------+--------------+--------------+--------------+-----------------
+    1 MiB |     31.81 GB/s |     31.93 GB/s |      3.71 GB/s |      3.63 GB/s |       47.57 GB/s
+    4 MiB |     42.31 GB/s |     42.64 GB/s |      7.05 GB/s |      7.04 GB/s |       54.83 GB/s
+   16 MiB |     48.45 GB/s |     50.01 GB/s |     12.93 GB/s |     12.89 GB/s |       57.47 GB/s
+   32 MiB |     50.93 GB/s |     51.79 GB/s |     18.12 GB/s |     18.04 GB/s |       57.76 GB/s
+   64 MiB |     51.36 GB/s |     52.38 GB/s |     25.54 GB/s |     25.87 GB/s |       57.82 GB/s
+  128 MiB |     51.59 GB/s |     52.53 GB/s |     30.46 GB/s |     30.71 GB/s |       57.59 GB/s
+  256 MiB |     51.69 GB/s |     52.60 GB/s |     33.53 GB/s |     34.31 GB/s |       57.72 GB/s
+  512 MiB |     51.76 GB/s |     52.63 GB/s |     35.48 GB/s |     37.59 GB/s |       57.89 GB/s
+ 1024 MiB |     51.80 GB/s |     52.65 GB/s |     38.07 GB/s |     38.72 GB/s |       57.92 GB/s
+
+=== 2. GPU Internal D2D Memory Bandwidth (Effective Read+Write = 2*Size/Time, GB/s) ===
+    Size |      hipMemcpyDtoD |  Shader uint4 Copy | Shader Copy (p10-p90 ms)
+---------+--------------------+--------------------+-------------------------
+    1 MiB |         246.14 GB/s |         237.23 GB/s |   0.009 -   0.009 ms
+    4 MiB |         718.20 GB/s |         768.19 GB/s |   0.011 -   0.011 ms
+   16 MiB |        1482.02 GB/s |        1088.02 GB/s |   0.030 -   0.033 ms
+   32 MiB |        1584.25 GB/s |        1322.06 GB/s |   0.049 -   0.053 ms
+   64 MiB |         593.46 GB/s |         577.82 GB/s |   0.232 -   0.234 ms
+  128 MiB |         599.39 GB/s |         585.23 GB/s |   0.456 -   0.461 ms
+  256 MiB |         591.68 GB/s |         585.63 GB/s |   0.913 -   0.921 ms
+  512 MiB |         513.50 GB/s |         582.56 GB/s |   1.841 -   1.855 ms
+ 1024 MiB |         542.02 GB/s |         579.55 GB/s |   3.697 -   3.714 ms

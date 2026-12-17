@@ -1,0 +1,31 @@
+[*] Compiling /root/workspace/rdna4-rocm-playbook/scripts/fp8-gemm/fp8_gemm_gfx1201.hip -> /root/workspace/rdna4-rocm-playbook/scripts/fp8-gemm/build/fp8_gemm_gfx1201 ...
+[*] Running benchmark: /root/workspace/rdna4-rocm-playbook/scripts/fp8-gemm/build/fp8_gemm_gfx1201 --rotating 512 --cold_iters 80 --min_slots 2
+[*] Monitoring GPU 0 via amd-smi every 0.5s -> /root/workspace/rdna4-rocm-playbook/scripts/fp8-gemm/../../logs/9070xt-1216-fp8-gemm/fp8-gemm-power-clock-analysis.md
+Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=0.123688, max_rel_err=0.003784, non_finite=0 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.546 ms (251.65 TFLOPS) | med   0.555 ms (247.50 TFLOPS) | p10=0.554 p90=0.558 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.539 ms (255.00 TFLOPS) | med   0.543 ms (253.34 TFLOPS) | p10=0.541 p90=0.545 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.554 ms (248.15 TFLOPS) | med   0.560 ms (245.45 TFLOPS) | p10=0.557 p90=0.563 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.564 ms (240.91 TFLOPS) | med   4.570 ms (240.57 TFLOPS) | p10=4.518 p90=4.608 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   4.415 ms (249.02 TFLOPS) | med   4.408 ms (249.45 TFLOPS) | p10=4.377 p90=4.447 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   4.507 ms (243.97 TFLOPS) | med   4.524 ms (243.01 TFLOPS) | p10=4.488 p90=4.565 ms
+
+=== Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=150 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  17.694 ms (248.57 TFLOPS) | med  17.643 ms (249.28 TFLOPS) | p10=17.514 p90=17.817 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  17.016 ms (258.46 TFLOPS) | med  16.999 ms (258.73 TFLOPS) | p10=16.951 p90=17.059 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  17.418 ms (252.49 TFLOPS) | med  17.467 ms (251.79 TFLOPS) | p10=17.425 p90=17.512 ms
+
+=== Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  39.603 ms (222.11 TFLOPS) | med  39.689 ms (221.63 TFLOPS) | p10=39.086 p90=40.381 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  34.581 ms (254.37 TFLOPS) | med  34.650 ms (253.86 TFLOPS) | p10=34.514 p90=34.760 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  35.644 ms (246.77 TFLOPS) | med  35.713 ms (246.30 TFLOPS) | p10=35.606 p90=35.840 ms
+
+=== Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  79.537 ms (221.18 TFLOPS) | med  79.269 ms (221.93 TFLOPS) | p10=78.894 p90=79.705 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  74.299 ms (236.78 TFLOPS) | med  74.617 ms (235.77 TFLOPS) | p10=74.367 p90=74.891 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  76.611 ms (229.63 TFLOPS) | med  76.600 ms (229.66 TFLOPS) | p10=76.364 p90=76.920 ms
+
+[*] Report successfully written to: /root/workspace/rdna4-rocm-playbook/scripts/fp8-gemm/../../logs/9070xt-1216-fp8-gemm/fp8-gemm-power-clock-analysis.md

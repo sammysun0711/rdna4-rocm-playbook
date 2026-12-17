@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" width="1600" height="960">
+<rect x="0" y="0" width="1600" height="960" fill="#F8FAFC" stroke="none" stroke-width="0"/>
+<rect x="0" y="0" width="1600" height="108" fill="#0F172A" stroke="none" stroke-width="0"/>
+<text x="40" y="48" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="30" font-weight="bold" fill="#FFFFFF" text-anchor="start">AMD Radeon RX 9070 XT (gfx1201 / RDNA4) — Hardware Interconnect &amp; Memory Topology</text>
+<text x="40" y="84" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="normal" fill="#94A3B8" text-anchor="start">PCIe BDF 0000:03:00.0  ·  PCIe Gen 5 x16 (32 GT/s)  ·  16 GiB Resizable BAR0  ·  64 MB L3 + 16 GiB GDDR6  ·  2× PCIe SDMA</text>
+<rect x="48" y="136" width="1504" height="122" rx="14" ry="14" fill="#FFFFFF" stroke="#64748B" stroke-width="2.5"/>
+<text x="76" y="174" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22" font-weight="bold" fill="#0F172A" text-anchor="start">Host System: CPU + Pinned DDR5 RAM (NUMA-Local / 2 MB Hugepages)</text>
+<text x="76" y="208" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="normal" fill="#334155" text-anchor="start">• Dual-channel DDR5 + CPU I/O Die sustained ceiling: ~65–85 GB/s (bounds desktop full-duplex H2D+D2H below 126 GB/s)</text>
+<text x="76" y="236" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="bold" fill="#1D4ED8" text-anchor="start">• KIWI Queue: 1.04 µs p50 RTT (invoke: 1.43 µs avg, 698k ops/s)  ·  UVA embed-host: 16.8–25.4 µs (1–16 tok)</text>
+<line x1="260" y1="269" x2="260" y2="355" stroke="#2563EB" stroke-width="4.5"/>
+<polygon points="252,353 268,353 260,366" fill="#2563EB"/>
+<polygon points="252,271 268,271 260,258" fill="#2563EB"/>
+<rect x="300" y="272" width="1252" height="80" rx="12" ry="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+<text x="324" y="304" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#1E3A8A" text-anchor="start">PCIe Gen 5 x16 Link  (32.0 GT/s × 16 · 16 GiB Full Resizable BAR0 · Non-Coherent NC · 0 XGMI)</text>
+<text x="324" y="334" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#1D4ED8" text-anchor="start">Spec: 63.02 GB/s UniDir / 126.04 GB/s Full-Duplex   |   Measured: H2D 51.80 GB/s (82.2%) · D2H 52.65 GB/s (83.5%) · Completed BiDir 57.5–57.9 GB/s</text>
+<rect x="48" y="368" width="1504" height="554" rx="16" ry="16" fill="#F0FDF4" stroke="#059669" stroke-width="3"/>
+<text x="76" y="408" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#065F46" text-anchor="start">AMD Radeon RX 9070 XT  (gfx1201 / Navi 48 / RDNA4 — 317 W TBP)</text>
+<rect x="76" y="430" width="710" height="184" rx="12" ry="12" fill="#FFFFFF" stroke="#10B981" stroke-width="2.5"/>
+<text x="102" y="466" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#065F46" text-anchor="start">Compute Complex: 64 CUs / 128 SIMD32 (wave32)</text>
+<text x="102" y="498" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• On-Die L0/L1 Caches: 2 MB Vector L0 (32 KB×64) + 2 MB Shader-Array L1 (256 KB×8)</text>
+<text x="102" y="526" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Unified L2 Cache: 8 MB (8,192 KB) shared across all 64 CUs</text>
+<text x="102" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• Direct GFX P2P / UVA: 6.9–14.3 µs persistent coherent D2H, 51.5–52.2 GB/s Peer-Read/Write</text>
+<text x="102" y="582" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">• Requires __HIP_MEMORY_SCOPE_SYSTEM release/acquire barriers on NC PCIe</text>
+<rect x="814" y="430" width="710" height="184" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.5"/>
+<text x="840" y="466" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#047857" text-anchor="start">DMA Complex: 2× PCIe SDMA Engines (12 Queues)</text>
+<text x="840" y="498" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• KFD Topology: num_sdma_engines=2 · num_sdma_queues_per_engine=6 · xgmi=0</text>
+<text x="840" y="526" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• Host-Initiated SDMA: 51.8–52.7 GB/s H2D/D2H, 52.5 GB/s P2P (0 CUs used)</text>
+<text x="840" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• GPU-Initiated SDMA v7 (1 CU, ROCm 10.2): 52.5 Uni / 57.5 GB/s Dual-Eng BiDir ★</text>
+<text x="840" y="582" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">• Shared BIF master port caps GPU-initiated BiDir at ~57–58 GB/s</text>
+<line x1="431" y1="625" x2="431" y2="665" stroke="#059669" stroke-width="3.5"/>
+<polygon points="423,663 439,663 431,676" fill="#059669"/>
+<polygon points="423,627 439,627 431,614" fill="#059669"/>
+<line x1="1169" y1="625" x2="1169" y2="665" stroke="#059669" stroke-width="3.5"/>
+<polygon points="1161,663 1177,663 1169,676" fill="#059669"/>
+<polygon points="1161,627 1177,627 1169,614" fill="#059669"/>
+<rect x="76" y="678" width="710" height="212" rx="12" ry="12" fill="#FEF3C7" stroke="#D97706" stroke-width="2.5"/>
+<text x="102" y="716" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#92400E" text-anchor="start">On-Die 64 MB 3rd-Gen Infinity Cache (L3 / MALL SRAM)</text>
+<text x="102" y="750" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="bold" fill="#78350F" text-anchor="start">Measured Peak:  1,584.3 GB/s (hipMemcpyDtoD @ 32 MiB)</text>
+<text x="102" y="782" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="normal" fill="#92400E" text-anchor="start">Shader uint4 Copy:  1,322.1 GB/s (64 MiB R+W working set)</text>
+<text x="102" y="814" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#78350F" text-anchor="start">• Clocked by FCLK_0 = 2400 MHz (amd-smi MAX_CLK)</text>
+<text x="102" y="842" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#78350F" text-anchor="start">• Est. Peak: 16 MALL channels × 64 B/cycle × 2.40 GHz ≈ 2,458 GB/s (~2.46 TB/s)</text>
+<text x="102" y="870" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#92400E" text-anchor="start">• Explains why ≤32 MiB copies exceed the 640 GB/s off-chip GDDR6 ceiling</text>
+<rect x="814" y="678" width="710" height="212" rx="12" ry="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5"/>
+<text x="840" y="716" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#075985" text-anchor="start">Off-Chip 16 GiB Hynix GDDR6 VRAM (256-bit Bus)</text>
+<text x="840" y="750" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="bold" fill="#0C4A6E" text-anchor="start">Measured Peak:  599.4 GB/s (93.7% of 640.0 GB/s Spec)</text>
+<text x="840" y="782" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="normal" fill="#0369A1" text-anchor="start">Sustained Shader Copy (64–1024 MiB):  580.1 – 586.5 GB/s</text>
+<text x="840" y="814" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0C4A6E" text-anchor="start">• Memory Clock: MCLK = 1258 MHz (20 Gbps effective × 256-bit / 8 = 640 GB/s)</text>
+<text x="840" y="842" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#0C4A6E" text-anchor="start">• TransferBench GPU→GPU: 294.4 GB/s payload × 2 = 588.8 GB/s effective R+W</text>
+<text x="840" y="870" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#075985" text-anchor="start">• Clean cliff at 64 MiB copy (128 MiB R+W spills out of 64 MB L3)</text>
+</svg>

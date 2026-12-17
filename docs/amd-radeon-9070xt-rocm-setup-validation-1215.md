@@ -176,10 +176,10 @@ vllm serve /models/Qwen3.5-4B/ \
 
 ### 2.4 Run Client Smoke Test
 
-Script: [test_qwen3.5-4b.py](../scripts/test_qwen3.5-4b.py)
+Script: [test_qwen3.5-4b.py](../scripts/vllm/test_qwen3.5-4b.py)
 
 ```bash
-python3 scripts/test_qwen3.5-4b.py
+python3 scripts/vllm/test_qwen3.5-4b.py
 ```
 
 ```bash
@@ -198,7 +198,7 @@ I'm **Qwen3.5**, the large language model developed by Alibaba Cloud's Tongyi La
 
 ---
 
-## 3. hipBLASLt FP8 GEMM Benchmark
+## 3. FP8 GEMM Benchmark
 
 ### 3.1 Build `hipblaslt-bench` client for `gfx1201`
 Verify `gfx1201` hipBLASLt libraries and `amdclang++`:
@@ -259,19 +259,39 @@ Tested with `hipBLASLt 100500` (`git 8faffed0f`). Raw benchmark log: [hipblaslt-
 
 | Shape (`M × N × K`) | Layout (`transA, transB`) | Throughput (TFLOPS) | Bandwidth (GB/s) | Latency (us) |
 |---|---|---:|---:|---:|
-| `8129 × 8192 × 8192` | `T, N` | 134.8 | 30.71 | 8,094.96 |
+| `8129 × 8192 × 8192` *(unaligned M)* | `T, N` | 134.8 | 30.71 | 8,094.96 |
+| `8192 × 8192 × 8192` *(aligned)* | `T, N` | 137.5 | 31.26 | 7,998.5 |
 | `16384 × 16384 × 8192` | `T, N` | 146.3 – 146.9 | 24.95 – 25.06 | 29,931.9 – 30,054.2 |
-| `16384 × 16384 × 8192` | `N, N` | **202.9 – 205.1** | 34.60 – 34.98 | 21,440.9 – 21,674.6 |
+| `16384 × 16384 × 8192` | `N, N` | **202.9 – 208.7** | 34.60 – 35.59 | 21,074.4 – 21,674.6 |
 | `16384 × 16384 × 8192` | `N, T` | 199.2 | 33.97 | 22,075.3 |
 | `16384 × 16384 × 16384` | `N, N` | 149.5 | 17.00 | 58,838.9 |
 | `16384 × 16384 × 32768` | `N, N` | 140.6 | 11.98 | 125,165 |
 | `16384 × 16384 × 32768` | `T, N` | 67.7 | 5.78 | 259,734 |
 
+#### New Shape Configs with Rotating Buffer (`--rotating 512 --cold_iters 80 --iters 200–500`)
+
+Measured directly via the `hipBLASLt` C++ API ([`scripts/fp8-gemm/hipblaslt_bench_rotate_buffer.hip`](../scripts/fp8-gemm/hipblaslt_bench_rotate_buffer.hip), log: [`hipblaslt_bench_rotate_buffer.log`](../logs/9070xt-1216-fp8-gemm/hipblaslt_bench_rotate_buffer.log)) to avoid `hipblaslt-bench`'s multi-slot `_int_malloc` bug while keeping the exact 512 MiB rotating buffer and 80 cold warmup iterations:
+
+| Shape (`M × N × K`) | Layout (`transA, transB`) | Output dtype | Slots | Cold / Iters | Latency (us) | Throughput (TFLOPS) |
+|---|---|---|---:|---:|---:|---:|
+| `8192 × 8192 × 8192` | `T, N` | `f32_r` | 2 | 80 / 500 | 5,843.7 | **188.15** |
+| `8192 × 8192 × 8192` | `N, N` | `bf16_r` | 2 | 80 / 500 | 5,919.8 | 185.73 |
+| `8192 × 10240 × 8192` | `T, N` | `f32_r` | 2 | 80 / 500 | 7,334.2 | **187.40** |
+| `8192 × 10240 × 8192` | `N, N` | `bf16_r` | 2 | 80 / 500 | 7,353.6 | 186.90 |
+| `8192 × 28672 × 8192` | `T, N` | `f32_r` | 1 | 80 / 200 | 18,762.5 | **205.11** |
+| `8192 × 28672 × 8192` | `N, N` | `bf16_r` | 1 | 80 / 200 | 20,279.2 | 189.77 |
+| `3072 × 4096 × 8192` | `T, N` | `f32_r` | 5 | 80 / 500 | 1,193.5 | **172.74** |
+| `3072 × 4096 × 8192` | `N, N` | `bf16_r` | 7 | 80 / 500 | 2,971.1 | 69.39 |
+| `16384 × 16384 × 8192` | `T, N` | `f32_r` | 1 | 80 / 200 | 21,418.2 | **205.34** |
+| `16384 × 16384 × 8192` | `N, N` | `bf16_r` | 1 | 80 / 200 | 21,732.8 | 202.37 |
+
 Notes from the run:
-- Peak observed FP8 GEMM throughput is **~205 TFLOPS** on `16384 × 16384 × 8192` (`N, N`).
-- Passing `--initialization trig_float` with `--rotating 512` triggers a glibc `_int_malloc` assertion; omit `--initialization trig_float`.
+- Peak observed `hipBLASLt` FP8 GEMM throughput is **~205–208.7 TFLOPS** on `16384 × 16384 × 8192` (`N, N` `bf16_r` / `T, N` `f32_r`).
+- Passing `--initialization trig_float` with `--rotating 512` (or multi-slot `--rotating 512` with `slots >= 2`) triggers a glibc `_int_malloc` assertion in `hipblaslt-bench`; omit `--initialization trig_float` or use [`hipblaslt_bench_rotate_buffer.hip`](../scripts/fp8-gemm/hipblaslt_bench_rotate_buffer.hip).
 - `--swizzleA` requires `FP16`/`BF16`/`FP8` with `TN` layout and rejects other combinations.
 - `free(): invalid pointer` aborts at process exit *after* timing lines are printed. Because `--verify` was not enabled and the allocator error has not yet been root-caused, treat these throughput figures as provisional performance-only measurements until a clean, correctness-verified run is completed.
+
+> **Deep-Dive FP8 GEMM Investigation (Custom WMMA, Triton, FlyDSL & 317 W Power Roofline):** See [`fp8-gemm-gfx1201-investigation-1216.md`](fp8-gemm-gfx1201-investigation-1216.md) and [`scripts/fp8-gemm/README.md`](../scripts/fp8-gemm/README.md) for ISA root-cause analysis, pure WMMA ceiling (`391.2 T` const / `328.8–335.0 T` random), `aiter` Triton (`207–226 TFLOPS` rotating), ROCm Blog `rdna-fp8-gemm` (`260.7 TFLOPS` burst), and Custom Hybrid `B-Preshuffle` (**249.0–258.5 TFLOPS** rotating).
 
 ---
 

@@ -1,0 +1,26 @@
+Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=0.123688, max_rel_err=0.003784 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=500 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.449 ms (306.39 TFLOPS) | med   0.466 ms (294.90 TFLOPS) | p10=0.461 p90=0.471 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.436 ms (315.42 TFLOPS) | med   0.441 ms (311.51 TFLOPS) | p10=0.440 p90=0.444 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.446 ms (307.98 TFLOPS) | med   0.455 ms (302.25 TFLOPS) | p10=0.451 p90=0.458 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.174 ms (263.40 TFLOPS) | med   4.190 ms (262.42 TFLOPS) | p10=4.046 p90=4.252 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   3.562 ms (308.64 TFLOPS) | med   3.580 ms (307.11 TFLOPS) | p10=3.569 p90=3.598 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   3.604 ms (305.09 TFLOPS) | med   3.613 ms (304.36 TFLOPS) | p10=3.596 p90=3.637 ms
+
+=== Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 1 slots (total 768 MiB) | cold=80 iters=150 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 1 | mean  15.681 ms (280.47 TFLOPS) | med  15.879 ms (276.98 TFLOPS) | p10=15.245 p90=16.062 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 1 | mean  13.701 ms (321.01 TFLOPS) | med  13.698 ms (321.07 TFLOPS) | p10=13.670 p90=13.723 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 1 | mean  13.771 ms (319.38 TFLOPS) | med  13.746 ms (319.94 TFLOPS) | p10=13.709 p90=13.781 ms
+
+=== Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 1 slots (total 1024 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 1 | mean  36.828 ms (238.84 TFLOPS) | med  37.008 ms (237.68 TFLOPS) | p10=35.521 p90=38.300 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 1 | mean  31.417 ms (279.98 TFLOPS) | med  31.452 ms (279.67 TFLOPS) | p10=31.354 p90=31.510 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 1 | mean  31.138 ms (282.48 TFLOPS) | med  31.128 ms (282.58 TFLOPS) | p10=30.968 p90=31.261 ms
+
+=== Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 1 slots (total 1536 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 1 | mean  76.339 ms (230.45 TFLOPS) | med  76.559 ms (229.79 TFLOPS) | p10=75.793 p90=76.991 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 1 | mean  76.779 ms (229.13 TFLOPS) | med  76.697 ms (229.37 TFLOPS) | p10=73.602 p90=81.110 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 1 | mean  74.990 ms (234.59 TFLOPS) | med  75.063 ms (234.37 TFLOPS) | p10=73.763 p90=76.205 ms

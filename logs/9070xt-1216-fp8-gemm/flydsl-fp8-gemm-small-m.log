@@ -1,0 +1,6 @@
+W1216 08:16:11.285781   64951 queue_controller.cpp:221] [queue-intercept] replacing hsa_amd_queue_create queue with a system-memory InterceptQueue for agent 704561744; priority and CU mask from the descriptor are not preserved
+FlyDSL FP8 32x8192x6144 (tile=32x128x32, u=2): 0.116 ms | 27.79 TFLOPS
+FlyDSL FP8 1024x8192x8192 (tile=128x128x32, u=2): 3.543 ms | 38.79 TFLOPS
+FlyDSL FP8 4096x4096x4096 (tile=128x128x64, u=2): 3.007 ms | 45.71 TFLOPS
+FlyDSL FP8 8192x8192x8192 (tile=128x128x64, u=2): 29.867 ms | 36.81 TFLOPS
+FlyDSL FP8 16384x16384x8192 (tile=128x128x64, u=1): 362.235 ms | 12.14 TFLOPS
