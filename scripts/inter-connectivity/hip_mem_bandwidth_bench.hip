@@ -89,6 +89,11 @@ int main(int argc, char** argv) {
         if (strcmp(argv[i], "--warmup") == 0 && i + 1 < argc) warmup = atoi(argv[++i]);
         else if (strcmp(argv[i], "--iters") == 0 && i + 1 < argc) iters = atoi(argv[++i]);
     }
+    if (warmup < 0 || iters <= 0) {
+        fprintf(stderr, "Invalid arguments: --warmup must be >= 0 (got %d) and --iters must be > 0 (got %d)\n",
+                warmup, iters);
+        return 1;
+    }
 
     int dev = 0;
     CHECK_HIP(hipGetDevice(&dev));

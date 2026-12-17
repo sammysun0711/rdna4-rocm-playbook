@@ -6,7 +6,7 @@
 <rect x="48" y="136" width="1504" height="122" rx="14" ry="14" fill="#FFFFFF" stroke="#64748B" stroke-width="2.5"/>
 <text x="76" y="174" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22" font-weight="bold" fill="#0F172A" text-anchor="start">Host System: CPU + Pinned DDR5 RAM (NUMA-Local / 2 MB Hugepages)</text>
 <text x="76" y="208" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="normal" fill="#334155" text-anchor="start">• Dual-channel DDR5 + CPU I/O Die sustained ceiling: ~65–85 GB/s (bounds desktop full-duplex H2D+D2H below 126 GB/s)</text>
-<text x="76" y="236" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="bold" fill="#1D4ED8" text-anchor="start">• KIWI GPU→CPU→GPU Queue (wave32): 1.04 µs p50 RTT (0.52 µs one-way, 698k ops/s)  ·  UVA embed-host: 16.8–25.4 µs (1–16 tok)</text>
+<text x="76" y="236" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="bold" fill="#1D4ED8" text-anchor="start">• KIWI Queue: 1.04 µs p50 RTT (invoke: 1.43 µs avg, 698k ops/s)  ·  UVA embed-host: 16.8–25.4 µs (1–16 tok)</text>
 <line x1="260" y1="269" x2="260" y2="355" stroke="#2563EB" stroke-width="4.5"/>
 <polygon points="252,353 268,353 260,366" fill="#2563EB"/>
 <polygon points="252,271 268,271 260,258" fill="#2563EB"/>
@@ -19,13 +19,13 @@
 <text x="102" y="466" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#065F46" text-anchor="start">Compute Complex: 64 CUs / 128 SIMD32 (wave32)</text>
 <text x="102" y="498" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• On-Die L0/L1 Caches: 2 MB Vector L0 (32 KB×64) + 2 MB Shader-Array L1 (256 KB×8)</text>
 <text x="102" y="526" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Unified L2 Cache: 8 MB (8,192 KB) shared across all 64 CUs</text>
-<text x="102" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• Direct GFX P2P / UVA: 3.4–5.9 µs (&lt;512 KiB), 51.5–52.2 GB/s Peer-Read/Write</text>
+<text x="102" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• Direct GFX P2P / UVA: 13.1–24.3 µs coherent D2H, 51.5–52.2 GB/s Peer-Read/Write</text>
 <text x="102" y="582" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">• Requires __HIP_MEMORY_SCOPE_SYSTEM release/acquire barriers on NC PCIe</text>
 <rect x="814" y="430" width="710" height="184" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.5"/>
 <text x="840" y="466" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="bold" fill="#047857" text-anchor="start">DMA Complex: 2× PCIe SDMA Engines (12 Queues)</text>
 <text x="840" y="498" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• KFD Topology: num_sdma_engines=2 · num_sdma_queues_per_engine=6 · xgmi=0</text>
 <text x="840" y="526" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#064E3B" text-anchor="start">• Host-Initiated SDMA: 51.8–52.7 GB/s H2D/D2H, 52.5 GB/s P2P (0 CUs used)</text>
-<text x="840" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• GPU-Initiated SDMA v7 (1 CU, ROCm 10.2): 52.5 Uni / 57.3 GB/s Dual-Eng BiDir ★</text>
+<text x="840" y="554" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">• GPU-Initiated SDMA v7 (1 CU, ROCm 10.2): 48.5–51.1 Uni / 57.6 GB/s Dual-Eng BiDir ★</text>
 <text x="840" y="582" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">• Shared BIF master port caps GPU-initiated BiDir at ~57–58 GB/s</text>
 <line x1="431" y1="625" x2="431" y2="665" stroke="#059669" stroke-width="3.5"/>
 <polygon points="423,663 439,663 431,676" fill="#059669"/>

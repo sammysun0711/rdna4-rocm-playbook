@@ -10,9 +10,9 @@ Standalone benchmarks to measure **Host-to-Device (H2D)**, **Device-to-Host (D2H
 | File | Purpose | Typical RX 9070 XT (`gfx1201`, PCIe Gen5 x16) |
 |---|---|---|
 | `hip_mem_bandwidth_bench.hip` | Size sweep (`1 → 1024 MiB`): Pinned & Pageable H2D/D2H, dual-stream BiDir, SDMA `hipMemcpyDtoD`, and vectorized `uint4` shader copy | **51.8 / 52.7 GB/s** H2D/D2H pinned · **1,584.3 GB/s** L3 D2D (`32 MiB`) · **580–599 GB/s** GDDR6 D2D (`64–1024 MiB`) |
-| `tb_bidir_pcie.cfg` | Custom TransferBench config testing concurrent GPU-driven H2D + D2H (`GFX+DMA`, `DMA+GFX`, `GFX+GFX`) | **52.9–57.0 GB/s** GPU-initiated BiDir (vs. **73.1 GB/s** CPU-push + GPU-DMA BiDir) |
+| `tb_bidir_pcie.cfg` | Custom TransferBench config testing concurrent GPU-driven H2D + D2H (`GFX+DMA`, `DMA+GFX`, `GFX+GFX`) | **53.4–57.0 GB/s** GPU-initiated BiDir (vs. **72.5 GB/s** CPU-push + GPU-DMA BiDir) |
 | `hip_p2p_comm_bench.hip` | P2P topology matrix, UVA pinned-host `embed-host` row-gather (`1–2048` tokens), and multi-GPU P2P copy / Peer-Read vs. Peer-Write / System-Scope All-Reduce (`16 KiB–1 MiB`, vLLM `#61848` pattern) | **`16.8–25.4 µs`** decode (`1–16` tok), **`48.1 GB/s`** prefill (`2048` tok) on 1 GPU; auto-enables P2P & AR on ≥2 GPUs |
-| `hip_gpu_initiated_sdma_gfx1201.hip` | **GPU-initiated SDMA v7 prototype** using ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA` (1 CU / 1 wave32 writes `SDMA_OP_COPY` + `SDMA_OP_FENCE` & rings both hardware doorbells) | **`51.5 / 52.5 GB/s`** H2D/D2H · **`57.3 GB/s`** Dual-Engine BiDir using **1 CU** (`PASS`) |
+| `hip_gpu_initiated_sdma_gfx1201.hip` | **GPU-initiated SDMA v7 prototype** using ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA` (1 CU / 1 wave32 writes `SDMA_OP_COPY` + `SDMA_OP_FENCE` & rings both hardware doorbells) | **`48.2 / 48.5 GB/s`** H2D/D2H (`51.1 GB/s` in-kernel) · **`57.6 GB/s`** Dual-Engine BiDir using **1 CU** (`PASS`) |
 | `run_inter_connectivity_suite.sh` | One-command runner building & executing `hip_mem_bandwidth_bench` + `TransferBench p2p` (`GFX`, `DMA`, `Remote-Read`, `BiDir`) | Archives all 5 logs to `logs/9070xt-1217-inter-connectivity/` |
 
 ## Quick Start
@@ -23,6 +23,13 @@ mkdir -p build
 
 # 1. Full suite (HIP H2D/D2H/D2D bandwidth benchmark + ROCm/TransferBench p2p)
 ./run_inter_connectivity_suite.sh
+
+# 1b. Optional dGPU <-> iGPU HSA-SDMA P2P test (reproduces transferbench_p2p_dgpu_igpu_hsa_dma.log)
+(unset HIP_VISIBLE_DEVICES; USE_GPU_DMA=1 USE_HSA_DMA=1 HIDE_ENV=1 ./build/TransferBench/TransferBench p2p)
+
+# 1c. Optional Multi-dGPU (2x/4x/8x gfx1201) full N x N P2P matrix (set HIP_VISIBLE_DEVICES to exclude iGPU)
+HIP_VISIBLE_DEVICES=0,1 USE_GPU_DMA=1 USE_HSA_DMA=1 HIDE_ENV=1 ./build/TransferBench/TransferBench p2p
+HIP_VISIBLE_DEVICES=0,1 HIDE_ENV=1 ./build/TransferBench/TransferBench p2p
 
 # 2. Standalone HIP H2D/D2H/BiDir & GPU internal L3/GDDR6 D2D benchmark (~10s)
 hipcc -O3 --offload-arch=gfx1201 hip_mem_bandwidth_bench.hip -o build/hip_mem_bandwidth_bench
@@ -44,7 +51,7 @@ HIP_VISIBLE_DEVICES=0 ./build/hip_gpu_initiated_sdma_gfx1201
 (
   cd build/kiwi
   export ROCM_PATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel
-  export CMAKE_PREFIX_PATH="$ROCM_PATH;/usr/local/lib/python3.14/dist-packages/_rocm_sdk_libraries"
+  export CMAKE_PREFIX_PATH="$ROCM_PATH:/usr/local/lib/python3.14/dist-packages/_rocm_sdk_libraries"
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=$ROCM_PATH/bin/hipcc \
     -DHIP_ARCHITECTURES=gfx1201 -DKIWI_BUILD_BENCHMARKS=ON -DKIWI_BUILD_TESTS=ON
   cmake --build build -j$(nproc)

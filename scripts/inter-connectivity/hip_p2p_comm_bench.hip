@@ -312,13 +312,21 @@ static void bench_multi_gpu_p2p(int g0, int g1) {
         CHECK_HIP(hipSetDevice(g0)); CHECK_HIP(hipEventRecord(ev1, s0)); CHECK_HIP(hipEventSynchronize(ev1));
         float ms = 0; CHECK_HIP(hipEventElapsedTime(&ms, ev0, ev1));
 
+        std::vector<float> h_chk1(n_floats);
+        CHECK_HIP(hipSetDevice(g0));
         CHECK_HIP(hipMemcpy(h_chk.data(), d0_b, kb * 1024, hipMemcpyDeviceToHost));
+        CHECK_HIP(hipSetDevice(g1));
+        CHECK_HIP(hipMemcpy(h_chk1.data(), d1_b, kb * 1024, hipMemcpyDeviceToHost));
         bool ok = true;
         for (int i = 0; i < n_floats; ++i) {
-            if (fabsf(h_chk[i] - 3.75f) > 1e-5f) { ok = false; break; }
+            if (fabsf(h_chk[i] - 3.75f) > 1e-5f || fabsf(h_chk1[i] - 3.75f) > 1e-5f) { ok = false; break; }
         }
         printf("%6zu KiB | %11.2f us | %s\n", kb, (ms * 1000.0) / iters, ok ? "PASS" : "FAIL");
         CHECK_HIP(hipEventDestroy(ev0)); CHECK_HIP(hipEventDestroy(ev1));
+        if (!ok) {
+            fprintf(stderr, "All-Reduce verification failed at %zu KiB\n", kb);
+            exit(1);
+        }
     }
 
     CHECK_HIP(hipFree(f0)); CHECK_HIP(hipFree(f1));

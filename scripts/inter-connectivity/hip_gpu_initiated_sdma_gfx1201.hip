@@ -133,7 +133,11 @@ __global__ void gpu_sdma_persistent_loop_kernel(
 __global__ void gfx_uva_copy_kernel(uint4* __restrict__ dst, const uint4* __restrict__ src, size_t n_vec4) {
     size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t i = idx; i < n_vec4; i += stride) dst[i] = src[i];
+    for (size_t i = idx; i < n_vec4; i += stride) {
+        dst[i] = src[i];
+    }
+    // Drain all coherent PCIe stores to system/host memory before kernel completion
+    __threadfence_system();
 }
 
 // 1-CU kernel driving BOTH SDMA Engine 0 (H2D) and SDMA Engine 1 (D2H) concurrently!
@@ -153,13 +157,31 @@ __global__ void gpu_sdma_dual_bidir_kernel(
     while (__hip_atomic_load(const_cast<uint32_t*>(fp1), __ATOMIC_ACQUIRE, __HIP_MEMORY_SCOPE_SYSTEM) != fence_val) {}
 }
 
-static hsa_status_t find_gfx1201_agent(hsa_agent_t agent, void* data) {
+struct TargetPci {
+    int domain;
+    int bus;
+    int dev;
+    hsa_agent_t agent;
+};
+
+static hsa_status_t find_matching_gfx1201_agent(hsa_agent_t agent, void* data) {
+    auto* target = reinterpret_cast<TargetPci*>(data);
     hsa_device_type_t dtype;
     if (hsa_agent_get_info(agent, HSA_AGENT_INFO_DEVICE, &dtype) == HSA_STATUS_SUCCESS && dtype == HSA_DEVICE_TYPE_GPU) {
-        char name[64] = {0};
-        hsa_agent_get_info(agent, HSA_AGENT_INFO_NAME, name);
-        if (strstr(name, "gfx1201")) {
-            *reinterpret_cast<hsa_agent_t*>(data) = agent;
+        uint32_t domain = 0, bdfid = 0;
+        hsa_agent_get_info(agent, static_cast<hsa_agent_info_t>(HSA_AMD_AGENT_INFO_DOMAIN), &domain);
+        hsa_agent_get_info(agent, static_cast<hsa_agent_info_t>(HSA_AMD_AGENT_INFO_BDFID), &bdfid);
+        int bus = (bdfid >> 8) & 0xFF;
+        int dev = (bdfid >> 3) & 0x1F;
+        if ((int)domain == target->domain && bus == target->bus && dev == target->dev) {
+            char name[64] = {0};
+            hsa_agent_get_info(agent, HSA_AGENT_INFO_NAME, name);
+            if (!strstr(name, "gfx1201")) {
+                fprintf(stderr, "Selected HIP device %04x:%02x:%02x.0 is %s (expected gfx1201)\n",
+                        domain, bus, dev, name);
+                return HSA_STATUS_ERROR_INVALID_AGENT;
+            }
+            target->agent = agent;
             return HSA_STATUS_INFO_BREAK;
         }
     }
@@ -190,11 +212,23 @@ static SdmaQueueCtx create_sdma_queue(hsa_agent_t agent, uint32_t engine_id, uin
 
 int main() {
     CHECK_HIP(hipSetDevice(0));
+    hipDeviceProp_t prop;
+    CHECK_HIP(hipGetDeviceProperties(&prop, 0));
+    if (!strstr(prop.gcnArchName, "gfx1201")) {
+        fprintf(stderr, "Selected HIP device 0 is %s (%s); this prototype requires gfx1201.\n",
+                prop.name, prop.gcnArchName);
+        return 1;
+    }
     CHECK_HSA(hsa_init());
 
-    hsa_agent_t gpu_agent = {0};
-    hsa_iterate_agents(find_gfx1201_agent, &gpu_agent);
-    if (gpu_agent.handle == 0) { fprintf(stderr, "gfx1201 HSA agent not found!\n"); return 1; }
+    TargetPci tp = {prop.pciDomainID, prop.pciBusID, prop.pciDeviceID, {0}};
+    hsa_iterate_agents(find_matching_gfx1201_agent, &tp);
+    hsa_agent_t gpu_agent = tp.agent;
+    if (gpu_agent.handle == 0) {
+        fprintf(stderr, "Matching gfx1201 HSA agent not found for PCI %04x:%02x:%02x.0!\n",
+                tp.domain, tp.bus, tp.dev);
+        return 1;
+    }
 
     SdmaQueueCtx q0 = create_sdma_queue(gpu_agent, 0, 65536);
     SdmaQueueCtx q1 = create_sdma_queue(gpu_agent, 1, 65536);
@@ -330,14 +364,18 @@ int main() {
     }
 
     // 3. Small-Message Latency Sweep (4 KiB -> 16 MiB):
-    //    Host-Initiated hipMemcpyAsync (D2H) vs. In-Kernel GPU-Initiated SDMA v7 (1 CU, 0 launch overhead) vs. GFX UVA
-    printf("\n=== Small-Message D2H Latency Sweep (4 KiB -> 16 MiB): Host SDMA vs. In-Kernel GPU SDMA vs. GFX UVA ===\n");
-    printf("%10s | %16s | %16s | %16s | %12s\n",
-           "Size", "Host hipMemcpy", "In-Kernel SDMA", "GFX UVA (16 CU)", "GPU SDMA BW");
-    printf("-----------+------------------+------------------+------------------+-------------\n");
+    //    Host-Initiated hipMemcpyAsync (D2H) vs. In-Kernel GPU-Initiated SDMA v7 (1 CU) vs. Coherent GFX UVA Store (16 CUs)
+    //    Note: h_b_coh uses hipHostMallocCoherent so GFX stores bypass GPU L2/L3 write-back cache and cross PCIe to host RAM!
+    printf("\n=== Small-Message D2H Latency Sweep (4 KiB -> 16 MiB): Host SDMA vs. In-Kernel GPU SDMA vs. Coherent GFX UVA ===\n");
+    printf("%10s | %16s | %16s | %18s | %12s\n",
+           "Size", "Host hipMemcpy", "In-Kernel SDMA", "Coherent GFX UVA", "GPU SDMA BW");
+    printf("-----------+------------------+------------------+--------------------+-------------\n");
 
     uint64_t* d_end_wptr = nullptr;
+    uint8_t* h_b_coh = nullptr;
     CHECK_HIP(hipHostMalloc(&d_end_wptr, 8, hipHostMallocMapped));
+    CHECK_HIP(hipHostMalloc(&h_b_coh, 16ULL * 1024 * 1024, hipHostMallocCoherent | hipHostMallocMapped));
+    memset(h_b_coh, 0x00, 16ULL * 1024 * 1024);
 
     size_t small_kb[] = {4, 16, 64, 128, 256, 512, 1024, 4096, 16384};
     for (size_t kb : small_kb) {
@@ -372,21 +410,26 @@ int main() {
         double us_gsdma = (ms_gsdma * 1000.0) / iters;
         double bw_gsdma = (double)bytes / (us_gsdma * 1e-6) / 1e9;
 
-        // (c) GFX Direct UVA Store D2H (16 blocks x 256 threads)
+        // (c) Coherent GFX Direct UVA Store D2H (16 blocks x 256 threads, uncached PCIe stores to host RAM)
         size_t n_vec4 = bytes / sizeof(uint4);
         for (int i = 0; i < 10; ++i)
-            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b, (const uint4*)d_a, n_vec4);
+            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4);
         CHECK_HIP(hipDeviceSynchronize());
         CHECK_HIP(hipEventRecord(ev0, 0));
         for (int i = 0; i < iters; ++i)
-            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b, (const uint4*)d_a, n_vec4);
+            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4);
         CHECK_HIP(hipEventRecord(ev1, 0)); CHECK_HIP(hipEventSynchronize(ev1));
         float ms_gfx = 0; CHECK_HIP(hipEventElapsedTime(&ms_gfx, ev0, ev1));
         double us_gfx = (ms_gfx * 1000.0) / iters;
+        if (h_b_coh[0] != 0xAB || h_b_coh[bytes - 1] != 0xAB) {
+            fprintf(stderr, "Coherent GFX UVA verify failed at %zu KiB\n", kb);
+            return 1;
+        }
 
-        printf("%6zu KiB | %13.2f us | %13.2f us | %13.2f us | %8.2f GB/s\n",
+        printf("%6zu KiB | %13.2f us | %13.2f us | %15.2f us | %8.2f GB/s\n",
                kb, us_host, us_gsdma, us_gfx, bw_gsdma);
     }
+    CHECK_HIP(hipHostFree(h_b_coh));
     CHECK_HIP(hipHostFree(d_end_wptr));
 
     CHECK_HIP(hipEventDestroy(ev0)); CHECK_HIP(hipEventDestroy(ev1));
