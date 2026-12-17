@@ -13,7 +13,7 @@ Standalone benchmarks to measure **Host-to-Device (H2D)**, **Device-to-Host (D2H
 | `tb_bidir_pcie.cfg` | Custom TransferBench config testing concurrent GPU-driven H2D + D2H (`GFX+DMA`, `DMA+GFX`, `GFX+GFX`) | **53.4–57.0 GB/s** GPU-initiated BiDir (vs. **72.5 GB/s** CPU-push + GPU-DMA BiDir) |
 | `hip_p2p_comm_bench.hip` | P2P topology matrix, UVA pinned-host `embed-host` row-gather (`1–2048` tokens), and multi-GPU P2P copy / Peer-Read vs. Peer-Write / System-Scope All-Reduce (`16 KiB–1 MiB`, vLLM `#61848` pattern) | **`16.8–25.4 µs`** decode (`1–16` tok), **`48.1 GB/s`** prefill (`2048` tok) on 1 GPU; auto-enables P2P & AR on ≥2 GPUs |
 | `hip_gpu_initiated_sdma_gfx1201.hip` | **GPU-initiated SDMA v7 prototype** using ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA` (1 CU / 1 wave32 writes `SDMA_OP_COPY` + `SDMA_OP_FENCE` & rings both hardware doorbells) | **`48.2 / 48.5 GB/s`** H2D/D2H (`51.1 GB/s` in-kernel) · **`57.6 GB/s`** Dual-Engine BiDir using **1 CU** (`PASS`) |
-| `run_inter_connectivity_suite.sh` | One-command runner building & executing `hip_mem_bandwidth_bench` + `TransferBench p2p` (`GFX`, `DMA`, `Remote-Read`, `BiDir`) | Archives all 5 logs to `logs/9070xt-1217-inter-connectivity/` |
+| `run_inter_connectivity_suite.sh` | One-command runner building & executing `hip_mem_bandwidth_bench` + `TransferBench p2p` (`GFX`, `DMA`, `Remote-Read`, `BiDir`) | Writes logs to `build/logs/` by default (override with `LOG_DIR=...`) |
 
 ## Quick Start
 
@@ -35,9 +35,10 @@ HIP_VISIBLE_DEVICES=0,1 HIDE_ENV=1 ./build/TransferBench/TransferBench p2p
 hipcc -O3 --offload-arch=gfx1201 hip_mem_bandwidth_bench.hip -o build/hip_mem_bandwidth_bench
 HIP_VISIBLE_DEVICES=0 ./build/hip_mem_bandwidth_bench
 
-# 3. P2P & UVA pinned-host communication microbenchmark (works on 1 GPU; full P2P + All-Reduce on 2/4/8 GPUs)
+# 3. P2P & UVA pinned-host communication microbenchmark (1-GPU UVA; pairwise 2-GPU P2P + All-Reduce on multi-GPU hosts)
 hipcc -O3 --offload-arch=gfx1201 hip_p2p_comm_bench.hip -o build/hip_p2p_comm_bench
-HIP_VISIBLE_DEVICES=0 ./build/hip_p2p_comm_bench
+HIP_VISIBLE_DEVICES=0 ./build/hip_p2p_comm_bench        # 1-GPU UVA embed-host
+HIP_VISIBLE_DEVICES=0,1 ./build/hip_p2p_comm_bench      # Pairwise 2-GPU P2P copy & system-scope All-Reduce (on >=2 GPUs)
 
 # 4. GPU-initiated SDMA v7 prototype (1 CU / 1 wave32 driving Engine 0 & Engine 1 + 4 KiB-16 MiB latency sweep)
 ROCM_PATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel

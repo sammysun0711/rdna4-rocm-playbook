@@ -27,13 +27,13 @@
 | **Bidirectional H2D + D2H (`CPU↔GPU`)** | `126.0 GB/s` *(Gen5 full-duplex)* | **`72.53 GB/s`** *(CPU-push + GPU-DMA)* / **`57.92 GB/s`** *(Host-init dual-stream SDMA)* | 57.5% / 46.0% | Host-initiated dual-stream SDMA (`57.92 GB/s`) and GPU-initiated dual-engine SDMA (`57.58 GB/s`) both saturate the ~57–58 GB/s internal host-interface fabric; CPU-pushed BAR0 + GPU-DMA reaches `72.5 GB/s`. |
 | **GPU Internal D2D — 64 MB Infinity Cache (L3)** | `~2,458 GB/s` *(est. @ 2.4 GHz)* | **`1,584.3 GB/s`** (`hipMemcpyDtoD`) / **`1,322.1 GB/s`** (shader) | ~64% | Peaks at `32 MiB` copy (`64 MiB` total Read+Write working set fitting inside 64 MB L3). |
 | **GPU Internal D2D — GDDR6 DRAM (`64–1024 MiB`)** | `640.0 GB/s` *(256-bit @ 20 Gbps)* | **`599.4 GB/s`** (`hipMemcpyDtoD`) / **`585.6 GB/s`** (shader) | **93.7%** | Sustained `580–599 GB/s` effective Read+Write (`2 × Size / Time`), matching TransferBench `GPU→GPU` (`290.8 GB/s` payload × 2 = `581.6 GB/s`). |
-| **GPU-Initiated SDMA v7 (`1 CU / 1 wave32`, §6.5)** | `63.02 GB/s` *(PCIe Gen5 x16)* | **`48.47 GB/s`** UniDir / **`57.58 GB/s`** Dual-Eng BiDir | **76.9%** *(UniDir)* | Unlocked via ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA`; matches host `hipMemcpy` at `16 MiB` (`51.13 GB/s` in-kernel) and beats coherent GFX UVA across `4 KiB–16 MiB` with 63 CUs free. |
+| **GPU-Initiated SDMA v7 (`1 CU / 1 wave32`, §6.5)** | `63.02 GB/s` *(PCIe Gen5 x16)* | **`52.48 GB/s`** UniDir / **`57.47 GB/s`** Dual-Eng BiDir | **83.3%** | Unlocked via ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA`; matches host `hipMemcpy` at `16 MiB` (`51.37 GB/s`) and beats coherent GFX UVA (`326.6` vs. `337.1 µs`) with 63 CUs free. |
 | **`AMDResearch/kiwi` GPU→CPU→GPU (`wave32`, §6.7)** | `~1.0 µs` *(raw PCIe Round-Trip Time, RTT)* | **`1.04 µs` p50 RTT** *(est. ~0.52 µs one-way)*; **`1.43 µs`** invoke avg (`698k ops/s`) | — | Native `gfx1201` queue p50 RTT is **1.85× faster** than MI300X (`1.92 µs` p50); full host callback invoke averages `1.43 µs` RTT. |
 
 > **Executive Takeaway:**
 > - **Hardware links are healthy and near spec:** RX 9070 XT (`gfx1201`) reaches **93.7%** of GDDR6 spec (`599.4 GB/s`), **1,584.3 GB/s** inside the 64 MB L3 Infinity Cache, and **82–84%** of PCIe Gen 5 x16 (`51.8–52.7 GB/s` pinned H2D/D2H, `52.5 GB/s` SDMA P2P).
-> - **Match the transfer engine to workload needs:** Use **SDMA** (`0–1 CU`, `48–52.7 GB/s`, `10.5 µs` in-kernel D2H floor) for pure memory copies — in our coherent host-UVA D2H sweep (§6.5), in-kernel GPU-initiated SDMA v7 beats coherent GFX UVA (`13.1–367.3 µs`) across all tested sizes (`4 KiB–16 MiB`). Use **Direct GFX P2P** (with `__HIP_MEMORY_SCOPE_SYSTEM` barriers) when you need **in-flight reduction (`+`)** (e.g., small-message TP `AllReduce`, exact crossover depends on topology and GPU count) or **UVA `embed-host` row-gather** (`16.8–25.4 µs`). Use **`AMDResearch/kiwi`** (`1.04 µs` queue p50 RTT / `1.43 µs` invoke avg RTT) to trigger cross-node RoCE RDMA, HyLink/PCCL scheduling, or KV-cache prefetch from inside a running kernel.
-> - **No hardware blocker for GPU-initiated SDMA on RDNA4:** Although `RCCL GIN-SDMA`, `rocSHMEM`, and `ROCm/mori` currently gate to CDNA (`gfx942`/`gfx950`), ROCm 10.2's `HSA_AMD_QUEUE_ENGINE_SDMA` works live on `gfx1201` across both SDMA engines (`57.58 GB/s` Dual-Eng BiDir from 1 CU / 1 wave32).
+> - **Match the transfer engine to workload needs:** In our matched persistent-kernel host-UVA D2H sweep (§6.5), **Coherent GFX UVA** (`6.9–20.8 µs`, 16 CUs) edges out synchronous in-kernel GPU SDMA (`8.9–27.5 µs`, 1 CU) for small messages (`≤ 1 MiB`), while **SDMA / GPU-Initiated SDMA v7** (`51.0–52.7 GB/s`, `0–1 CU`) wins at `≥ 4–16 MiB` (`326.6` vs. `337.1 µs` at `16 MiB`) while keeping 63–64 CUs free. Use **Direct GFX P2P** (`__HIP_MEMORY_SCOPE_SYSTEM` barriers) when fused in-flight `+` reduction (TP `AllReduce`) or UVA `embed-host` row-gather (`16.8–25.4 µs`) is needed, and **`AMDResearch/kiwi`** (`1.04 µs` queue p50 RTT / `1.43 µs` invoke avg RTT) to trigger cross-node RoCE RDMA, HyLink/PCCL scheduling, or KV-cache prefetch mid-kernel.
+> - **No hardware blocker for GPU-initiated SDMA on RDNA4:** Although `RCCL GIN-SDMA`, `rocSHMEM`, and `ROCm/mori` currently gate to CDNA (`gfx942`/`gfx950`), ROCm 10.2's `HSA_AMD_QUEUE_ENGINE_SDMA` works live on `gfx1201` across both SDMA engines (`57.47 GB/s` Dual-Eng BiDir from 1 CU / 1 wave32).
 > - **Single-card full-duplex PCIe ceiling:** Concurrent H2D+D2H caps at **~57–58 GB/s** (host dual-stream `57.92 GB/s`, GPU-initiated dual-engine `57.58 GB/s`), and pageable host memory loses **26–88%** vs. pinned — always allocate pinned host buffers (`hipHostMalloc` / 2 MB hugepages) and avoid CPU remote MMIO reads (`0.18 GB/s`).
 
 ![RX 9070 XT Inter-Connectivity Benchmark Results & Engine Selection Summary](../logs/9070xt-1217-inter-connectivity/inter-connectivity-gfx1201-benchmark-summary.svg)
@@ -214,26 +214,26 @@ Using ROCm 10.2's **`hsa_amd_queue_create(HSA_AMD_QUEUE_ENGINE_SDMA)`** API, [`h
 
 | Copy Size | Host `hipMemcpy` H2D / D2H / BiDir | GPU-Initiated SDMA H2D (Eng 0) | GPU-Initiated SDMA D2H (Eng 1) | GPU-Initiated Dual-Eng BiDir (1 CU) | Verify |
 |---:|---|---:|---:|---:|---|
-| `16 MiB` | `48.5 / 50.0 / 57.5 GB/s` | `46.19 GB/s` | `46.29 GB/s` | `55.68 GB/s` | **PASS** |
-| `64 MiB` | `51.4 / 52.4 / 57.8 GB/s` | `47.98 GB/s` | `47.62 GB/s` | `56.41 GB/s` | **PASS** |
-| `256 MiB` | `51.7 / 52.6 / 57.7 GB/s` | **`48.24 GB/s`** | **`48.47 GB/s`** | **`57.58 GB/s`** *(99.8% of host)* | **PASS** |
+| `16 MiB` | `48.5 / 50.0 / 57.5 GB/s` | `46.40 GB/s` | `46.86 GB/s` | `55.71 GB/s` | **PASS** |
+| `64 MiB` | `51.4 / 52.4 / 57.8 GB/s` | `50.85 GB/s` | `51.61 GB/s` | `57.09 GB/s` | **PASS** |
+| `256 MiB` | `51.7 / 52.6 / 57.7 GB/s` | **`51.00 GB/s`** | **`52.48 GB/s`** *(99.8% of host)* | **`57.47 GB/s`** *(99.6% of host)* | **PASS** |
 
 #### Small-Message Host-Visible D2H Latency Sweep (`4 KiB → 16 MiB`)
-Comparing pipelined **Host `hipMemcpyAsync`** vs. synchronous **In-Kernel GPU-Initiated SDMA v7** (persistent loop inside 1 CU, zero per-copy HIP launch overhead) vs. **Coherent GFX UVA Store (16 CUs, `hipHostMallocCoherent` + `__threadfence_system()`)** so every measurement reflects true host-visible PCIe completion (bypassing GPU L2/L3 write-back caching):
+Comparing pipelined **Host `hipMemcpyAsync`** vs. **In-Kernel GPU-Initiated SDMA v7** (persistent loop inside 1 CU) vs. **Persistent Coherent GFX UVA Store** (16 CUs, persistent loop with `hipHostMallocCoherent` + `__threadfence_system()` per iteration — identical launch amortization and host-visible PCIe completion):
 
-| Message Size | Host `hipMemcpyAsync` | In-Kernel GPU SDMA (1 CU) | Coherent GFX UVA (16 CUs) | GPU SDMA Eff. BW |
+| Message Size | Host `hipMemcpyAsync` | In-Kernel GPU SDMA (1 CU) | Persistent Coherent GFX UVA (16 CUs) | GPU SDMA Eff. BW |
 |---:|---:|---:|---:|---:|
-| `4 KiB` | `3.68 µs` | **`10.45 µs`** | `13.05 µs` | `0.39 GB/s` |
-| `16 KiB` | `3.57 µs` | **`10.49 µs`** | `13.30 µs` | `1.56 GB/s` |
-| `64 KiB` | `7.45 µs` | **`11.52 µs`** | `14.72 µs` | `5.69 GB/s` |
-| `128 KiB` | `8.49 µs` | **`12.42 µs`** | `16.01 µs` | `10.56 GB/s` |
-| `256 KiB` | `10.73 µs` | **`14.76 µs`** | `18.63 µs` | `17.76 GB/s` |
-| `512 KiB` | `15.69 µs` | **`19.90 µs`** | `24.32 µs` | `26.35 GB/s` |
-| `1 MiB` | `25.12 µs` | **`28.92 µs`** | `46.95 µs` | `36.25 GB/s` |
-| `4 MiB` | `84.83 µs` | **`89.11 µs`** | `103.17 µs` | `47.07 GB/s` |
-| `16 MiB` | `324.01 µs` | **`328.13 µs`** *(1 CU)* | `367.34 µs` *(16 CUs)* | **`51.13 GB/s`** |
+| `4 KiB` | `2.95 µs` | `8.94 µs` | **`6.87 µs`** | `0.46 GB/s` |
+| `16 KiB` | `2.83 µs` | `8.79 µs` | **`7.14 µs`** | `1.86 GB/s` |
+| `64 KiB` | `6.18 µs` | `9.90 µs` | **`8.58 µs`** | `6.62 GB/s` |
+| `128 KiB` | `7.10 µs` | `10.99 µs` | **`9.65 µs`** | `11.92 GB/s` |
+| `256 KiB` | `9.61 µs` | `13.55 µs` | **`11.40 µs`** | `19.34 GB/s` |
+| `512 KiB` | `14.30 µs` | `18.19 µs` | **`14.30 µs`** | `28.82 GB/s` |
+| `1 MiB` | `23.54 µs` | `27.46 µs` | **`20.81 µs`** *(50.4 GB/s)* | `38.19 GB/s` |
+| `4 MiB` | `83.62 µs` | `87.39 µs` | `82.98 µs` | `48.00 GB/s` |
+| `16 MiB` | `322.66 µs` | **`326.61 µs`** *(1 CU)* | `337.05 µs` *(16 CUs)* | **`51.37 GB/s`** |
 
-- **Key Finding (Host-Visible PCIe D2H):** Once GFX UVA stores enforce true host-visible PCIe completion (`hipHostMallocCoherent` + `__threadfence_system()`), **In-Kernel GPU-Initiated SDMA v7 (`10.45 – 328.13 µs`, 1 CU) outperforms Coherent GFX UVA (`13.05 – 367.34 µs`, 16 CUs) at every message size from `4 KiB` to `16 MiB`**, matching host `hipMemcpyAsync` within `~4 µs` at `16 MiB` (`51.13 GB/s`) while freeing 63 of 64 CUs. *(For multi-GPU collectives like small-message TP `AllReduce` that also need in-flight `+` reduction over PCIe P2P, the exact GFX-vs-SDMA crossover depends on topology and GPU count and should be measured directly on the target multi-GPU host.)*
+- **Key Finding (Matched Persistent-Kernel Host-Visible D2H):** With identical launch amortization and host-visible PCIe completion (`__threadfence_system()`), **Persistent Coherent GFX UVA (`6.87–20.81 µs`, 16 CUs)** is ~1.5–6.6 µs faster than synchronous **In-Kernel GPU SDMA (`8.94–27.46 µs`, 1 CU)** for `4 KiB–1 MiB`, reaches parity at `4 MiB` (`83.0` vs. `87.4 µs`), and **In-Kernel GPU SDMA wins at `16 MiB` (`326.6` vs. `337.1 µs`, `51.37 GB/s`) while freeing 63 of 64 CUs** for compute. *(For multi-GPU collectives like TP `AllReduce`, the exact GFX-vs-SDMA crossover depends on topology and GPU count and should be measured directly on the target multi-GPU host.)*
 
 ### 6.6 Decision Matrix: Host-Initiated vs. GPU-Initiated Transfers & Use Cases on `gfx1201`
 
@@ -242,8 +242,8 @@ Comparing pipelined **Host `hipMemcpyAsync`** vs. synchronous **In-Kernel GPU-In
 | **Who Triggers Copy** | CPU / Host stream scheduler | GPU kernel (1 CU / 1 wave32 rings doorbell) | GPU kernel (compute shaders) |
 | **CU Occupancy** | **0 CUs** *(H2D / D2H / P2P)* | **1 CU** (63 / 64 CUs free for compute) | **1–32 CUs** (competes with compute) |
 | **CPU Involvement** | Pre-enqueued on host stream (static schedule; independent streams can overlap compute) | **Zero** (dynamic mid-kernel selection & doorbell ring) | **Zero** (inline load/store) |
-| **Host-Visible D2H Latency (`4–256 KiB`)** | **`3.6 – 10.7 µs`** *(pipelined stream)* | **`10.5 – 14.8 µs`** *(sync doorbell + fence)* | `13.1 – 18.6 µs` *(coherent + `__threadfence_system`)* |
-| **Large-Msg PCIe BW (`16–256 MiB`)** | **`48.5 – 52.6 GB/s`** (`57.9` BiDir) | **`46.2 – 51.1 GB/s`** (`57.6` BiDir) | **`45.7 – 52.2 GB/s`** (`53.4–59.7` BiDir) |
+| **Host-Visible D2H Latency (`4–256 KiB`)** | **`2.8 – 9.6 µs`** *(pipelined stream)* | `8.8 – 13.6 µs` *(sync doorbell + fence)* | **`6.9 – 11.4 µs`** *(persistent coherent + `__threadfence_system`)* |
+| **Large-Msg PCIe BW (`16–256 MiB`)** | **`48.5 – 52.6 GB/s`** (`57.9` BiDir) | **`46.4 – 52.5 GB/s`** (`57.5` BiDir) | **`49.8 – 52.2 GB/s`** (`53.4–59.7` BiDir) |
 | **In-Flight Reduction (`+`)** | No | No *(copy + atomic signal only)* | **Yes** *(fused reduction + copy)* |
 | **Overlap Granularity** | Stream-level (independent streams overlap compute; same-stream ops wait at kernel boundaries) | **Dynamic mid-kernel** (data-dependent tile/expert submission inside a running kernel) | **Dynamic mid-kernel** (fused epilogue / row-gather / reduction) |
 | **Recommended RDNA4 Use Cases** | • Model weight / LoRA / checkpoint loading<br>• KV-cache offload to host RAM / disk (`KVCACHE=ram`)<br>• Coarse Pipeline Parallelism (PP) stage handoff<br>• HyLink/PCCL-style bulk `AllGather` (`≥ 1 MiB`) | • Fused compute+comm kernels with large payloads (`≥ 1–4 MiB`): tile-pipelined GEMM epilogue, MoE bulk `AllToAll`, persistent `AllGather`<br>• Eliminating CPU launch stalls while keeping 63 CUs on FP8 WMMA | • Small-message TP `AllReduce` during LLM decode (`16–256 KiB`, vLLM `#61848` w/ `__HIP_MEMORY_SCOPE_SYSTEM` barriers)<br>• Pinned-host UVA `embed-host` row-gather (`16–25 µs` for 1–16 tokens)<br>• GPU internal GDDR6 D2D (`580–586 GB/s`) |
@@ -272,7 +272,7 @@ Built [`AMDResearch/kiwi`](https://github.com/AMDResearch/kiwi) (`-DHIP_ARCHITEC
 | What You Need | Use This | Why |
 |---|---|---|
 | Fused in-flight reduction (`+`) or UVA row-gather **in the same box** (e.g., decode TP `AllReduce`, `embed-host`) | **Direct GFX P2P / UVA** (`__HIP_MEMORY_SCOPE_SYSTEM`) | Supports fused `+` reduction and direct row-gather (`16.8–25.4 µs` `embed-host`); exact collective crossover depends on topology & GPU count. |
-| Pure bulk or in-kernel memory copies **in the same box** (H2D/D2H/P2P) | **Host SDMA / GPU-Initiated SDMA v7** (`48–52.7 GB/s`, `0–1 CU`) | Beats coherent GFX UVA across `4 KiB–16 MiB` (`10.5–328 µs` vs. `13.1–367 µs`) while keeping 63–64 CUs free. |
+| Pure bulk memory copies **in the same box** (`≥ 4–16 MiB` H2D/D2H/P2P) | **Host SDMA / GPU-Initiated SDMA v7** (`51–52.7 GB/s`, `0–1 CU`) | Beats coherent GFX UVA at `16 MiB` (`326.6` vs. `337.1 µs`) while keeping 63–64 CUs free. |
 | Trigger **cross-node RDMA (MoE EP)**, **NVMe/RAM KV-cache fetch**, or **CPU-side HyLink/PCCL orchestration** from inside a running GPU kernel | **KIWI** (`1.04 µs` queue p50 RTT · `1.43 µs` invoke avg RTT) | Gives a running `gfx1201` kernel ~1 µs RTT access to any CPU/NIC/storage API without stopping the kernel or breaking HIP Graphs. |
 
 ---

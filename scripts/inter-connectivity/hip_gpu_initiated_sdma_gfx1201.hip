@@ -130,14 +130,16 @@ __global__ void gpu_sdma_persistent_loop_kernel(
     *out_end_wptr = wptr;
 }
 
-__global__ void gfx_uva_copy_kernel(uint4* __restrict__ dst, const uint4* __restrict__ src, size_t n_vec4) {
+__global__ void gfx_uva_persistent_copy_kernel(uint4* __restrict__ dst, const uint4* __restrict__ src, size_t n_vec4, int iters) {
     size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t i = idx; i < n_vec4; i += stride) {
-        dst[i] = src[i];
+    for (int it = 0; it < iters; ++it) {
+        for (size_t i = idx; i < n_vec4; i += stride) {
+            dst[i] = src[i];
+        }
+        // Drain all coherent PCIe stores to system/host memory on every iteration
+        __threadfence_system();
     }
-    // Drain all coherent PCIe stores to system/host memory before kernel completion
-    __threadfence_system();
 }
 
 // 1-CU kernel driving BOTH SDMA Engine 0 (H2D) and SDMA Engine 1 (D2H) concurrently!
@@ -328,6 +330,10 @@ int main() {
             q1.wptr += sizeof(SdmaCopyLinearPkt) + sizeof(SdmaFencePkt);
         }
         CHECK_HIP(hipDeviceSynchronize());
+        // Clear both destinations before timed BiDir run so verification checks this run (not prior UniDir runs)
+        CHECK_HIP(hipMemset(d_b, 0x00, bytes));
+        memset(h_b, 0x00, bytes);
+        CHECK_HIP(hipDeviceSynchronize());
         CHECK_HIP(hipEventRecord(ev0, 0));
         for (int i = 0; i < iters; ++i) {
             hipLaunchKernelGGL(gpu_sdma_dual_bidir_kernel, dim3(1), dim3(32), 0, 0,
@@ -410,14 +416,14 @@ int main() {
         double us_gsdma = (ms_gsdma * 1000.0) / iters;
         double bw_gsdma = (double)bytes / (us_gsdma * 1e-6) / 1e9;
 
-        // (c) Coherent GFX Direct UVA Store D2H (16 blocks x 256 threads, uncached PCIe stores to host RAM)
+        // (c) Persistent Coherent GFX Direct UVA Store D2H (16 blocks x 256 threads, matched launch amortization)
         size_t n_vec4 = bytes / sizeof(uint4);
-        for (int i = 0; i < 10; ++i)
-            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4);
+        memset(h_b_coh, 0x00, bytes);
+        hipLaunchKernelGGL(gfx_uva_persistent_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4, 10);
         CHECK_HIP(hipDeviceSynchronize());
+        memset(h_b_coh, 0x00, bytes);
         CHECK_HIP(hipEventRecord(ev0, 0));
-        for (int i = 0; i < iters; ++i)
-            hipLaunchKernelGGL(gfx_uva_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4);
+        hipLaunchKernelGGL(gfx_uva_persistent_copy_kernel, dim3(16), dim3(256), 0, 0, (uint4*)h_b_coh, (const uint4*)d_a, n_vec4, iters);
         CHECK_HIP(hipEventRecord(ev1, 0)); CHECK_HIP(hipEventSynchronize(ev1));
         float ms_gfx = 0; CHECK_HIP(hipEventElapsedTime(&ms_gfx, ev0, ev1));
         double us_gfx = (ms_gfx * 1000.0) / iters;

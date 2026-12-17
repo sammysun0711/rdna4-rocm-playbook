@@ -275,10 +275,10 @@ static void bench_multi_gpu_p2p(int g0, int g1) {
                g0, p0.gcnArchName, g1, p1.gcnArchName);
         printf("       Section 4 requires homogeneous RDNA4 GPUs (e.g., 2x/4x/8x gfx1201).\n");
     } else {
-    printf("\n=== 4. System-Scope P2P One-Shot All-Reduce (GPU %d <-> GPU %d, vLLM #61848 pattern) ===\n", g0, g1);
+    printf("\n=== 4. Pairwise 2-GPU System-Scope P2P One-Shot All-Reduce (GPU %d <-> GPU %d, vLLM #61848 pattern) ===\n", g0, g1);
     uint32_t *f0 = nullptr, *f1 = nullptr;
-    CHECK_HIP(hipSetDevice(g0)); CHECK_HIP(hipMalloc(&f0, 4)); CHECK_HIP(hipMemset(f0, 0, 4));
-    CHECK_HIP(hipSetDevice(g1)); CHECK_HIP(hipMalloc(&f1, 4)); CHECK_HIP(hipMemset(f1, 0, 4));
+    CHECK_HIP(hipSetDevice(g0)); CHECK_HIP(hipExtMallocWithFlags((void**)&f0, 4, hipDeviceMallocUncached)); CHECK_HIP(hipMemset(f0, 0, 4));
+    CHECK_HIP(hipSetDevice(g1)); CHECK_HIP(hipExtMallocWithFlags((void**)&f1, 4, hipDeviceMallocUncached)); CHECK_HIP(hipMemset(f1, 0, 4));
 
     std::vector<float> h_in0(262144, 1.5f), h_in1(262144, 2.25f), h_chk(262144);
     CHECK_HIP(hipSetDevice(g0)); CHECK_HIP(hipMemcpy(d0_a, h_in0.data(), 1048576, hipMemcpyHostToDevice));
@@ -319,7 +319,7 @@ static void bench_multi_gpu_p2p(int g0, int g1) {
         CHECK_HIP(hipMemcpy(h_chk1.data(), d1_b, kb * 1024, hipMemcpyDeviceToHost));
         bool ok = true;
         for (int i = 0; i < n_floats; ++i) {
-            if (fabsf(h_chk[i] - 3.75f) > 1e-5f || fabsf(h_chk1[i] - 3.75f) > 1e-5f) { ok = false; break; }
+            if (!(fabsf(h_chk[i] - 3.75f) <= 1e-5f) || !(fabsf(h_chk1[i] - 3.75f) <= 1e-5f)) { ok = false; break; }
         }
         printf("%6zu KiB | %11.2f us | %s\n", kb, (ms * 1000.0) / iters, ok ? "PASS" : "FAIL");
         CHECK_HIP(hipEventDestroy(ev0)); CHECK_HIP(hipEventDestroy(ev1));
@@ -363,11 +363,25 @@ int main() {
     // Always run UVA pinned-host row-gather (works on 1+ GPUs)
     bench_uva_embed_host(0);
 
-    // Run multi-GPU P2P copy & system-scope All-Reduce when >= 2 GPUs are visible
+    // Run pairwise 2-GPU P2P copy & system-scope All-Reduce across all visible P2P-capable pairs
     if (count >= 2) {
-        bench_multi_gpu_p2p(0, 1);
+        int pairs_tested = 0;
+        for (int i = 0; i < count; ++i) {
+            for (int j = i + 1; j < count; ++j) {
+                int can_ij = 0, can_ji = 0;
+                CHECK_HIP(hipDeviceCanAccessPeer(&can_ij, i, j));
+                CHECK_HIP(hipDeviceCanAccessPeer(&can_ji, j, i));
+                if (can_ij && can_ji) {
+                    bench_multi_gpu_p2p(i, j);
+                    pairs_tested++;
+                }
+            }
+        }
+        if (pairs_tested == 0) {
+            printf("\n[!] No bidirectional P2P-capable GPU pairs found among %d visible GPUs.\n", count);
+        }
     } else {
-        printf("\n[Info] Single-GPU host detected (count=%d). Run on a 2/4/8-GPU RDNA4 host to execute Sections 3 & 4 (P2P Copy, Peer-Read vs Peer-Write, and System-Scope All-Reduce).\n", count);
+        printf("\n[Info] Single-GPU host detected (count=%d). Run on a 2/4/8-GPU RDNA4 host to execute Sections 3 & 4 (Pairwise 2-GPU P2P Copy, Peer-Read vs Peer-Write, and System-Scope All-Reduce).\n", count);
     }
     return 0;
 }

@@ -9,14 +9,14 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${SCRIPT_DIR}/build"
-LOG_DIR="${LOG_DIR:-${SCRIPT_DIR}/../../logs/9070xt-1217-inter-connectivity}"
+LOG_DIR="${LOG_DIR:-${BUILD_DIR}/logs}"
 ROCM_PATH="${ROCM_PATH:-/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel}"
 GPU_ID="${GPU_ID:-0}"
 
 mkdir -p "${BUILD_DIR}" "${LOG_DIR}"
 
 echo "[1/4] Building & running hip_mem_bandwidth_bench (1 MiB -> 1024 MiB)..."
-hipcc -O3 --offload-arch=gfx1201 "${SCRIPT_DIR}/hip_mem_bandwidth_bench.hip" -o "${BUILD_DIR}/hip_mem_bandwidth_bench"
+"${ROCM_PATH}/bin/hipcc" -O3 --offload-arch=gfx1201 "${SCRIPT_DIR}/hip_mem_bandwidth_bench.hip" -o "${BUILD_DIR}/hip_mem_bandwidth_bench"
 HIP_VISIBLE_DEVICES="${GPU_ID}" "${BUILD_DIR}/hip_mem_bandwidth_bench" \
   2>&1 | tee "${LOG_DIR}/hip_mem_bandwidth_bench.log"
 
