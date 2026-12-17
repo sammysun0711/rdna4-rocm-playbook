@@ -27,6 +27,21 @@ PR 74379's 8-row SWMMAC decode path applies only to GPT-OSS-20B's shape (32 expe
 
 The two PR trees sit on different upstream main: PR 74379 on main from 2026-12-14, and PR 72625 on main from 2026-12-07, older than the FP8 report's base nightly (2026-12-13). The kernels that every arm shares take the same time in every tree (section 7.3: routing sort 33–35 µs and output copy 93–95 µs at M=8192). PR 72625's branch has since merged newer main (head `8cb8d4fb`, 2026-12-16). This report pins `74269ba7`; the PR's kernel and experts files are the same in both.
 
+补充信息：
+- [native HIP MXFP4 MoE for RDNA4](https://github.com/vllm-project/vllm/pull/74379)（MXFP4 × FP8，open，GPT-OSS-20B 单卡 c=1 比 Triton W4A16 高 16%）
+  - 将激活per-token量化为 FP8 E4M3；
+  - 路由：大批量按专家排序、补齐；激活和再次量化分开执行，最终归约另行处理
+  - 路由：小批量单 token 可直接路由，并融合 down 加权归约
+  - 按路由结果分组，为每个专家处理最多 8 个 routed slots，SWMMAC 指令要求 A 操作数符合 2:4 sparse 格式，因此内核把 8 个逻辑 token 行映射到 16 个 sparse rows；（大批量模式走普通 WMMA；256 行一块）
+  - MXFP4权重即时解码为 E5M2，并将组 scale 折进 E5M2 指数（大批量模式权重解码后放 LDS，跨 8 个 wave 复用）
+  - 每组执行一次 16×16×32 的 FP8/BF8 SWMMAC，累加器为 FP32
+  - epilogue：应用折叠 scale 和激活 scale，再按需加专家 bias、乘 top-k 权重，写回输出
+
+- [amd/Qwen4-35B-A3B-Quark-MXFP4专用优化](https://github.com/vllm-project/vllm/issues/72498) #72613 + #72625，但数值语义是 Quark 针对支持mxfp4 mfma之类的MI355转换后的 `W4A4`格式，该PR严格遵循了Quark的要求，也就是 **权重天然是mxfp4，激活也动态量化为mxfp4**，计算方式是**权重解压缩为FP8/FP16,激活动态量化为mxfp4再反量化到FP8/FP16，然后用fp8_wmma/fp16_pair_dot指令计算**，这种严格仿真mxfp4 mfma的行为保证精度跟Quark承诺的一致，但是如果简化激活不经过mxfp4的动态量化+反量化过程未必就会精度下降（待验证）；
+
+- [Radiance](https://github.com/magiccodingman/vllm-radiance) 目前没有专门的 W4A8 MoE kernel。 仓库的 W4A8 实现用于普通 MXFP4 线性层；MoE 专家另走 AITER Triton 的 W4A16 路径（MXFP4 权重、BF16 激活），适用于 gfx1201 上符合条件的专家层。
+
+
 ## 2. Benchmark Problem and Method
 
 All arms use the FP8 report's problem:
