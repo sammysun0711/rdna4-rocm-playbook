@@ -1,0 +1,29 @@
+TransferBench v1.71.02 (develop:9c62f82) (with NIC+POD support) (Single-node mode)
+=============================================================================================================
+Bytes Per Direction 268435456
+Unidirectional copy peak bandwidth GB/s [Local read / Remote write] (GPU-Executor: DMA)
+ SRC+EXE\DST    CPU 00       GPU 00    GPU 01
+  CPU 00  ->     19.57        23.84     20.17
+
+  GPU 00  ->     52.45        83.95     52.51
+  GPU 01  ->     33.86        15.92     34.05
+                           CPU->CPU  CPU->GPU  GPU->CPU  GPU->GPU
+Averages (During UniDir):       N/A     22.00     43.16     34.22
+
+Bidirectional copy peak bandwidth GB/s [Local read / Remote write] (GPU-Executor: DMA)
+     SRC\DST    CPU 00       GPU 00    GPU 01
+  CPU 00  ->       N/A        21.96     14.09
+  CPU 00 <-        N/A        49.19     14.78
+  CPU 00 <->       N/A        71.14     28.87
+
+
+  GPU 00  ->     49.15          N/A     49.66
+  GPU 00 <-      22.04          N/A     15.63
+  GPU 00 <->     71.19          N/A     65.29
+
+  GPU 01  ->     14.78        15.64       N/A
+  GPU 01 <-      14.14        49.70       N/A
+  GPU 01 <->     28.92        65.34       N/A
+                           CPU->CPU  CPU->GPU  GPU->CPU  GPU->GPU
+Averages (During  BiDir):       N/A     25.00     25.03     32.66
+

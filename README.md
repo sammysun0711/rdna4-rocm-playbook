@@ -9,6 +9,7 @@ System bring-up, validation, and ROCm ecosystem evaluation playbook for AMD RDNA
 ## Evaluation reports
 
 - [AMD Radeon RX 9070 XT (`gfx1201`) FP8 GEMM Performance & Power Analysis (2026-12-16)](./docs/fp8-gemm-gfx1201-investigation-1216.md)
+- [AMD Radeon RX 9070 XT (`gfx1201`) Inter-Connectivity, Memory Bandwidth & GPU-Initiated Transfer Analysis (2026-12-17)](./docs/inter-connectivity-gfx1201-investigation-1217.md)
 
 ## Repository Layout
 
