@@ -1,0 +1,11 @@
+=== hipBLASLt C++ API Rotating-Buffer Benchmark (--rotating 512 --cold_iters 80) ===
+   8192x 8192x 8192 | T,N | f32_r  | slots=2 | cold=80 iters=500 |    5831.9 us | 188.53 TFLOPS
+   8192x 8192x 8192 | N,N | bf16_r | slots=2 | cold=80 iters=500 |    5919.1 us | 185.75 TFLOPS
+   8192x10240x 8192 | T,N | f32_r  | slots=2 | cold=80 iters=500 |    7361.9 us | 186.69 TFLOPS
+   8192x10240x 8192 | N,N | bf16_r | slots=2 | cold=80 iters=500 |    7364.3 us | 186.63 TFLOPS
+   8192x28672x 8192 | T,N | f32_r  | slots=1 | cold=80 iters=200 |   18690.1 us | 205.90 TFLOPS
+   8192x28672x 8192 | N,N | bf16_r | slots=1 | cold=80 iters=200 |   20291.6 us | 189.65 TFLOPS
+   3072x 4096x 8192 | T,N | f32_r  | slots=5 | cold=80 iters=500 |    1198.7 us | 171.99 TFLOPS
+   3072x 4096x 8192 | N,N | bf16_r | slots=7 | cold=80 iters=500 |    2972.5 us |  69.35 TFLOPS
+  16384x16384x 8192 | T,N | f32_r  | slots=1 | cold=80 iters=200 |   21403.6 us | 205.48 TFLOPS
+  16384x16384x 8192 | N,N | bf16_r | slots=1 | cold=80 iters=200 |   21626.2 us | 203.37 TFLOPS
