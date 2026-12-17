@@ -24,7 +24,7 @@
 | **H2D Pinned (`hipMemcpyAsync` / `GFX Remote-Read`)** | `63.02 GB/s` *(PCIe Gen5 x16)* | **`51.80 GB/s`** (`51.62 GB/s` TB GFX) | **82.2%** | Healthy PCIe Gen 5 x16 DMA efficiency (typical real-world TLP ceiling ~82–85%). |
 | **D2H Pinned (`hipMemcpyAsync` / `TB DMA` / `TB GFX`)** | `63.02 GB/s` *(PCIe Gen5 x16)* | **`52.65 GB/s`** (`52.51 GB/s` TB DMA) | **83.5%** | Slightly faster than H2D (posted PCIe writes vs. non-posted reads). |
 | **H2D / D2H Pageable (`malloc`)** | `63.02 GB/s` | `38.07 / 38.72 GB/s` (`1024 MiB`) | 60–61% | Drops **26%** vs. pinned at 1 GiB (and **~8.5× slower** at 1 MiB: `3.7 GB/s`) due to CPU staging copies. |
-| **Bidirectional H2D + D2H (`CPU↔GPU`)** | `126.0 GB/s` *(Gen5 full-duplex)* | **`72.53 GB/s`** *(CPU-push + GPU-DMA)* / **`57.92 GB/s`** *(Host-init dual-stream SDMA)* | 57.5% / 46.0% | Host-initiated dual-stream SDMA (`57.92 GB/s`) and GPU-initiated dual-engine SDMA (`57.58 GB/s`) both saturate the ~57–58 GB/s internal host-interface fabric; CPU-pushed BAR0 + GPU-DMA reaches `72.5 GB/s`. |
+| **Bidirectional H2D + D2H (`CPU↔GPU`)** | `126.0 GB/s` *(Gen5 full-duplex)* | **`57.92 GB/s`** *(Host dual-stream SDMA)* / **`57.47 GB/s`** *(GPU dual-eng SDMA)* | **46.0% / 45.6%** | Wall-clock completed throughput (`2 × Size / T_both`); both saturate the ~57–58 GB/s internal host-interface fabric. *(Note: TransferBench `p2p` reports `72.53 GB/s` as a sum of asymmetric directional peaks `21.89 + 50.64`, not wall-clock completed throughput.)* |
 | **GPU Internal D2D — 64 MB Infinity Cache (L3)** | `~2,458 GB/s` *(est. @ 2.4 GHz)* | **`1,584.3 GB/s`** (`hipMemcpyDtoD`) / **`1,322.1 GB/s`** (shader) | ~64% | Peaks at `32 MiB` copy (`64 MiB` total Read+Write working set fitting inside 64 MB L3). |
 | **GPU Internal D2D — GDDR6 DRAM (`64–1024 MiB`)** | `640.0 GB/s` *(256-bit @ 20 Gbps)* | **`599.4 GB/s`** (`hipMemcpyDtoD`) / **`585.6 GB/s`** (shader) | **93.7%** | Sustained `580–599 GB/s` effective Read+Write (`2 × Size / Time`), matching TransferBench `GPU→GPU` (`290.8 GB/s` payload × 2 = `581.6 GB/s`). |
 | **GPU-Initiated SDMA v7 (`1 CU / 1 wave32`, §6.5)** | `63.02 GB/s` *(PCIe Gen5 x16)* | **`52.48 GB/s`** UniDir / **`57.47 GB/s`** Dual-Eng BiDir | **83.3%** | Unlocked via ROCm 10.2 `HSA_AMD_QUEUE_ENGINE_SDMA`; matches host `hipMemcpy` at `16 MiB` (`51.37 GB/s`) and beats coherent GFX UVA (`326.6` vs. `337.1 µs`) with 63 CUs free. |
@@ -92,23 +92,23 @@ Raw log: [`hip_mem_bandwidth_bench.log`](../logs/9070xt-1217-inter-connectivity/
 ### 4.2 `TransferBench p2p` (`tb p2p`, 256 MiB/direction)
 Raw logs: [`transferbench_p2p.log`](../logs/9070xt-1217-inter-connectivity/transferbench_p2p.log) · [`transferbench_p2p_dma.log`](../logs/9070xt-1217-inter-connectivity/transferbench_p2p_dma.log) · [`transferbench_p2p_remote_read.log`](../logs/9070xt-1217-inter-connectivity/transferbench_p2p_remote_read.log) · [`transferbench_bidir_pcie.log`](../logs/9070xt-1217-inter-connectivity/transferbench_bidir_pcie.log)
 
-| `TransferBench` Mode | `CPU → GPU` (H2D) | `GPU → CPU` (D2H) | BiDir Aggregate (`CPU↔GPU`) | `GPU → GPU` (Payload) |
+| `TransferBench` Mode | `CPU → GPU` (H2D) | `GPU → CPU` (D2H) | BiDir (`CPU↔GPU`) | `GPU → GPU` (Payload) |
 |---|---:|---:|---:|---:|
-| **`p2p` Default (GFX, Local-Read)** | `23.92 GB/s` *(4 CPU threads)* | **`51.81 GB/s`** | `65.76 – 66.14 GB/s` | **`290.78 GB/s`** *(581.6 GB/s R+W)* |
-| **`p2p` `USE_GPU_DMA=1` (SDMA)** | `23.97 GB/s` *(4 CPU threads)* | **`52.51 GB/s`** | **`71.34 – 72.53 GB/s`** | `90.81 GB/s` *(181.6 GB/s R+W)* |
-| **`p2p` `USE_REMOTE_READ=1` (GFX pull)** | **`51.62 GB/s`** *(GPU pulling)* | `0.18 GB/s` *(CPU MMIO read)* | `41.31 – 42.21 GB/s` | `289.49 GB/s` *(579.0 GB/s R+W)* |
-| **Custom BiDir (`DMA H2D` + `GFX D2H`)** | `28.72 GB/s` | `31.58 GB/s` | `57.01 GB/s` *(aggregate)* | — |
-| **Custom BiDir (`GFX H2D` + `DMA D2H`)** | `28.38 GB/s` | `26.83 GB/s` | `53.37 GB/s` *(aggregate)* | — |
-| **Custom BiDir (`GFX H2D` + `GFX D2H`)** | `27.16 GB/s` | `32.52 GB/s` | `53.80 GB/s` *(aggregate)* | — |
+| **`p2p` Default (GFX, Local-Read)** | `23.92 GB/s` *(4 CPU threads)* | **`51.81 GB/s`** | `65.76 – 66.14 GB/s` *(sum of dir. peaks)* | **`290.78 GB/s`** *(581.6 GB/s R+W)* |
+| **`p2p` `USE_GPU_DMA=1` (SDMA)** | `23.97 GB/s` *(4 CPU threads)* | **`52.51 GB/s`** | **`71.34 – 72.53 GB/s`** *(sum of dir. peaks)* | `90.81 GB/s` *(181.6 GB/s R+W)* |
+| **`p2p` `USE_REMOTE_READ=1` (GFX pull)** | **`51.62 GB/s`** *(GPU pulling)* | `0.18 GB/s` *(CPU MMIO read)* | `41.31 – 42.21 GB/s` *(sum of dir. peaks)* | `289.49 GB/s` *(579.0 GB/s R+W)* |
+| **Custom BiDir (`DMA H2D` + `GFX D2H`)** | `28.72 GB/s` | `31.58 GB/s` | `57.01 GB/s` *(wall-clock completed)* | — |
+| **Custom BiDir (`GFX H2D` + `DMA D2H`)** | `28.38 GB/s` | `26.83 GB/s` | `53.37 GB/s` *(wall-clock completed)* | — |
+| **Custom BiDir (`GFX H2D` + `GFX D2H`)** | `27.16 GB/s` | `32.52 GB/s` | `53.80 GB/s` *(wall-clock completed)* | — |
 
 **Key PCIe Takeaways:**
 1. **Always use pinned host memory (`hipHostMalloc` / `pin_memory=True`) for H2D/D2H:** Pinned transfers saturate PCIe Gen 5 x16 at **`51.8–52.7 GB/s`**, whereas pageable memory loses **26%** at 1 GiB and **>85%** on small 1–4 MiB transfers.
 2. **Never let the CPU do remote reads (`USE_REMOTE_READ=1` D2H = `0.18 GB/s`):** Uncached PCIe BAR0 MMIO reads by CPU cores are ~290× slower than GPU-pushed D2H (`52.5 GB/s`).
 3. **Why default `tb p2p` shows `23.9 GB/s` for `CPU → GPU`:** TransferBench's default `p2p` uses only 4 CPU threads pushing over BAR0 (`NUM_CPU_SE=4`). When the GPU pulls from pinned host memory (`USE_REMOTE_READ=1` or `hipMemcpyAsync` SDMA), H2D hits the full **`51.6–51.8 GB/s`** PCIe Gen 5 x16 rate.
 
-> **Why Bidirectional `H2D + D2H` Caps at ~57–58 GB/s (GPU-Initiated) and ~72.5 GB/s (CPU+DMA) Instead of ~100+ GB/s:**
-> Although PCIe Gen 5 x16 is full-duplex (`63.02 GB/s` TX + `63.02 GB/s` RX = `126.04 GB/s` theoretical), three hardware ceilings bound full-duplex `H2D + D2H` on a desktop RX 9070 XT host:
-> 1. **Shared GPU Bus Interface (BIF) Master Port & Read-Credit Contention:** Every GPU-initiated bidirectional combination hits the exact same `~57–58 GB/s` wall (`hipMemcpyAsync` dual-stream: `57.92 GB/s`; dual-engine GPU-initiated SDMA: `57.27 GB/s`; TransferBench `DMA H2D + GFX D2H`: `57.01 GB/s`). When the CPU pushes inbound H2D writes over BAR0 (`CPU-Push + GPU-DMA`), it bypasses the GPU's outbound DMA read-request queue and aggregate bandwidth jumps to **`72.53 GB/s`**.
+> **Why Bidirectional Wall-Clock `H2D + D2H` Caps at ~57–58 GB/s Instead of ~100+ GB/s:**
+> Although PCIe Gen 5 x16 is full-duplex (`63.02 GB/s` TX + `63.02 GB/s` RX = `126.04 GB/s` theoretical), three hardware ceilings bound full-duplex completed throughput on a desktop RX 9070 XT host:
+> 1. **Shared GPU Bus Interface (BIF) Master Port & Read-Credit Contention:** Every balanced GPU-initiated bidirectional combination hits the exact same `~57–58 GB/s` wall-clock completed ceiling (`hipMemcpyAsync` dual-stream: `57.92 GB/s`; dual-engine GPU-initiated SDMA: `57.47 GB/s`; TransferBench `DMA H2D + GFX D2H`: `57.01 GB/s`). *(Note: TransferBench `p2p` reports `72.53 GB/s` for `CPU-push + GPU-DMA`, but that metric sums asymmetric directional peak rates `21.89 + 50.64 GB/s` where the faster direction finishes early, rather than wall-clock throughput until both copies complete.)*
 > 2. **Host Dual-Channel DDR5 & CPU I/O Die Ceiling (`~65–85 GB/s`):** Sustaining `100 GB/s` full-duplex `H2D + D2H` requires `50 GB/s` host RAM read + `50 GB/s` host RAM write (`100 GB/s` total DDR5 + CPU fabric bandwidth), which exceeds a consumer dual-channel DDR5 Ryzen platform (8–12 channel EPYC / Threadripper PRO hosts or direct GPU↔GPU P2P inside a PCIe Gen 5 switch remove this host-DRAM bottleneck).
 > 3. **PCIe Posted vs. Non-Posted TLP Overhead:** GPU-initiated H2D sends non-posted Memory Read (`MRd`) headers on TX and waits for Completion (`CplD`) packets on RX, contending with D2H posted Memory Writes (`MWr`) and flow-control DLLPs inside the root complex.
 
