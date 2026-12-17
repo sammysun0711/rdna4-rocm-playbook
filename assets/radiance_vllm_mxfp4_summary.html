@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>radiance-vllm-mxfp4（ggz14）主要贡献总结</title>
+<style>
+:root{
+  --fg:#1d2330; --muted:#5b6475; --bg:#ffffff; --panel:#f6f7fa; --line:#dfe3ea;
+  --amd:#d7263d; --amd2:#f28b9a; --blue:#1a5fb4; --blue2:#8fb3e6; --gray:#b9c0cc;
+  --ok:#1f9d55; --warn:#d98a00; --bad:#c62828; --link:#1a5fb4;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--fg);background:var(--bg)}
+a{color:var(--link);text-decoration:none} a:hover{text-decoration:underline}
+.layout{display:flex;max-width:1400px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:250px;flex:0 0 250px;padding:24px 16px;border-right:1px solid var(--line);font-size:13.5px;background:#fbfbfd}
+nav.toc b{display:block;margin-bottom:8px;font-size:14px}
+nav.toc a{display:block;color:var(--fg);padding:3px 6px;border-radius:4px}
+nav.toc a.sub{padding-left:20px;color:var(--muted)}
+nav.toc a:hover{background:#eef1f6;text-decoration:none}
+main{flex:1;min-width:0;padding:28px 44px 80px}
+header.hero{border-bottom:3px solid var(--amd);padding-bottom:16px;margin-bottom:24px}
+header.hero h1{font-size:28px;margin:0 0 6px}
+header.hero .meta{color:var(--muted);font-size:13.5px}
+h2{font-size:22px;margin:44px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17.5px;margin:28px 0 8px}
+h4{font-size:15.5px;margin:18px 0 6px}
+p{margin:8px 0}
+ul,ol{margin:6px 0 10px;padding-left:24px} li{margin:3px 0}
+code{font-family:"JetBrains Mono","Fira Code",Consolas,Menlo,monospace;font-size:12.8px;background:#f0f2f6;padding:1px 4px;border-radius:3px}
+pre{background:#1e2430;color:#e6e9ef;padding:12px 14px;border-radius:6px;overflow:auto;font-size:12.8px;line-height:1.5}
+pre code{background:none;padding:0;color:inherit}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:#fcfcfd}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hl td{background:#fff3f4 !important}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
+.card{border:1px solid var(--line);border-left:4px solid var(--amd);border-radius:6px;padding:10px 14px;background:#fff}
+.card.b{border-left-color:var(--blue)}
+.card h4{margin:2px 0 6px}
+.card p{margin:4px 0;font-size:14px}
+.card .big{font-size:22px;font-weight:700;color:var(--amd);font-variant-numeric:tabular-nums}
+.note{border-left:4px solid var(--warn);background:#fff8e6;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.info{border-left:4px solid var(--link);background:#eef4fc;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.tag{display:inline-block;font-size:11.5px;line-height:1.4;padding:0 6px;border-radius:9px;margin:0 2px;vertical-align:1px;white-space:nowrap}
+.t-own{background:#fde8eb;color:#a0182b}
+.t-base{background:#e8f0fe;color:#1a4fa0}
+.t-pr{background:#fdeee0;color:#9a4a00}
+.t-doc{background:#e7f6ec;color:#1d6b3a}
+a.tag{text-decoration:none;border:1px solid transparent}
+a.tag::after{content:" \2197";font-size:10px}
+a.tag:hover{border-color:currentColor;text-decoration:none}
+.srcline{font-size:12.5px;color:var(--muted);margin:4px 0 12px}
+.ok{color:var(--ok);font-weight:600} .warn{color:var(--warn);font-weight:600} .bad{color:var(--bad);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px}
+/* bar charts */
+.chart{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:14px 0;background:#fff}
+.chart .ttl{font-weight:600;margin-bottom:2px}
+.chart .sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.bar{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:8px;margin:3px 0;font-size:13px}
+.bar .lbl{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .track{position:relative;height:16px;background:#f1f3f7;border-radius:3px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.bar .fill.a{background:var(--amd)} .bar .fill.a2{background:var(--amd2)}
+.bar .fill.b{background:var(--blue)} .bar .fill.b2{background:var(--blue2)} .bar .fill.g{background:var(--gray)}
+.bar .val{font-variant-numeric:tabular-nums;font-size:12.5px}
+.bar.gap{margin-top:9px}
+.legend{font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:10px;margin:0 4px 0 10px;vertical-align:0;border-radius:2px}
+/* stack diagram */
+.stack{border:1px solid var(--line);border-radius:8px;padding:12px;background:#fbfbfd;margin:14px 0}
+.stack .ly{border-radius:6px;padding:8px 12px;margin:6px 0;font-size:13.5px;border:1px solid}
+.stack .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin:6px 0}
+.stack .row .ly{margin:0}
+.ly.app{background:#f4f6fa;border-color:#cfd6e2}
+.ly.own{background:#fff1f3;border-color:#f2b5bf}
+.ly.base{background:#eef4fc;border-color:#b8cdee}
+.ly.mix{background:#fff8ec;border-color:#f0d29a}
+.ly.hw{background:#1e2430;color:#e6e9ef;border-color:#1e2430}
+.ly b{display:block;font-size:13.5px}
+.ly span{display:block;font-size:12.5px;color:var(--muted)}
+.ly.hw span{color:#b9c0cc}
+/* flow */
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:12px 0}
+.flow .st{flex:1 1 150px;border:1px solid var(--line);border-top:3px solid var(--amd);border-radius:6px;padding:8px 10px;font-size:13px;background:#fff}
+.flow .st b{display:block;margin-bottom:2px}
+.flow .ar{align-self:center;color:var(--muted);font-size:18px}
+.timeline{border-left:3px solid var(--amd);margin:10px 0 10px 8px;padding-left:16px}
+.timeline div{position:relative;margin:7px 0;font-size:14px}
+.timeline div::before{content:"";position:absolute;left:-23px;top:7px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--amd)}
+.timeline b{display:inline-block;min-width:92px}
+ol.refs{font-size:13px;columns:2;column-gap:28px} ol.refs li{break-inside:avoid;margin-bottom:3px;word-break:break-all}
+@media (max-width:1000px){nav.toc{display:none} main{padding:20px} .bar{grid-template-columns:110px 1fr 60px} ol.refs{columns:1} .grid2{grid-template-columns:1fr}}
+@media print{nav.toc{display:none} main{padding:0} .chart,table,.stack{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <b>目录</b>
+  <a href="#tldr">0. 结论速览</a>
+  <a href="#pos">1. 项目定位与归属</a>
+  <a class="sub" href="#arch">软件栈分层</a>
+  <a class="sub" href="#model">目标模型与硬件</a>
+  <a href="#c1">2. 原生 MXFP4 + W4A8 GEMM</a>
+  <a class="sub" href="#c1-native">解锁原生 MXFP4</a>
+  <a class="sub" href="#c1-w4a8">fp8-WMMA W4A8 kernel</a>
+  <a class="sub" href="#c1-tune">kernel 调优细节</a>
+  <a href="#c2">3. Decode：launch 与融合</a>
+  <a href="#c3">4. 投机解码栈</a>
+  <a href="#c4">5. 显存与 KV cache</a>
+  <a href="#c5">6. 正确性修复</a>
+  <a href="#c6">7. 多量化格式</a>
+  <a href="#c7">8. 拓扑与部署</a>
+  <a href="#perf">9. 性能数据</a>
+  <a class="sub" href="#perf-ledger">优化账本</a>
+  <a href="#community">10. 社区贡献</a>
+  <a href="#method">11. 方法论</a>
+  <a href="#limits">12. 局限与风险</a>
+  <a href="#takeaway">13. 对 RDNA4 多卡部署的启示</a>
+  <a href="#timeline">14. 时间线</a>
+  <a href="#refs">参考</a>
+</nav>
+<main>
+<header class="hero">
+  <h1>radiance-vllm-mxfp4（ggz14）主要贡献总结</h1>
+  <div class="meta">
+    仓库：<a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4">codeberg.org/ggz14/radiance-vllm-mxfp4</a>
+    · 312 commits · 4 tags（v1.0 → v0.13.0）· VERSION 0.13.0 · 13 stars / 17 forks · 最新合并 2026-10-30
+    <br>整理日期：2026-12-16。数据全部来自仓库 README、PERFORMANCE.md、PAROQUANT.md、MXFP4-NOTES.md、DOCKERHUB.md、TP3_PADDING_PLAN.md、FASTBOOT.md 以及 Codeberg PR 页面，均为作者或贡献者自测，本文未复现。
+    <br>标签：<span class="tag t-own">本仓库</span> ggz14 MXFP4 fork 新增；<span class="tag t-base">基座</span> 来自 StillDeadcode/vllm-radiance 或 libr4d；<span class="tag t-pr">社区 PR</span> 第三方贡献者合入。
+    相关：<a href="rdna4_multi_gpu_llm_report.html">RDNA4 多卡 LLM 部署调研报告</a>
+  </div>
+</header>
+
+<section id="tldr">
+<h2>0. 结论速览</h2>
+<p>这个仓库是在社区镜像 <a href="https://codeberg.org/StillDeadcode/vllm-radiance">vllm-radiance</a>（gfx1201 版 vLLM 栈）和 HIP kernel 库 <a href="https://codeberg.org/StillDeadcode/libr4d">libr4d</a> 之上做的 <b>MXFP4 分支</b>。目标场景很窄：<b>2×Radeon AI PRO R9700（gfx1201，32 GB）跑 Qwen3.8-27B</b>。核心贡献有三点：用 RDNA4 的 fp8 WMMA 把 4-bit 权重跑成 <b>W4A8</b>；把 decode 当成 launch-bound 问题，一个个 launch 地压；在 DFlash2 drafter 上搭了一套投机解码。</p>
+<div class="cards">
+  <div class="card"><h4>单流 decode（TP2）</h4><div class="big">224 t/s</div><p>加权混合负载；step 22.7 ms，code 类 5.77 tok/update → 254 t/s</p></div>
+  <div class="card"><h4>8 并发总吞吐（TP2）</h4><div class="big">573 t/s</div><p>MAXSEQS=8；TTFT p50 115 ms</p></div>
+  <div class="card"><h4>Prefill（TP2）</h4><div class="big">4,810 t/s</div><p>@2k；64k 时 4,330 t/s</p></div>
+  <div class="card"><h4>KV 容量（TP2）</h4><div class="big">943,581 tok</div><p>权重 9.4 GiB/GPU，262k 上下文下 3.60× 并发</p></div>
+  <div class="card b"><h4>单卡（TP1）</h4><div class="big">137.7 t/s</div><p>单流 decode；8 并发 416 t/s；这一轮优化 decode +81%</p></div>
+  <div class="card b"><h4>精度</h4><div class="big">97.8%</div><p>GSM8K 500q greedy；WikiText-2 PPL 8.3708</p></div>
+</div>
+<table>
+<tr><th style="width:22%">方向</th><th>主要贡献（一句话）</th></tr>
+<tr><td>原生 MXFP4</td><td>放开 vLLM/aiter 对 gfx1201 的三处软门槛，Quark MXFP4 checkpoint 不再走 bf16 emulation（M=16 快 6.1×，结果 bit-identical）</td></tr>
+<tr><td>W4A8 fp8-WMMA GEMM</td><td>手写 HIP kernel <code>radiance_mxfp4_fp8.hip</code>：e2m1 权重 + fp8 激活走 fp8 WMMA（实测 325 TFLOP/s，f16 WMMA 160），prefill/decode 两套 tiling，split-K 归约融合进 kernel，比 aiter 快 1.47–2.26×、误差小 4.2×</td></tr>
+<tr><td>Decode 融合</td><td>traced quant + fp8 residual stream + fused AR epilogue：每 step 的 launch 从 1477 降到约 1080，step 25.4 → 22.66 ms</td></tr>
+<tr><td>投机解码</td><td>DFlash2-FP8 drafter（SPEC=7）、int2 draft/verify head 加 exact rerank、按请求动态调整 verify width（conc-8 +11–13%）、MTP head 重量化为 FP8</td></tr>
+<tr><td>KV / 显存</td><td>KV group size 按容量选（+20.7% KV），KV pin 实测后显式指定（再 +5.7%），<code>calibrate-kv.sh</code> 自动搜索</td></tr>
+<tr><td>正确性</td><td>修了 libr4d gated-delta-net 的三处 <code>__expf</code> overflow（PPL 653586 → 8.37，已合入上游）；修 AMD checkpoint 的 MTP exclude 写法问题；发现 aiter W4A4 在 o_proj 形状上结果错误</td></tr>
+<tr><td>多格式</td><td>ParoQuant int4 W4A8 / int5 W5A8 / PARO-MXFP4 / MXFP6 E2M3（社区）/ NVFP4 加载时在线转 MXFP4，全部复用同一套 fp8-WMMA kernel</td></tr>
+<tr><td>部署</td><td>一条命令 quickstart；自动探测 GPU、TP、KV；TP=1 profile；TP=3 用零权重 dummy head 补齐；镜像裁剪 9.35 → 3.66 GiB；启动约 13 → 4 min；有 vLLM 0.32 overlay（社区）</td></tr>
+</table>
+</section>
+
+<section id="pos">
+<h2>1. 项目定位与归属</h2>
+<p>README 原话：<i>"This repository carries the MXFP4 work on top of vllm-radiance … The launcher pulls that published image and applies this repo's patches and kernels at container start, so running the MXFP4 stack never requires building an image."</i> 也就是说，这个仓库本身不是一个 vLLM fork，而是一组 <b>在容器启动时打上去的 patch、Python 模块和 HIP kernel</b>，加上 launcher 脚本、setup 脚本和经过测量的默认参数。<span class="tag t-doc"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4">README</a></span></p>
+<table>
+<tr><th style="width:24%">组件</th><th style="width:16%">归属</th><th>内容</th></tr>
+<tr><td><code>stilldeadcode/vllm-radiance:0.9.3</code></td><td><span class="tag t-base">基座</span></td><td>从源码为 gfx1201 编译的 ROCm 7.14 + PyTorch 2.11 + Triton 3.6 + AITER 0.1.17 + vLLM 0.27.1 栈；gfx1201 正确性补丁（GPU 枚举、AITER 开关、sampler fallback、MTP unpad 等）</td></tr>
+<tr><td>libr4d</td><td><span class="tag t-base">基座</span></td><td>gfx1201 专用 HIP kernel 库：R4D paged attention（S<sup>T</sup>=K·Q<sup>T</sup>，softmax 不出 lane）、GDN 整层、TP=2 P2P one-shot all-reduce（含 WHT + 6-bit 压缩）、skinny bf16 GEMM、head_dim-72 ViT kernel。本仓库以 commit <code>b9e42ab</code> 固定版本，另带 rx6/rx9/rx10 扩展 patch</td></tr>
+<tr><td><code>radiance_mxfp4_fp8.hip</code></td><td><span class="tag t-own">本仓库</span></td><td>MXFP4 W4A8 fp8-WMMA GEMM。README：<i>"specific to this fork rather than general to gfx1201"</i>，所以没放进 libr4d</td></tr>
+<tr><td><code>patch_*.py</code> / <code>radiance_*.py</code></td><td><span class="tag t-own">本仓库</span>（大部分）</td><td>根目录约 47 个 <code>patch_*.py</code> 和约 26 个 <code>radiance_*.py</code>：MXFP4 dispatch、融合、投机解码、KV、TP3 padding、NVFP4 等</td></tr>
+<tr><td><code>paroquant/</code></td><td><span class="tag t-own">本仓库</span> + <span class="tag t-pr">社区 PR</span></td><td>ParoQuant 量化方法（vLLM 公开 plugin hook 注册），rotation 与 int4/int5/MXFP4/MXFP6 GEMM kernel</td></tr>
+<tr><td><code>v032/</code></td><td><span class="tag t-pr">社区 PR #59</span></td><td>把整套补丁以 overlay 形式移植到 vLLM 0.32 nightly 镜像（plugin + text hunk）</td></tr>
+</table>
+
+<h3 id="arch">软件栈分层</h3>
+<div class="stack">
+  <div class="ly app"><b>入口：docker-quickstart.sh / setup-mxfp4.sh / serve-mxfp4.sh / serve-tp{1,2,3}.sh</b><span>自动探测 GPU（按 sysfs VRAM 排除 iGPU）、TP 规模、KV pin；OpenAI 兼容 API :8080，tool-call parser 为 qwen3_coder，reasoning parser 为 qwen3</span></div>
+  <div class="ly mix"><b>vLLM 0.27.1 / 0.29.0（社区另有 0.32 overlay）+ 启动时 patch 链</b><span>patch_quark_mxfp4 · patch_nvfp4_mxfp4 · patch_radiance_fusion · patch_gdn_merge_inproj · patch_kv_group_size · patch_dynwidth · patch_verify_head · patch_tp3_pad · patch_ar_maxbytes · patch_embed_host …</span></div>
+  <div class="row">
+    <div class="ly own"><b>量化方法</b><span>Quark MXFP4（W4A8）· paroquant int4/int5 · paroquant_mxfp4 · paroquant_mxfp6 · NVFP4→MXFP4 · AutoRound（实验）· escha/EXL3 W2（实验）</span></div>
+    <div class="ly own"><b>投机解码</b><span>DFlash2-FP8 drafter（SPEC=7）· MTP（FP8 head）· int2 draft head + exact rerank · int2 verify head · dynamic verify width</span></div>
+    <div class="ly own"><b>融合 / epilogue</b><span>fp8 residual stream（add+norm+quant）· silu·up+quant · GDN norm+quant · AR epilogue · GDN in_proj 合并为一个 GEMM</span></div>
+  </div>
+  <div class="row">
+    <div class="ly own"><b>radiance_mxfp4_fp8.hip</b><span>W4A8 fp8-WMMA：prefill tile（BM=256，A-tiled）+ decode tile（TM=⌈M/16⌉，split-K，归约融合）</span></div>
+    <div class="ly own"><b>paroquant/*.hip</b><span>Givens rotation 与 quant 融合的 producer · int4/int5 GEMM（zero point 折进 epilogue）· E2M3 staging</span></div>
+    <div class="ly base"><b>libr4d（pin b9e42ab + rx6/rx9/rx10）</b><span>R4D attention · GDN chunk scan/decode · P2P AR（2-rank / 3-rank）· skinny GEMM</span></div>
+    <div class="ly base"><b>AITER / Triton</b><span>tuned unified attention、fused-MoE config 等；MXFP4 线性层已完全不走 aiter</span></div>
+  </div>
+  <div class="ly base"><b>ROCm 7.14 userspace（裁剪到只剩 gfx1201）· PyTorch 2.11 · Triton 3.6 · AITER 0.1.17</b><span>镜像 9.35 GiB → 3.66 GiB（压缩后）；镜像里保留 hipcc，因为 AITER 运行时要 JIT</span></div>
+  <div class="ly hw"><b>2× Radeon AI PRO R9700（gfx1201，RDNA4，32 GB，64 CU，wave32 WMMA 16×16×16，64 KiB LDS）</b><span>参考机：每卡 210 W 功耗上限、-75 mV 降压，PCIe Gen5 x8，两卡之间 P2P</span></div>
+</div>
+
+<h3 id="model">目标模型与硬件约束</h3>
+<p>所有 kernel 都是围绕 <b>Qwen3.8-27B</b> 的结构写的：64 层，其中 48 层是 linear attention（gated-delta-net，GDN），16 层是 full attention；hidden 5120，head_dim 256，GQA 6（24 q / 4 kv），GDN 有 16 个 key head、48 个 value head。R4D kernel 按这套几何编译，形状对不上就在启动时拒绝，然后回退到别的路径。<span class="tag t-doc"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/DOCKERHUB.md">DOCKERHUB.md</a></span></p>
+<ul>
+<li>TP 必须同时整除 24（attention head）、16 和 48（GDN head），所以自动选择时只考虑 8/4/2/1。3 卡机器默认只用 2 卡，要用 3 卡得显式开启 TP=3 padding（见 <a href="#c7">§8</a>）。</li>
+<li>测试过的模型：Qwen3.8/3.6-27B-FP8、Qwen3.6-35B-A3B-FP8（MoE）、Gemma-4-31B-it-FP8、Qwen3.8-27B-Quark-AWQ-MXFP4、PARO 系列。所有性能数据都基于 <b>AMD 的 MXFP4 checkpoint</b>，跑在 <b>2×R9700</b> 上。</li>
+</ul>
+</section>
+
+<section id="c1">
+<h2>2. 贡献一：原生 MXFP4 与 fp8-WMMA W4A8 GEMM</h2>
+
+<h3 id="c1-native">2.1 解锁 gfx1201 上的原生 MXFP4 <span class="tag t-own">本仓库</span></h3>
+<p>原版 vLLM 只在 CDNA4 上走原生 MX 计算，其他架构都回退到 emulation：每次 forward 都把整份权重展开成 bf16。作者的判断是 <i>"Nothing in the way was a compiler limitation"</i>（Triton 3.6 在 gfx1201 上已经能 lower <code>tl.dot_scaled</code>）。真正挡路的是三处软门槛，都在 <code>patch_quark_mxfp4.py</code> 里处理：</p>
+<ol>
+<li><code>is_fp4_avail()</code> 的白名单没有 gfx1201；</li>
+<li>aiter 0.1.17 改了模块路径；</li>
+<li>gfx1250 的 tile 配置要求 <code>matrix_instr_nonkdim=32</code>，而 gfx1201 的 WMMA 只有 16×16×16，所以 <code>mxfp4-configs/</code> 在所有 band 上都固定为 16。</li>
+</ol>
+<p>原生路径和 emulation <b>bit-identical</b>（两者的激活量化完全相同），所以这只是速度变化。gate_up（17408×5120）上的加速：M=16 为 <b>6.1×</b>，M=32 为 4.7×，M=64 为 2.5×，M=128 为 1.9×；M=16 时达到显存带宽 roofline 的 65%。此外，emulation 路径在这张卡上其实根本跑不起来：Quark 的 TileLang backend 在 vLLM worker 里报找不到 <code>libamdhip64.so</code>，所以原生 kernel 是唯一能用的路径，不只是更快。</p>
+<p>vLLM 0.27 把 QuarkOCP_MX 的 dispatch 改成了 kernel plugin ABC，本仓库随之改为把 <code>RadianceMxfp4W4A8LinearKernel</code> 注册进 <code>_POSSIBLE_MXFP4_KERNELS</code>，不再对单个文件打 7 处字符串补丁。补丁同时兼容 0.27.1 和 0.29.0 两套代码形状。</p>
+
+<h3 id="c1-w4a8">2.2 手写 fp8-WMMA W4A8 GEMM <span class="tag t-own">本仓库</span></h3>
+<p>这是整个仓库技术上最核心的一块。Triton lower <code>tl.dot_scaled</code> 时会把 e2m1 上转成 bf16，然后走 16-bit WMMA。在 gfx1201 上实测（数据在寄存器里）：</p>
+<div class="chart">
+  <div class="ttl">gfx1201 矩阵吞吐（register-resident 实测，TFLOP/s）</div>
+  <div class="sub">来源：README / DOCKERHUB.md；fp8 WMMA 理论峰值 412 TF/s 见 escha/RESULTS_tuning.md</div>
+  <div class="bar"><span class="lbl">fp8 WMMA 峰值</span><span class="track"><span class="fill g" style="width:100%"></span></span><span class="val">412</span></div>
+  <div class="bar"><span class="lbl">fp8 WMMA 实测</span><span class="track"><span class="fill a" style="width:78.9%"></span></span><span class="val">325</span></div>
+  <div class="bar"><span class="lbl">f16 WMMA 实测</span><span class="track"><span class="fill b" style="width:38.8%"></span></span><span class="val">160</span></div>
+  <div class="bar"><span class="lbl">Triton fp8 tl.dot</span><span class="track"><span class="fill g" style="width:10.4%"></span></span><span class="val">43</span></div>
+</div>
+<p>所以作者选择 <b>W4A8</b>：权重仍是 MXFP4（e2m1 + 每 32 个元素一个 e8m0 scale），激活按 token 量化成 fp8 e4m3，矩阵乘全部走 fp8×fp8 WMMA。e2m1 的 8 个幅值在 e4m3 里都能精确表示，所以 staging 时把权重转成 e4m3 字节、把 block 指数折进去之后，<b>内循环里只剩 WMMA，没有 VALU</b>（PAROQUANT.md 称之为 "zero-VALU loop"）。相比原 aiter W4A4 路径：</p>
+<ul>
+<li>速度 <b>1.47–2.26×</b>；</li>
+<li>相对 exact 计算的误差 0.0265 vs 0.1119，<b>精度高 4.2×</b>，因为 fp8 激活比 mxfp4 激活准；</li>
+<li>代价是数值不再和 checkpoint 声明的 W4A4 bit-identical（比它更准，但和模型校准时的数值不同），所以镜像里默认关，<code>serve-mxfp4.sh</code> 里默认开。</li>
+<li>顺带发现：aiter W4A4 在 N=5120、K=3072（<code>o_proj</code>）上<b>结果错误</b>，rel=1.066，幅值只有正确值的约 1/35，原因是这个形状没有 tuned 表，落进了 generic band。旧默认 <code>MIN_M=16</code> 时，这个问题在 prefill 里看不到，但会污染 decode（M=9 走 aiter）。现在 <code>W4A8_MIN_M=0</code>，304 个线性层全部走自研 kernel。</li>
+</ul>
+<div class="flow">
+  <div class="st"><b>激活</b>bf16 → 前一个 epilogue 里按 token 量化成 fp8 e4m3（fp8 residual stream）</div><div class="ar">→</div>
+  <div class="st"><b>权重 staging</b>e2m1 + e8m0/32 → e4m3 字节；可选 fragment-order 布局（WPERM）和 non-temporal 加载</div><div class="ar">→</div>
+  <div class="st"><b>内循环</b>只有 fp8×fp8 WMMA 16×16×16，fp32 累加</div><div class="ar">→</div>
+  <div class="st"><b>epilogue</b>反量化 scale；decode 时用 atomic 计数器做融合 split-K 归约；可接 AR、norm 和 quant</div>
+</div>
+
+<h4>两套 tiling：prefill 和 decode 是两个不同的问题</h4>
+<table>
+<tr><th></th><th>Prefill tile</th><th>Decode tile</th></tr>
+<tr><td>形状</td><td>BM=256（TM=4）</td><td>TM=⌈M/16⌉，不浪费 M fragment</td></tr>
+<tr><td>适用范围</td><td>M &gt; <code>DECODE_MAX_M</code></td><td>M ≤ 64（MAXSEQS&gt;8 时 ≤ 128）</td></tr>
+<tr><td>K block</td><td>BK=64（BK=128 实测 -34%，因为 LDS occupancy 掉崖）</td><td>BK=128（gate_up 上 1.87×；16 行的 A tile 碰不到 LDS 崖）</td></tr>
+<tr><td>Split-K</td><td>否</td><td>是，归约融合：同一输出区间的 KS 个 block 抢 atomic 计数器，最后到的那个就地归约，不需要第二次 launch（step 再 -3.9%，bit-identical）</td></tr>
+<tr><td>N tile</td><td>M ≥ 2048 时切到 TN=4（M=8192 +10%，M=512 -8.8%）</td><td>固定</td></tr>
+</table>
+<p>为什么要单独的 decode tile：投机解码下 decode 的 M = batch×(SPEC+1)，单流 SPEC=4 时 M=5，而 prefill tile 每个 wave 要发 4352 条 WMMA，只有 5 行有用，<b>浪费 51×</b>。decode tile 上线后单流 step 35.06 → 32.16 ms（-8.3%），4 并发总吞吐 +28.5%，8 并发 +19.7%，GSM8K 不变（3/3 discordant，sign test p=1.00）。</p>
+
+<h3 id="c1-tune">2.3 kernel 调优细节（ISA 层面）<span class="tag t-own">本仓库</span></h3>
+<ul>
+<li><b>branchless staging</b>（PR #13）：gfx1201 上带边界谓词的 staging load 会单独落在一个 <code>s_and_saveexec</code> 区域里，编译器在每条 load 后都插 <code>s_wait_loadcnt 0x0</code>，每个 k-slab 要串行等 5–7 次显存往返。改成 clamp 行号、不用谓词之后，9 个 staging 点都变成一次等待（bit-identical）。之前为谓词版本调出来的 split-K 规则随之失效，重新扫了一遍（M≤8 时 "split 越宽越好" 的规律反过来了）。结果：decode 0.82–0.92×，M=5–8 达到可达带宽的 84–93%（原来 73–75%）；serving 单流 27.8 → 26.25 ms/step，8 并发 462.9 → 517.3 t/s。</li>
+<li><b>A-tiled prefill round 2</b>（PR #32）：通过 ablation 把非 WMMA 时间拆开：A fragment load 28%、W staging 14%、LDS 读 11%；WMMA-only 占全程 55%。读主循环 ISA 找到三处 codegen 问题：
+  <ul>
+  <li>kMag 表是在 16 个 A load 之后才发的一个依赖 global load，而 loadcnt 是按序计数的，所以每个 slab 都要把整批 A 排空。改为把这张表放进 LDS。</li>
+  <li><code>__syncthreads()</code> 对所有地址空间都做 acq/rel，等价于 global_inv 加 loadcnt 排空。改成只 fence LDS。</li>
+  <li>A 的基地址原来是 64-bit VGPR 进位链，改成 readfirstlane 得到 SGPR 基址加 32-bit 偏移，16 条 SADDR <code>global_load_b64</code> 放进一个 s_clause。</li>
+  </ul>
+  三处改动都 bit-identical，prefill +1.8–2.6%。</li>
+<li><b>fragment-order 权重 + non-temporal decode load</b>（WPERM=1、DECODE_NT=1）：单流 23.95 → 22.66 ms/step（-5.4%），acceptance 逐字节相同。</li>
+<li><b>被撤回的反例</b>：epilogue prefetch 在空闲 GPU 上用 M=2048 微基准测出来是正收益，实际 prefill 形状（M=8192）上慢 14%，因为多出的 40 个 VGPR/thread 拖累了 occupancy。作者因此在文档里写了条规则：<i>"Fill the GPU before judging a tiling."</i></li>
+</ul>
+</section>
+
+<section id="c2">
+<h2>3. 贡献二：Decode 是 launch-bound，靠融合压 launch 数 <span class="tag t-own">本仓库</span></h2>
+<p>27B 模型在 2 卡 4-bit 下，decode 一个 step 只有约 22 ms，launch gap 大约占 20%。几项主要改动（各自单独 gate，不能相加）：</p>
+<table>
+<tr><th>改动</th><th>效果</th><th>Gate</th></tr>
+<tr class="hl"><td>traced quant + fp8 residual stream + fused AR epilogue（<code>db9dba6</code>）</td><td><b>25.4 → 22.66 ms/step</b>；decode launch 1477 → 约 1080/step；单流 +14%，8 并发 +24%</td><td>GSM8K 500q 97.8，paired sign test p=0.219；epilogue bit-identical</td></tr>
+<tr><td>GDN <code>in_proj_qkvz</code> 和 <code>in_proj_ba</code> 合成一个 GEMM（<code>588d5e6</code>）</td><td>26.25 → 25.50 ms（-2.9%）；每次 forward 少 96 个 GEMM launch 和 48 次 activation quant</td><td>只有 split-K 重结合带来的漂移</td></tr>
+<tr><td>GDN gated-norm + quant 融合</td><td>22.51 → 22.32 ms（-0.8%）；48 层每层用 1 个 kernel 替掉 2 个 inductor kernel</td><td>GSM8K 97.60%（silu 差 1 ulp）</td></tr>
+<tr><td>GDN decode 的 conv 和 recurrent 合成一次 launch</td><td>25.01 → 24.91 ms</td><td>bit-identical</td></tr>
+<tr><td>top-k/top-p 在 1 行起就走 Triton（vocab 248320 时 sort 在任何行数下都更慢）</td><td>32.38 → 31.47 ms（-2.8%）</td><td>bit-identical</td></tr>
+<tr><td>恢复 <code>RADIANCE_AR_MAX_KB</code>（上游写死 48 MB，CHUNK=8192 时消息有 80 MiB）</td><td>prefill 的 all-reduce 不再悄悄掉回 RCCL：3.145 → 1.317 ms/call，MXFP4 prefill +3.1–12.8%</td><td>KV 大小不变</td></tr>
+</table>
+<p>镜像里还内置了 shard-local draft confidence（DOCKERHUB.md 标为 always on）：每个 rank 只在自己的 vocab shard 上读 draft token 和 top-1 概率，per-step all-reduce 少 42%。</p>
+</section>
+
+<section id="c3">
+<h2>4. 贡献三：投机解码栈</h2>
+<p>单流吞吐主要取决于 <b>tok/update</b>，step 时间影响不大。各类负载的 step 都在 22.8–23.2 ms，但 code 每次 update 接受 5.77 个 token，prose 只有 2.54，于是 code 达到 253.8 t/s，prose 只有 109.4 t/s。</p>
+<table>
+<tr><th style="width:26%">组件</th><th style="width:12%">归属</th><th>内容与实测</th></tr>
+<tr><td>DFlash2-FP8 block-diffusion drafter</td><td><span class="tag t-own">本仓库</span></td><td>默认 <code>SPEC_METHOD=dflash</code>、<code>SPEC=7</code>，一次 graphed pass 出全部 draft。SPEC 最优值和内容有关：在加权混合负载上 SPEC=7 比 SPEC=5 高 15.6%（184.3 vs 159.4），在 prose 和高并发下 SPEC=5 更好。仓库还带了 DFlash2 微调工具（capture、self-distillation、trainer、FP8 export）</td></tr>
+<tr><td>MTP head 重量化为 FP8（<code>fp8_mtp.py</code>）</td><td><span class="tag t-own">本仓库</span></td><td>drafter 量化到 MXFP4 时 acceptance 从 2.5 掉到 2.21，AWQ 也救不回来（MXFP4 每 32 个元素一个 E8M0 指数，已经起到了 per-channel scaling 的大部分作用）；FP8 per-channel 能保持 2.60–2.80。结论是用 FP8 只省约 17% 的 draft 权重流量，但效果站得住</td></tr>
+<tr><td>int2 draft head + exact rerank（FAST_DRAFT）</td><td><span class="tag t-base">基座</span>，本仓库调参</td><td>draft lm_head 用 2 bit 粗筛，再用 bf16 精确重排：单流 +16.6%，8 并发 +12.5%。作者指出这是 argmax 意义上的保证：DFlash2 要 top-16 候选时 rerank 宽度就成了召回上限，宽度 32 会损失 5.3% acceptance，所以 dflash 下默认用 80</td></tr>
+<tr><td>int2 verify head（<code>f882ea2</code>）</td><td><span class="tag t-own">本仓库</span></td><td>target 的 verify lm_head 也走 int2 + rerank：combined decode +2.9%；24/24 个 seeded 采样输出逐字节相同</td></tr>
+<tr><td>dynamic verify width（<code>f68d215</code>）</td><td><span class="tag t-own">本仓库</span></td><td>scheduler 按每个请求的 acceptance EMA 调 verify 宽度：8 并发 step 52–57 → 46–47 ms，总吞吐 +11–13%；lossless</td></tr>
+<tr><td>dflash drafter 权重用 int4（signed symmetric，每 128 个通道一个 f16 scale）</td><td><span class="tag t-base">基座</span>/<span class="tag t-own">本仓库</span></td><td>加载时直接从权重推出 code，不需要校准数据；draft pass -9.1%，decode step -5.1%</td></tr>
+<tr><td>dynamic MTP draft depth（confidence 门控 + n-gram tail）</td><td><span class="tag t-base">基座</span></td><td>只在 MTP 下有用：它是提前终止串行的 draft forward 循环，DFlash 没有这个循环</td></tr>
+</table>
+</section>
+
+<section id="c4">
+<h2>5. 贡献四：显存与 KV cache <span class="tag t-own">本仓库</span></h2>
+<ul>
+<li><b>KV cache group size 按容量选，而不是按最小 bucket</b>（<code>1bf3914</code>）：739,544 → <b>892,799</b> KV token（+20.7%），262k 上下文下的并发从 2.82× 到 3.41×。</li>
+<li><b>显式 KV pin 替代 profiling</b>：vLLM 的 profiling 会减去 profile 时的瞬时激活峰值和 cudagraph 估计，而稳态并不需要同时留出这两块，这样每个 rank 多留了 0.93 GiB。pin 到 17.29 GiB/GPU 后 → <b>943,581</b> token（+5.7%，3.60×），跑完整个 260k prefill sweep 没有 OOM。</li>
+<li><b><code>calibrate-kv.sh</code></b>：先 profile 一遍，再以 2% 步长往上加 pin，直到服务起不来为止然后退一步。判定标准是 <code>/health</code> 正常，且完成一次 CHUNK 大小的 prefill 和 decode（只看到 "GPU KV cache size" 不算数，因为超额的 pin 是在 cudagraph capture 时才挂）。结果按 "硬件签名 × MAXSEQS × CHUNK × MAXLEN × spec" 存进 <code>kv-profiles.tsv</code>。</li>
+<li><b>4-bit 省下来的显存</b>：27B 的 MXFP4 主体每卡 9.24 GiB，FP8 约 12.6 GiB，差额都给了 KV。</li>
+<li><b>embed-host</b> <span class="tag t-pr">PR #56</span>：把 2.37 GiB 的 embed_tokens 放到 pinned host 内存，GPU 通过 UVA 按行读取（decode 每 step 约 16 行）。TP=2 时每 rank 权重 10.39 → 9.18 GiB，KV 754,864 → 839,958 token，decode 不变，prefill 约慢 1%。</li>
+<li><b>drafthead 启动内存</b> <span class="tag t-pr">PR #60</span>：zero check 改成按行分块，峰值 4.74 → 2.76 GiB；单卡 131k 配置下 KV 145,716 → 248,963 token。</li>
+<li><b>KV offload 到 RAM/磁盘</b> <span class="tag t-pr">PR #52、#54</span>：<code>KVCACHE=ram|disk</code>，被驱逐出 VRAM 的 prefix cache 可以从 RAM 或磁盘找回，默认关闭。</li>
+</ul>
+</section>
+
+<section id="c5">
+<h2>6. 贡献五：正确性修复</h2>
+<table>
+<tr><th style="width:24%">问题</th><th>根因与修复</th></tr>
+<tr class="hl"><td><b>libr4d GDN 输出 NaN</b>（v0.4.0，WikiText-2 PPL <b>653586</b>）</td><td>三处问题是同一个模式：在非活动 lane 或 split-form 的一半上做没有保护的 <code>__expf</code>，得到 0×INF=NaN。
+<br>① <code>kkt_solve</code> 的 padding 行把 <code>gi</code> 置 0，但 <code>gb[j]</code> 保留真实的负 cumsum，于是 d 变成很大的正数；NaN 落在 64×64 tile 的 padding 行，再经 WMMA 分块求逆扩散到有效行。
+<br>② <code>chunk_scan</code> 把 e<sup>g<sub>i</sub>−c</sup>·e<sup>c−g<sub>j</sub></sup> 拆成两半，gate span 超过约 176 时一半变 INF、另一半变 0。
+<br>③ V′=V·gv 用 <b>bf16</b> 暂存，clamp 到 e<sup>88</sup> 仍会 NaN，到 e<sup>80</sup> 才有余量。
+<br>clamp=80 时 PPL 为 8.3706。修复已在 <b>StillDeadcode/libr4d PR #1</b>（2026-08-24）合入上游，所以 setup 时按固定 commit 编译 libr4d，产出的 <code>r4d.so</code> sha256 可复现。作者也承认 clamp 只是限制了损害、没有消除病因，根治要用 fp32 暂存 V′。这个修复还顺带解决了 FAST_DRAFT 在 chunk 8192 下挂住 worker 的问题（draft head 吃到了上游传下来的 NaN）。</td></tr>
+<tr><td>AMD MXFP4 checkpoint 无法加载</td><td><code>exclude</code> 列表里写的是 tensor 名（<code>mtp.fc.weight</code>），而 Quark 按 module 名匹配，于是 exclude 不生效，mxfp4 scheme 被套到 bf16 的 MTP head 上，加载时 shape assert 失败。<code>fp8_mtp.py</code> 把 head 重量化为 FP8 并正确声明（约 15 min）。</td></tr>
+<tr><td>aiter W4A4 o_proj 结果错误</td><td>见 §2.2，rel=1.066，彻底不走 aiter 后消除。</td></tr>
+<tr><td>Qwen3 reasoning parser 与 chat template 不一致</td><td>template 在 <code>reasoning_effort=off</code> 时会在 prompt 里预先闭合 <code>&lt;think&gt;&lt;/think&gt;</code>，parser 却只看 <code>enable_thinking</code>，导致 50/50 个请求的 content 为 null、答案全跑到 reasoning 字段里。<code>patch_qwen3_thinkoff.py</code> 修复。</td></tr>
+<tr><td>tool call 截断时 streaming 与非 streaming 结果不一致（vLLM #47137）</td><td><code>patch_qwen3_toolparse.py</code> 统一按 streaming 的结果处理，原始 tool markup 不会作为 content 返回。</td></tr>
+<tr><td>TP=3 padding 后 decode 只输出 token 0</td><td>decode GEMM 每次整块 stage BK=128 的 slab，没有 k 边界检查；padding 后的 K=5824 不是 128 的倍数，最后一个 slab 读到了下一行。修法：<code>K%128≠0</code> 时退回 BK=64。</td></tr>
+<tr><td>Lazy GDN snapshot 破坏多轮对话</td><td>上线当天就撤回（默认 OFF）：lazy=1 时 50 轮里只有 10 轮正常，35 次空回复；lazy=0 时 49/50。原来的 gate（单次补全、needle 检索）完全没发现问题，因为它需要多轮对话加 prefix cache 命中。社区 <span class="tag t-pr">PR #57</span> 给出了可能的根因：materialize 在 stash slot 为空时直接返回；一个 step 跨多个 block 时这个 slot 正好为空，于是 <code>count==0</code> 时本该执行的 base→dst 拷贝被跳过。修复后在他们的环境里 8/8 bit-identical、48/48 轮正常（PR 作者说明没在本仓库的代码树上做 GPU 验证）。</td></tr>
+<tr><td>工具链版本组合</td><td>0.5.0–0.5.4 版镜像用了更新的 torch/triton/torchvision 组合，在 TP 持续负载下会挂死 GPU；退回固定版本后恢复，代码没改。另外 hipBLASLt fp8 路径在 8 并发下两次让 GPU 挂死、驱动重置。</td></tr>
+</table>
+</section>
+
+<section id="c6">
+<h2>7. 贡献六：一套 kernel 支持多种量化格式</h2>
+<p>核心观察：<b>只要权重的每个可取值都能在 e4m3 里精确表示，就能复用同一个 fp8×fp8 WMMA 内循环</b>，需要改的只有权重 staging。</p>
+<ul>
+<li>int4 code 减 8 后落在 [-8,7]，在 e4m3 里精确；int5 减 16 后落在 [-16,15]，也精确；int6 不行（减 32 后有 16 个值 e4m3 表示不了，得重写成 int8 WMMA）。</li>
+<li>e2m1 的 8 个幅值、E2M3 的 32 个幅值（都是 k/8 的形式）也都是精确的 e4m3 字节，所以 MXFP6 也能复用。</li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th>格式</th><th>归属</th><th class="n">bits/weight</th><th>关键实现</th><th>质量</th><th>速度（2×R9700 TP2）</th></tr>
+<tr class="hl"><td><b>MXFP4（AMD Quark AWQ）</b>，生产默认</td><td><span class="tag t-own">本仓库</span></td><td class="n">4.25</td><td>W4A8，per-token fp8 激活</td><td>GSM8K 97.8%，PPL 8.3708</td><td>22.66 ms/step；prefill 4810@2k；KV 943k</td></tr>
+<tr><td>ParoQuant int4（z-lab）</td><td><span class="tag t-own">本仓库</span></td><td class="n">4.25</td><td>Givens rotation 作为 kernel 实现，并融合进 4 种 producer（add+RMSNorm+rotate+quant 等），每 decode step 少 192 次 launch；非对称 zero point 不进入矩阵乘，以 row-sum 修正项的形式折进 epilogue</td><td>GSM8K 97.4–98.0%；KL top-256 0.0285；top-1 91.5%</td><td>23.5 ms；prefill 3808/3349 @2k/64k；KV 854k；combined decode 226 t/s</td></tr>
+<tr><td>PARO-MXFP4</td><td><span class="tag t-own">本仓库</span></td><td class="n">4.25</td><td>z-lab rotation 加 MXFP4 网格，内循环 VALU 从 16 降到 0</td><td>GSM8K 97.60%；KL 0.0419；top-1 90.3%</td><td>23.3 ms；prefill <b>4770/4273</b>；KV 862k</td></tr>
+<tr><td>int5 W5A8（v0.13.0）</td><td><span class="tag t-own">本仓库</span></td><td class="n">5.25</td><td>第 5 bit 单独存一个字节平面，GEMM 算法不变；int8 per-group 激活</td><td><b>KL 0.0100；top-1 95.21%</b>；GSM8K 97.40%</td><td>25.90 ms；prefill 3941/3436；KV 760k</td></tr>
+<tr><td>MXFP6 E2M3 W6A8</td><td><span class="tag t-pr">PR #51</span> hugypufy</td><td class="n">6.25</td><td>MXFP4 的 nibble 平面加一个 2-bit 平面；每行 block 指数跨度限制在 6 以内，保证折叠精确；142 个 MXFP4 kernel 的 ISA 不变</td><td>相对 bf16 KL 0.0091，top-1 95.28%；MMLU 82.4、HumanEval 96.3</td><td>单流 135.7 t/s；prefill 3312@2k；KV 686k；仅支持 TP≥2</td></tr>
+<tr><td>NVFP4 → MXFP4 加载时在线转换</td><td><span class="tag t-own">本仓库</span></td><td class="n">4.25</td><td>按 partition 尊重 global scale，每 32 个元素按 MSE 选 e8m0 指数，整个模型约 10 s/rank；混合精度 checkpoint 里的 FP8 层也转成 MXFP4</td><td>SQNR 16 dB（NVFP4 本身 19 dB）；GSM8K 97.60%</td><td>22.2 ms@ctx25；prefill 5072@8k；8 并发 597 t/s</td></tr>
+<tr><td>AutoRound int4 / escha（EXL3 trellis）W2</td><td><span class="tag t-own">实验</span></td><td class="n">4.16 / 2.47</td><td>escha：逆向出 EXL3 格式（MCG codebook、Hadamard 128），trellis decode 24/24 bit-exact</td><td>—</td><td>escha decode kernel 是 MXFP4 的 1.07–1.37×（更慢），prefill 达到 fp8 峰值的 49%</td></tr>
+</table></div>
+<p class="srcline">KL 的参照不同：int4/PARO-MXFP4/int5 那一栏是对同一个栈上的 bf16 serve（wikitext，96×500 字符）；MXFP6 是 PR 作者对自己 bf16 源模型的结果；不同栈的 bf16 输出之间本身就有 KL 0.0198。README 特别强调 <i>"The bf16 reference has to be served on the same stack"</i>，否则会把约 0.018 nats 的栈数值误差算到量化头上，比 int5 全部的量化 KL 还大。</p>
+<p>ParoQuant 的方法通过 vLLM 公开的 <code>@register_quantization_config</code> plugin hook 注册，不修改 vLLM 源码。官方参考实现只支持 CUDA，且是 W4A16。</p>
+</section>
+
+<section id="c7">
+<h2>8. 贡献七：拓扑与部署工程</h2>
+<table>
+<tr><th style="width:22%">项</th><th>内容</th></tr>
+<tr><td>一条命令起服务</td><td><code>./docker-quickstart.sh</code>：检查 host → 拉镜像、下载 checkpoint（约 40 GiB）、重写 MTP head、编译固定版本的 libr4d → 起服务 → 轮询 <code>/health</code> → 发一个测试请求。幂等，可断点续跑。宿主机不需要 Python、ROCm 或 HF CLI。</td></tr>
+<tr><td>GPU / TP 自动探测</td><td><code>gpu-detect.sh</code> 读 sysfs 的 <code>mem_info_vram_total</code>，排除 8 GiB 以下的卡（开发机有一个 2 GiB 的 Granite Ridge iGPU，直接数卡会选出 TP=3）。</td></tr>
+<tr><td>TP=1 单卡 profile（PR #45）</td><td>decode 宽度上限 32768 → 36864（单卡 gate_up 宽 34816，原来每次 decode 都误走 prefill tile：M=8 时 400 vs 158 µs）；单卡下 fp8 residual stream 不带 all-reduce 也能装上；libr4d rx9 增加 fp16/bf16 窄状态 GDN kernel；MAXLEN 65536。<b>decode 74.3 → 134.8 t/s（+81%）</b>，同卡 prefill +20–24%，8 并发 194 → 416 t/s。TP=2 的 dry-run 结果逐字节不变。</td></tr>
+<tr><td>TP=3：零权重 dummy head</td><td><code>radiance_tp3pad.py</code> 在加载时把 config 扩到 36q/6kv/18 GDN-key/54 GDN-value，MLP 扩到 17472，vocab 扩到 248448，新增 head 权重全为 0。连续切分时所有 dummy 都落在 rank 2，每个 rank 仍是 12q/2kv（GQA 6），可以继续用 R4D kernel；磁盘上的 checkpoint 不改。另写了 3-rank R4D AR（<code>ar_oneshot_3rank_exact</code>），但还没在真正的 3 卡机器上测过，只能显式开启。</td></tr>
+<tr><td>镜像构建</td><td>4 阶段从源码编译（builder → rocmprune → assemble → final）；<code>prune_rocm.sh</code> 把 19 GB 的 ROCm 裁到只剩 gfx1201，镜像压缩后 9.35 → <b>3.66 GiB</b>；构建时会 import 全部 radiance 模块做检查；<code>build.sh</code> 用 live digest 固定基座版本。</td></tr>
+<tr><td>启动加速（FASTBOOT.md，<span class="tag t-pr">PR #44</span>）</td><td>AITER 的 <code>module_aiter_core.so</code> 在构建镜像时就编好（省约 440 s，650 → 211 s），compile cache 持久化（省约 130 s）：warm boot <b>约 13 min → 3 min 53 s</b>。还记录了为什么设置 <code>AITER_ROOT_DIR</code> 缓存不起作用。</td></tr>
+<tr><td>vLLM 0.32 overlay（<span class="tag t-pr">PR #59</span> limwand）</td><td>用 <code>vllm.general_plugins</code> entry point 注册 R4D attention（作为 <code>CUSTOM</code> backend）、MXFP4 W4A8 kernel 和 GDN hook，其余改动用 text hunk 打（唯一锚点、全有或全无）。单卡结果：40k cold prefill 15 → 13.3 s，20/20 个带单测的编码任务通过，30 分钟混合流量 0 错误。踩到的坑：ROCm 7.2.3 需要加 <code>address_space(1)</code> cast 才能编译 libr4d；R4D 的 fp8 query quant 必须关掉；vLLM ≥0.31 上 DFlash2 FP8 drafter 的 acceptance 为 0（vllm#61003）。</td></tr>
+</table>
+</section>
+
+<section id="perf">
+<h2>9. 性能数据（BetterBench 0.4.0，2026-08-30；TP1 为 2026-09-16）</h2>
+<p class="srcline">配置：2×R9700 TP2，dflash SPEC=7，GPU_UTIL 0.98，KV 固定，temp 0.7 / top_p 0.95 / top_k 20，每个请求都是 cold prefix cache；每个类别只跑一遍。TP1 是单张 R9700，210 W 功耗上限，65,536 上下文，BetterBench <code>--quick</code>。作者建议 decode 相关的数据看 ms/step 而不是 tok/s，因为光是 acceptance 运气就能让 tok/s 波动约 14%。</p>
+<div class="grid2">
+<div class="chart">
+  <div class="ttl">单流 decode t/s（按类别）</div>
+  <div class="sub">括号内为 TP2 的 tok/update；TP2 step 22.8–23.2 ms，TP1 step 34.9–35.3 ms</div>
+  <div class="bar"><span class="lbl">json (5.90)</span><span class="track"><span class="fill a" style="width:95.3%"></span></span><span class="val">266.7</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:65.9%"></span></span><span class="val">184.4</span></div>
+  <div class="bar gap"><span class="lbl">math (5.81)</span><span class="track"><span class="fill a" style="width:91.4%"></span></span><span class="val">256.0</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:60.2%"></span></span><span class="val">168.6</span></div>
+  <div class="bar gap"><span class="lbl">code (5.77)</span><span class="track"><span class="fill a" style="width:90.6%"></span></span><span class="val">253.8</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:51.9%"></span></span><span class="val">145.2</span></div>
+  <div class="bar gap"><span class="lbl">summarization (5.45)</span><span class="track"><span class="fill a" style="width:87.4%"></span></span><span class="val">244.6</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:49.3%"></span></span><span class="val">138.1</span></div>
+  <div class="bar gap"><span class="lbl">file_edit (5.38)</span><span class="track"><span class="fill a" style="width:84.3%"></span></span><span class="val">236.1</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:59.3%"></span></span><span class="val">166.1</span></div>
+  <div class="bar gap"><span class="lbl">reasoning (5.00)</span><span class="track"><span class="fill a" style="width:78.0%"></span></span><span class="val">218.5</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:43.1%"></span></span><span class="val">120.8</span></div>
+  <div class="bar gap"><span class="lbl">chat (2.78)</span><span class="track"><span class="fill a" style="width:43.9%"></span></span><span class="val">122.9</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:29.1%"></span></span><span class="val">81.4</span></div>
+  <div class="bar gap"><span class="lbl">prose (2.54)</span><span class="track"><span class="fill a" style="width:39.1%"></span></span><span class="val">109.4</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:28.2%"></span></span><span class="val">79.0</span></div>
+  <div class="legend"><i style="background:var(--amd)"></i>TP2（2 卡）<i style="background:var(--blue2)"></i>TP1（1 卡）· 加权 combined：TP2 224.3 / TP1 137.7 t/s</div>
+</div>
+<div>
+<div class="chart">
+  <div class="ttl">并发总吞吐 t/s（48 请求/档，MAXSEQS=8）</div>
+  <div class="sub">TP2 在 16 并发时排队（TTFT 4.4 s）；TP1 的 16 档用 MAXSEQS=16</div>
+  <div class="bar"><span class="lbl">1</span><span class="track"><span class="fill a" style="width:27.0%"></span></span><span class="val">175.4</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:18.0%"></span></span><span class="val">116.9</span></div>
+  <div class="bar gap"><span class="lbl">2</span><span class="track"><span class="fill a" style="width:46.6%"></span></span><span class="val">302.6</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:31.9%"></span></span><span class="val">207.6</span></div>
+  <div class="bar gap"><span class="lbl">4</span><span class="track"><span class="fill a" style="width:68.1%"></span></span><span class="val">442.7</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:49.1%"></span></span><span class="val">319.0</span></div>
+  <div class="bar gap"><span class="lbl">8</span><span class="track"><span class="fill a" style="width:88.1%"></span></span><span class="val">572.8</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:64.0%"></span></span><span class="val">416.3</span></div>
+  <div class="bar gap"><span class="lbl">16</span><span class="track"><span class="fill a" style="width:87.0%"></span></span><span class="val">565.5</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:74.9%"></span></span><span class="val">486.6</span></div>
+  <div class="legend"><i style="background:var(--amd)"></i>TP2 <i style="background:var(--blue2)"></i>TP1 · TP2 用 MAXSEQS=16 时 16 并发为 549–622 t/s</div>
+</div>
+<div class="chart">
+  <div class="ttl">Prefill t/s（cold，8 次/深度）</div>
+  <div class="sub">TP1 prefill 是 compute-bound，跟核心频率走：功耗上限放到 300 W 时为 3552@2k</div>
+  <div class="bar"><span class="lbl">2k</span><span class="track"><span class="fill a" style="width:96.2%"></span></span><span class="val">4810</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:54.7%"></span></span><span class="val">2737</span></div>
+  <div class="bar gap"><span class="lbl">16k</span><span class="track"><span class="fill a" style="width:95.0%"></span></span><span class="val">4749</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:55.6%"></span></span><span class="val">2778</span></div>
+  <div class="bar gap"><span class="lbl">64k</span><span class="track"><span class="fill a" style="width:86.6%"></span></span><span class="val">4330</span></div>
+  <div class="bar"><span class="lbl"></span><span class="track"><span class="fill b2" style="width:49.6%"></span></span><span class="val">2480</span></div>
+  <div class="legend"><i style="background:var(--amd)"></i>TP2 <i style="background:var(--blue2)"></i>TP1</div>
+</div>
+</div>
+</div>
+
+<div class="chart">
+  <div class="ttl">基线迁移：镜像 0.5.8 → 0.7.4 的 prefill t/s（MTP SPEC=4，同一台机器）</div>
+  <div class="sub">上下文越长收益越大，主要来自 R4D paged attention（它在 prefill 里的占比随序列长度上升）；PPL 8.3335 → 8.3719</div>
+  <div class="bar"><span class="lbl">7.8k</span><span class="track"><span class="fill g" style="width:86.1%"></span></span><span class="val">3873</span></div>
+  <div class="bar"><span class="lbl">+13.3%</span><span class="track"><span class="fill a" style="width:97.5%"></span></span><span class="val">4387</span></div>
+  <div class="bar gap"><span class="lbl">26k</span><span class="track"><span class="fill g" style="width:76.6%"></span></span><span class="val">3445</span></div>
+  <div class="bar"><span class="lbl">+20.1%</span><span class="track"><span class="fill a" style="width:92.0%"></span></span><span class="val">4138</span></div>
+  <div class="bar gap"><span class="lbl">104k</span><span class="track"><span class="fill g" style="width:51.3%"></span></span><span class="val">2310</span></div>
+  <div class="bar"><span class="lbl">+36.1%</span><span class="track"><span class="fill a" style="width:69.8%"></span></span><span class="val">3143</span></div>
+  <div class="bar gap"><span class="lbl">182k</span><span class="track"><span class="fill g" style="width:38.6%"></span></span><span class="val">1736</span></div>
+  <div class="bar"><span class="lbl">+44.6%</span><span class="track"><span class="fill a" style="width:55.8%"></span></span><span class="val">2511</span></div>
+  <div class="bar gap"><span class="lbl">260k</span><span class="track"><span class="fill g" style="width:31.0%"></span></span><span class="val">1393</span></div>
+  <div class="bar"><span class="lbl">+49.9%</span><span class="track"><span class="fill a" style="width:46.4%"></span></span><span class="val">2089</span></div>
+  <div class="legend"><i style="background:var(--gray)"></i>0.5.8 <i style="background:var(--amd)"></i>0.7.4</div>
+</div>
+
+<h3 id="perf-ledger">优化账本（PERFORMANCE.md 摘录，每行都是相对它前一个 build 测的，不能相加）</h3>
+<div class="tablewrap"><table>
+<tr><th>改动</th><th>实测</th><th>Gate</th></tr>
+<tr><td>Decode launch-gap 栈（<code>db9dba6</code>）</td><td>25.4 → <b>22.66 ms/step</b>；单流 +14%，8 并发 +24%</td><td>GSM8K 97.8；epilogue bit-identical</td></tr>
+<tr><td>Dynamic verify width（<code>f68d215</code>）</td><td>8 并发 +11–13%</td><td>按构造就是 lossless</td></tr>
+<tr><td>prefill attention 的 QK 和 PV 恢复用 fp8（<code>afa21b5</code>）</td><td>3448 → <b>3831 t/s @106k</b>（+10.8%）；kernel 96.2 → 150.5 TF</td><td>PPL 8.3708 → 8.3707；上游当初是按 kernel 精度删掉这条路径的，端到端 gate 表明这点误差不影响结果</td></tr>
+<tr><td>KV group size 按容量选（<code>1bf3914</code>）</td><td>739,544 → <b>892,799</b> KV token</td><td>allocator 推导</td></tr>
+<tr><td>显式 KV pin</td><td>892,799 → <b>943,581</b></td><td>260k prefill sweep 无 OOM</td></tr>
+<tr><td>int2 verify head（<code>f882ea2</code>）</td><td>170.0 → 174.9 t/s（+2.9%）</td><td>24/24 个采样输出逐字节相同</td></tr>
+<tr><td>Epilogue store 宽度 T=512（<code>5950b38</code>）</td><td>726 → 685 µs @M≥2048</td><td>GSM8K 97.60</td></tr>
+<tr><td>fragment-order 权重 + NT load</td><td>23.95 → 22.66 ms（-5.4%）</td><td>acceptance 逐字节相同</td></tr>
+<tr><td>GDN in_proj 合并</td><td>26.25 → 25.50 ms（-2.9%）</td><td>paired GSM8K</td></tr>
+<tr><td>Decode band 扩到 M≤128（<code>44d48f0</code>）</td><td>16 并发 549–622 t/s</td><td>和 folded tile bit-identical</td></tr>
+<tr><td>TP=1 单卡这一轮（2026-09-16）</td><td>decode 74.3 → 134.8 t/s（+81%）</td><td>GSM8K 98.40%（246/250）</td></tr>
+</table></div>
+</section>
+
+<section id="community">
+<h2>10. 社区贡献（已合并 PR）</h2>
+<p>前 40 多个 PR 基本是作者 ggz14 自己的；9 月中旬以后陆续有外部贡献者，主要集中在单卡场景、显存和新版 vLLM 移植。</p>
+<table>
+<tr><th class="n">PR</th><th>作者</th><th>内容</th><th>要点</th></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/44">#44</a></td><td>danielcherubini</td><td>镜像里预编译 AITER</td><td>不必每次启动都 JIT（约 7 min）</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/51">#51</a></td><td>hugypufy</td><td>MXFP6-PARO（W6A8）</td><td>+9751 行；E2M3 staging，MXFP4 的 142 个 kernel ISA 不变；KL 0.0091</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/52">#52</a></td><td>zzpanic</td><td>KV-cache offload（RAM/磁盘）</td><td>+8020 行，默认关闭；默认情况下生成的 serve 命令逐字节不变</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/54">#54</a></td><td>tomaszzmuda</td><td>把 RAM KV 相关的 6 个补丁打进镜像</td><td>docker 方式部署时也能用</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/56">#56</a></td><td>aalb</td><td>embed-host</td><td>TP2 下 KV 754,864 → 839,958 token</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/57">#57</a></td><td>zzpanic</td><td>修 lazy GDN materialize</td><td>大概率就是 "多轮对话被破坏" 的根因（作者自己也说仍待验证）</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/59">#59</a></td><td>limwand</td><td>vLLM 0.32 overlay</td><td>+113,651 行（包含 base/patched 文件快照和 diffs）；plugin 化移植</td></tr>
+<tr><td class="n"><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/60">#60</a></td><td>amittell</td><td>drafthead 启动内存</td><td>峰值 4.74 → 2.76 GiB</td></tr>
+</table>
+<p>还开着的 issue：#53（放宽大上下文的 VRAM 限制）、#58（不带 drafter 时 lazy GDN mode-0 会清零别人的 block）。仓库描述里写着 <i>"For the latest updates on this repo make sure to check the discord"</i>，所以有一部分进展只在 Discord 上，没进仓库。</p>
+</section>
+
+<section id="method">
+<h2>11. 方法论（这个仓库最值得借鉴的地方）</h2>
+<ul>
+<li><b>decode 看 ms/step，不看 tok/s</b>：<code>ms/step = 1000×(accepted/draft+1)/tok_s</code>，这样能把 acceptance 运气带来的约 14% 波动除掉。</li>
+<li><b>每个改动单独上线、单独 gate</b>：GSM8K 500q greedy 加 paired sign test，WikiText-2 PPL（208,539 token），kernel 级 bit-identical harness（每个形状、每种 M tail、每种布局都测），ISA 和资源对比。MXFP4-NOTES 里写着 <i>"a combined A/B cannot attribute a regression"</i>。</li>
+<li><b>失败的实验也记下来</b>：rotation stream 3（AR 融合进 rotation producer，结果正确但更慢：25.10 vs 24.19 ms）、epilogue prefetch（慢 14%）、AWQ MXFP4 drafter（-4.0%）、A fragment 软件流水（-2~-5%）、lazy GDN（破坏多轮对话）。</li>
+<li><b>测量陷阱</b>：每卡 210 W 功耗上限下，长跑和短跑测的其实不是同一台机器；两张卡在同样的功耗上限下 prefill 能差约 12%，所以只比较同一张卡的数据；chat template 用错会让 GSM8K 差 2 个点；KL 的 bf16 参照必须在同一个栈上跑。</li>
+<li><b>state cache 要用多轮对话测</b>：needle 检索和单次补全测不出 prefix cache 带来的状态错误。</li>
+<li><b>kernel 绑定失败时只会悄悄回退</b>：所以启动日志里会打印 R4D selections 表，并列出必须看到的三行日志。</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>12. 局限与风险</h2>
+<div class="note">
+<ul style="margin:0">
+<li>README 自己写的：<i>"Early dev, experimental. Not production hardened."</i> 只在一台开发机（2×R9700，降压 + 功耗上限）上、用一个模型家族（Qwen3.8-27B）测过；1 卡/4 卡以上和非 R9700 硬件都标为未测。（社区另有 4 卡数据，见主报告。）</li>
+<li>所有数据都是自测，BetterBench 每个类别只跑一遍；README 明确说要当作单次观测看待。不同表格用的 harness 和日期不同，不能直接比较。</li>
+<li>W4A8 改变了数值（不再和 checkpoint 声明的 W4A4 一致）；PPL 和 GSM8K 是持平的，但这不是 bit-exact。</li>
+<li>非常依赖固定版本：libr4d commit、torch/triton/torchvision 组合、compile cache 目录（配置一变就必须换目录，否则 N=0 GEMM 会挂掉）。kernel 不匹配时只会悄悄回退到慢路径。</li>
+<li>kernel 只适用于特定形状（head_dim 256、GQA 6、block 16 等），换模型多数路径就不生效了。</li>
+<li>MXFP6 只支持 TP≥2；TP=3 的 3-rank AR 还没有上过真机；lazy GDN 默认关闭。</li>
+<li>一部分 commit 和 PR 标注了 AI 协作（如 PR #36 的 <code>Co-Authored-By: Claude</code>，PR #51 的 "Generated with Claude Code"）。文档写得很细，但结论仍要以实测为准。</li>
+</ul>
+</div>
+</section>
+
+<section id="takeaway">
+<h2>13. 对 RDNA4 多卡 LLM 部署的启示</h2>
+<div class="cards">
+  <div class="card"><h4>4-bit 权重在 RDNA4 上最好走 W4A8</h4><p>gfx1201 的 fp8 WMMA 吞吐是 f16 的 2 倍，而 e2m1、int4、int5、E2M3 都能精确映射到 e4m3。现在的 Triton/aiter 路径会上转到 16-bit，大约浪费一半算力，而且精度更差。</p></div>
+  <div class="card"><h4>decode 的瓶颈是 launch 和融合</h4><p>27B 4-bit TP2 一个 step 约 22 ms，launch gap 约占 20%；把 quant、norm、AR 并进 epilogue（1477 → 1080 launch）带来的收益比单个 kernel 提速更大。</p></div>
+  <div class="card"><h4>小 M 需要专门的 decode tile</h4><p>投机解码下 M=5–64，prefill tile 会浪费 51×。TM=⌈M/16⌉ 加 split-K 加归约融合，决定了并发吞吐（4 并发 +28.5%）。</p></div>
+  <div class="card b"><h4>多卡通信的坑在门槛参数</h4><p>P2P one-shot AR 比 RCCL 快 2.18×，但上游写死的 48 MB 门槛会让 CHUNK=8192 的 prefill AR 全部悄悄掉回 RCCL。要用 profile 核对 <code>ncclDevKernel</code> 有没有出现。</p></div>
+  <div class="card b"><h4>hybrid GDN 模型限制 TP 规模</h4><p>TP 必须整除 attention 和 GDN 的 head 数。3 卡只能靠零权重 head 补齐，而且补齐后 K 不再是 128 的倍数，会暴露 kernel 的边界 bug。</p></div>
+  <div class="card b"><h4>32 GB 显存下，KV 容量取决于细节</h4><p>KV group size 和 KV pin 加起来 +27%，embed-host 再加约 11%。单卡跑 27B 时，这几项决定能不能开长上下文。</p></div>
+</div>
+</section>
+
+<section id="timeline">
+<h2>14. 时间线（commit / PR / tag）</h2>
+<div class="timeline">
+<div><b>2026-07-20</b> 初版发布（chat template、amdsmi 修复）；7 月下旬：精简构建和补丁、fp8/MoE config 调优、镜像裁剪</div>
+<div><b>2026-08-21</b> gfx1201 上原生 MXFP4 + fp8-WMMA W4A8 prefill kernel</div>
+<div><b>2026-08-23/24</b> 切换到 libr4d；GDN NaN 修复合入 libr4d PR #1；移植到 vLLM 0.27.1 的 kernel plugin ABC</div>
+<div><b>2026-08-26~30</b> DFlash2 支持；AutoRound int4 和 escha W2 实验；KV group size +20.7%；branchless staging；打 tag <b>v1.0</b>（08-30）</div>
+<div><b>2026-08-31</b> decode 25.4 → 22.66 ms/step（traced quant、fp8 stream、AR epilogue）</div>
+<div><b>2026-09-02</b> <b>v0.11.0</b>：WPERM + NT 默认开启，GDN norm+quant</div>
+<div><b>2026-09-03~08</b> ParoQuant int4 W4A8、rotation stream、PARO-MXFP4（内循环零 VALU）</div>
+<div><b>2026-09-07</b> <b>v0.12.0</b>：TP=3 dummy-head padding，README 重构并拆出 PERFORMANCE.md</div>
+<div><b>2026-09-12/13</b> <b>v0.13.0</b>：int5 W5A8、int8 per-group 激活、同栈 KL 参照</div>
+<div><b>2026-09-14~16</b> vLLM 0.29.0 构建；docker quickstart；NVFP4 → MXFP4 在线转换；AITER 预编译（#44）</div>
+<div><b>2026-09-17/18</b> TP=1 单卡这一轮（+81%）；lazy GDN 当天撤回</div>
+<div><b>2026-09-19</b> MXFP6-PARO（#51）</div>
+<div><b>2026-09-26~10-09</b> KV offload（#52/#54）、embed-host（#56）、lazy GDN 修复（#57）</div>
+<div><b>2026-10-18~30</b> vLLM 0.32 overlay（#59）、drafthead 内存（#60）；最后一次合并 10-30</div>
+</div>
+</section>
+
+<section id="refs">
+<h2>参考</h2>
+<ol class="refs">
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4">ggz14/radiance-vllm-mxfp4 README</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/PERFORMANCE.md">PERFORMANCE.md：优化账本、0.5.8→0.7.4 A/B、GDN NaN</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/MXFP4-NOTES.md">MXFP4-NOTES.md：launcher 设计笔记</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/PAROQUANT.md">PAROQUANT.md：rotation kernel、GEMM、MXFP4/MXFP6/int5</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/DOCKERHUB.md">DOCKERHUB.md：镜像说明与全部开关</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/TP3_PADDING_PLAN.md">TP3_PADDING_PLAN.md</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/FASTBOOT.md">FASTBOOT.md：启动从 13 min 到 4 min</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/paroquant/RESULTS.md">paroquant/RESULTS.md</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/escha/RESULTS_tuning.md">escha/RESULTS_tuning.md</a> · <a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/src/branch/main/autoround-tests/RESULTS.md">autoround-tests/RESULTS.md</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls?state=closed">PR 列表（#9–#60）</a></li>
+<li><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/13">PR #13 branchless staging</a> · <a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/32">PR #32 A-tiled round 2</a> · <a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4/pulls/45">PR #45 TP=1</a></li>
+<li><a href="https://codeberg.org/StillDeadcode/vllm-radiance">StillDeadcode/vllm-radiance（基座镜像）</a></li>
+<li><a href="https://codeberg.org/StillDeadcode/libr4d">StillDeadcode/libr4d（gfx1201 HIP kernel 库）</a></li>
+<li><a href="rdna4_multi_gpu_llm_report.html">本地：RDNA4 多卡 LLM 部署调研报告</a></li>
+</ol>
+</section>
+</main>
+</div>
+</body>
+</html>
