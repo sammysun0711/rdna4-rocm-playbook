@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多卡 RDNA4 部署 LLM：模型压缩方案调研（AMD Quark 与相关博客）</title>
+<style>
+:root{
+  --fg:#1d2330; --muted:#5b6475; --bg:#ffffff; --panel:#f6f7fa; --line:#dfe3ea;
+  --amd:#d7263d; --amd2:#f28b9a; --blue:#1a5fb4; --blue2:#8fb3e6; --gray:#b9c0cc;
+  --ok:#1f9d55; --warn:#d98a00; --bad:#c62828; --link:#1a5fb4;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--fg);background:var(--bg)}
+a{color:var(--link);text-decoration:none} a:hover{text-decoration:underline}
+.layout{display:flex;max-width:1440px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:250px;flex:0 0 250px;padding:24px 16px;border-right:1px solid var(--line);font-size:13.5px;background:#fbfbfd}
+nav.toc b{display:block;margin-bottom:8px;font-size:14px}
+nav.toc a{display:block;color:var(--fg);padding:3px 6px;border-radius:4px}
+nav.toc a.sub{padding-left:20px;color:var(--muted)}
+nav.toc a:hover{background:#eef1f6;text-decoration:none}
+main{flex:1;min-width:0;padding:28px 44px 80px}
+header.hero{border-bottom:3px solid var(--amd);padding-bottom:16px;margin-bottom:24px}
+header.hero h1{font-size:28px;margin:0 0 6px}
+header.hero .meta{color:var(--muted);font-size:13.5px}
+h2{font-size:22px;margin:44px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17.5px;margin:28px 0 8px}
+h4{font-size:15.5px;margin:18px 0 6px}
+p{margin:8px 0}
+ul,ol{margin:6px 0 10px;padding-left:24px} li{margin:3px 0}
+code{font-family:"JetBrains Mono","Fira Code",Consolas,Menlo,monospace;font-size:12.8px;background:#f0f2f6;padding:1px 4px;border-radius:3px}
+pre{background:#1e2430;color:#e6e9ef;padding:12px 14px;border-radius:6px;overflow:auto;font-size:12.8px;line-height:1.5}
+pre code{background:none;padding:0;color:inherit}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:#fcfcfd}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hl td{background:#fff3f4 !important}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:14px 0}
+.card{border:1px solid var(--line);border-left:4px solid var(--amd);border-radius:6px;padding:10px 14px;background:#fff}
+.card.b{border-left-color:var(--blue)}
+.card h4{margin:2px 0 6px}
+.card p{margin:4px 0;font-size:14px}
+.note{border-left:4px solid var(--warn);background:#fff8e6;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.info{border-left:4px solid var(--link);background:#eef4fc;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.verdict{border:2px solid var(--amd);background:#fff6f7;border-radius:8px;padding:12px 16px;margin:14px 0;font-size:15px}
+.tag{display:inline-block;font-size:11.5px;line-height:1.4;padding:0 6px;border-radius:9px;margin:0 2px;vertical-align:1px;white-space:nowrap}
+.t-off{background:#e7f6ec;color:#1d6b3a}
+.t-src{background:#e8f0fe;color:#1a4fa0}
+.t-com{background:#fdeee0;color:#9a4a00}
+.t-est{background:#efe9fb;color:#5a3a9a}
+a.tag{text-decoration:none;border:1px solid transparent}
+a.tag::after{content:" \2197";font-size:10px}
+a.tag:hover{border-color:currentColor;text-decoration:none}
+.srcline{font-size:12.5px;color:var(--muted);margin:4px 0 12px}
+.ok{color:var(--ok);font-weight:600} .warn{color:var(--warn);font-weight:600} .bad{color:var(--bad);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px}
+.chart{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:14px 0;background:#fff}
+.chart .ttl{font-weight:600;margin-bottom:2px}
+.chart .sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.bar{display:grid;grid-template-columns:190px 1fr 86px;align-items:center;gap:8px;margin:3px 0;font-size:13px}
+.bar .lbl{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .track{position:relative;height:16px;background:#f1f3f7;border-radius:3px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.bar .fill.a{background:var(--amd)} .bar .fill.a2{background:var(--amd2)}
+.bar .fill.b{background:var(--blue)} .bar .fill.b2{background:var(--blue2)} .bar .fill.g{background:var(--gray)}
+.bar .fill.dash{background:repeating-linear-gradient(45deg,var(--gray),var(--gray) 6px,#d9dde5 6px,#d9dde5 12px)}
+.bar .val{font-variant-numeric:tabular-nums;font-size:12.5px}
+.bar.gap{margin-top:10px}
+.legend{font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:10px;margin:0 4px 0 10px;vertical-align:0;border-radius:2px}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:12px 0}
+.flow .st{flex:1 1 170px;border:1px solid var(--line);border-top:3px solid var(--amd);border-radius:6px;padding:8px 10px;font-size:13px;background:#fff}
+.flow .st b{display:block;margin-bottom:2px}
+.flow .ar{align-self:center;color:var(--muted);font-size:18px}
+ol.refs{font-size:13px;columns:2;column-gap:28px} ol.refs li{break-inside:avoid;margin-bottom:3px;word-break:break-all}
+@media (max-width:1000px){nav.toc{display:none} main{padding:20px} .bar{grid-template-columns:120px 1fr 70px} ol.refs{columns:1} .grid2{grid-template-columns:1fr}}
+@media print{nav.toc{display:none} main{padding:0} .chart,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <b>目录</b>
+  <a href="#s0">0. 结论速览</a>
+  <a href="#s1">1. 硬件约束</a>
+  <a href="#s2">2. Quark 能做什么</a>
+  <a class="sub" href="#s2-1">2.1 量化方案</a>
+  <a class="sub" href="#s2-2">2.2 精度恢复算法</a>
+  <a class="sub" href="#s2-3">2.3 导出与加载</a>
+  <a href="#s3">3. gfx1201 上的 kernel 路径</a>
+  <a href="#s4">4. 精度对比</a>
+  <a class="sub" href="#s4-1">4.1 Qwen3.8-27B</a>
+  <a class="sub" href="#s4-2">4.2 Qwen3.6 系列</a>
+  <a class="sub" href="#s4-3">4.3 规律</a>
+  <a href="#s5">5. 性能对比</a>
+  <a class="sub" href="#s5-1">5.1 kernel 级</a>
+  <a class="sub" href="#s5-2">5.2 端到端</a>
+  <a class="sub" href="#s5-3">5.3 带宽上限</a>
+  <a href="#s6">6. 多卡视角</a>
+  <a class="sub" href="#s6-1">6.1 要几张卡</a>
+  <a class="sub" href="#s6-2">6.2 KV 容量</a>
+  <a class="sub" href="#s6-3">6.3 TP 切分约束</a>
+  <a class="sub" href="#s6-4">6.4 通信压缩</a>
+  <a class="sub" href="#s6-5">6.5 KV cache 压缩</a>
+  <a class="sub" href="#s6-6">6.6 投机解码</a>
+  <a href="#s7">7. 推荐配置与命令</a>
+  <a href="#s8">8. 验证清单</a>
+  <a href="#s9">9. 参考来源</a>
+</nav>
+<main>
+<header class="hero">
+  <h1>多卡 RDNA4 部署 LLM：模型压缩方案调研</h1>
+  <div class="meta">调研日期：2026-12-16 ｜ 硬件：Radeon AI PRO R9700 / R9700S / R9600D（gfx1201，32 GB GDDR6，640 GB/s，卡间只有 PCIe）｜ 主要依据：AMD Quark 0.14 文档、ROCm Blogs、AMD 在 Hugging Face 上发布的量化模型卡、vLLM 源码（main <code>702659c</code>），以及 RDNA4 社区实测<br>
+  前文：<a href="rdna4_multi_gpu_llm_report.html">RDNA4 多卡 LLM 部署调研</a> · <a href="radiance_vllm_mxfp4_summary.html">radiance-vllm-mxfp4 总结</a> · <a href="rdna4_pp_vs_tp_prefix_cache.html">PP 还是 TP</a></div>
+  <p class="srcline">数据标记：<span class="tag t-off">官方</span> Quark 文档、AMD 博客、AMD 模型卡
+  <span class="tag t-src">源码</span> vLLM / llama.cpp / LLVM 源码
+  <span class="tag t-com">社区</span> GitHub、论坛与第三方评测的个人实测
+  <span class="tag t-est">推算</span> 本文按规格计算。<br>
+  注意：AMD 的 Quark 精度与性能数据大多是在 Instinct（MI300X/MI325X/MI355X）或 Strix Halo 上测的，RDNA4 上的数字主要来自社区。本文没有在 RDNA4 硬件上实测。</p>
+</header>
+
+<h2 id="s0">0. 结论速览</h2>
+<div class="verdict"><b>一句话：</b>在多卡 RDNA4 上，<b>默认用 FP8（W8A8 权重 + FP8 KV cache）</b>。要省卡或者给 KV / prefix cache 腾显存时，用 <b>4-bit 权重</b>：主线 vLLM 上用 INT4 W4A16（AWQ / GPTQ / Qronos，group 128），社区栈上用 4-bit 权重 × 8-bit 激活（W4A8）。<br>Quark 文档主推的 MXFP4 / MXFP6（W4A4 / W4A6）是为 MI355X 的 FP4/FP6 矩阵核设计的。RDNA4 没有这种硬件，主线 vLLM 会退回 emulation（每次把权重解回 BF16 再算），这类 checkpoint 不要直接拿来部署。</div>
+
+<div class="cards">
+  <div class="card"><h4>① 能加速什么格式，由硬件决定</h4>
+  <p>RDNA4 的 WMMA 原生支持 FP16/BF16、FP8（OCP E4M3/E5M2，FP32 累加）、INT8 和 INT4，<b>不支持 FP4/FP6</b>，也不支持 MI300 用的 FNUZ FP8。R9700 的 dense 峰值：FP8 和 INT8 都是 383 TOPS，INT4 766，BF16 191。</p>
+  <p>9070 XT 上 hipBLASLt 实测 FP8 GEMM 260.8 TFLOP/s，FP16 136.6。decode 受带宽限制，看的是权重字节数；prefill 受算力限制，看的是激活精度。<a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp8-gemm/README.html">RDNA FP8 GEMM</a></p></div>
+  <div class="card"><h4>② Quark 本身不挑硬件，但文档只给 Instinct / Ryzen AI 标了加速平台</h4>
+  <p>Quark 的 scheme 表里：<code>fp8</code>/<code>ptpc_fp8</code> 标的是 MI300/MI350/MI355，<code>mxfp4</code>/<code>mxfp6</code> 是 MI350/MI355，<code>int4_wo_*</code> 是 Ryzen AI / ZenDNN，<b>Radeon 不在表里</b>。</p>
+  <p>Quark 用 fake quantization 做校准，可以导出 HF safetensors 或 GGUF。模型在 RDNA4 上跑得快不快，取决于推理引擎在 gfx1201 上有没有对应的 kernel。<a class="tag t-off" href="https://quark.docs.amd.com/latest/pytorch/user_guide_config_for_llm.html">Quark LLM 配置</a></p></div>
+  <div class="card"><h4>③ 主线 vLLM 在 gfx1201 上：FP8、INT4、INT8 有 kernel，MX 系列走 emulation</h4>
+  <p>对照源码：</p>
+  <ul>
+  <li>per-tensor FP8 → HIP skinny GEMM（<code>wvSplitKQ</code>）</li>
+  <li>block FP8 → Triton</li>
+  <li>Quark 或 compressed-tensors 格式的 INT4 W4A16 → <code>RDNAHybridW4A16</code></li>
+  <li>INT8 W8A16 → <code>RDNAW8A16</code></li>
+  </ul>
+  <p>MXFP4、MXFP6、W4A8（<code>mxfp4_fp8</code>）和 NVFP4 都依赖 <code>supports_mx()</code>，它只认 gfx95 和 gfx1250，所以在 RDNA4 上全部是 emulation。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/platforms/rocm.py#L1271-L1272">rocm.py</a></p></div>
+  <div class="card"><h4>④ 精度：8-bit 基本无损，4-bit 要看算法和任务</h4>
+  <p>Qwen3.8-27B 上，AMD 的 INT4 AWQ、INT4 Qronos 和 MXFP4 AWQ 的 GSM8K recovery 在 97.7–101.8%，PPL recovery 在 95.6–97.2%。</p>
+  <p>难的推理任务掉得更多：Qwen3.6-27B 换成 MXFP4（W4A4），AIME 从 89.2 掉到 80.0（FP8 为 86.7，W4A6 为 85.8）。社区的 KL 对比：block FP8 为 0.0036，旋转 + GPTQ 的 INT8 只有 0.0004，比 FP8 小一个数量级。</p></div>
+  <div class="card b"><h4>⑤ 性能：W4A16 省带宽但算得慢，W4A8 两头都占</h4>
+  <p>W4A16 用 BF16 计算，prefill 和高并发时可能还不如 FP8。kyuz0 的实测：35B-A3B 在 TP2 下 AWQ 684.6 tok/s，FP8 925.1 tok/s。</p>
+  <p>W4A8 的带宽和算力都省：Radiance 用 MXFP4 权重 × FP8 激活跑 27B，TP2 单流 224 tok/s（含 DFlash2 投机解码），8 并发 573 tok/s。vLLM PR #74379 的 MoE W4A8 比 W4A16 快 16–23%。</p></div>
+  <div class="card b"><h4>⑥ 多卡上最大的价值：少用卡，多放 KV</h4>
+  <p>27B：FP8 要 2 卡，4-bit 1 卡就够。70B：FP8 要 4 卡，4-bit 用 2 卡偏紧。122B-A10B：FP8 要 8 卡，4-bit 4 卡就够。27B 在 TP2 下从 FP8 换成 4-bit，KV 池约从 24 GB 增加到 36 GB（+47%）。<span class="tag t-est">推算</span></p>
+  <p>还要注意：group 或 block 的大小必须能被 TP 切分后的维度整除。35B-A3B 的 <code>moe_intermediate=512</code>，到 TP8 时 group 128 和 128×128 的 FP8 block 都切不开。</p></div>
+</div>
+
+<table>
+<tr><th>场景</th><th>推荐的压缩方案</th><th>运行时</th><th>要点</th></tr>
+<tr class="hl"><td>生产默认（多用户，主线 vLLM）</td><td><b>FP8 W8A8 + FP8 KV</b>：官方 block FP8 checkpoint，或 Quark <code>fp8</code> / <code>ptpc_fp8</code> 离线导出</td><td>vLLM 主线</td><td>原生 FP8 WMMA，精度损失最小，路径最成熟。per-token FP8 在 v0.28 之后有 decode 回退（#57838）</td></tr>
+<tr class="hl"><td>显存紧：想少用一半卡，或多放 KV</td><td><b>INT4 W4A16 g128</b>，算法用 AWQ / GPTQ / Qronos（Quark <code>int4_wo_128</code> / <code>uint4_wo_128</code>，或 compressed-tensors）；lm_head 和敏感层保留高精度</td><td>vLLM 主线（<code>RDNAHybridW4A16</code>）</td><td>不要用 AutoAWQ 格式（#63455）；GPTQ 可能要加 <code>--linear-backend TRITON</code>；上线前先测难推理任务</td></tr>
+<tr><td>追求性能，能接受社区栈</td><td><b>W4A8</b>（MXFP4 或 INT4 权重 × FP8/INT8 激活），或旋转后的 INT8 W8A8</td><td>Radiance；vLLM PR #74379（MoE）</td><td>4-bit 权重配 8-bit WMMA。Quark 的 W4A4 checkpoint 在 W4A8 kernel 下数值会变（变得更准）</td></tr>
+<tr><td>单用户、≤ 2 卡、GGUF 生态</td><td>Quark 导出 GGUF（0.14 支持 imatrix / GPTQ），或 llama.cpp 的 Q5_K_M / Q6_K（推理任务）、Q4_K_M（容量优先）</td><td>llama.cpp（HIP / Vulkan）</td><td>多用户并发的扩展性差（c=8 时 56 tok/s，vLLM 为 156）</td></tr>
+<tr><td>不建议</td><td>在主线 vLLM 上直接跑 MXFP4 / MXFP6 / NVFP4 / <code>mxfp4_fp8</code> checkpoint；≤ 30B 的模型用 W4A4；RTN 直接量化到 4-bit；结构化剪枝</td><td>—</td><td>emulation 很慢；精度风险大</td></tr>
+</table>
+
+<h2 id="s1">1. 硬件约束：RDNA4 能原生算什么</h2>
+<div class="tablewrap"><table>
+<tr><th>数据类型</th><th>gfx12 WMMA 指令（LLVM builtin）</th><th class="n">R9700 dense 峰值</th><th>实测</th><th>对压缩方案的意义</th></tr>
+<tr><td>FP16 / BF16</td><td><code>wmma_f32_16x16x16_{f16,bf16}</code>，另有 f16/bf16 累加版本</td><td class="n">191 TFLOPS</td><td>hipBLASLt 136.6 TFLOP/s（9070 XT，8192³，峰值的 70%）</td><td>W4A16、W8A16 的计算都落在这里</td></tr>
+<tr class="hl"><td>FP8 E4M3 / E5M2（OCP）</td><td><code>wmma_f32_16x16x16_{fp8,bf8}_{fp8,bf8}</code>，只有 FP32 累加</td><td class="n">383 TFLOPS</td><td>hipBLASLt 260.8 TFLOP/s（67%）；Radiance 在寄存器内测到 325 TF，f16 为 160</td><td>W8A8 FP8、W4A8（4-bit 权重解成 FP8）的主力。<b>不支持 FNUZ</b>，vLLM 在 RDNA 上用 <code>float8_e4m3fn</code></td></tr>
+<tr><td>INT8</td><td><code>wmma_i32_16x16x16_iu8</code></td><td class="n">383 TOPS</td><td>—</td><td>和 FP8 同速。INT8 W8A8，或 INT4 权重 × INT8 激活（llama.cpp 的 Q8_1、Radiance 的 IQR）</td></tr>
+<tr><td>INT4</td><td><code>wmma_i32_16x16x16_iu4</code>、<code>wmma_i32_16x16x32_iu4</code></td><td class="n">766 TOPS</td><td>—</td><td>唯一比 FP8 快的矩阵格式，但激活也要是 INT4（W4A4 int）。目前没看到 RDNA4 上有 LLM 推理用它</td></tr>
+<tr><td>FP4 / FP6 / MX scale</td><td><b>无</b></td><td class="n">—</td><td>—</td><td>MXFP4/MXFP6/NVFP4 只能先解码成 FP8/BF16/INT8 再算。E2M1 的 8 个幅值都能精确表示成 E4M3，所以 MXFP4→FP8 是无损的</td></tr>
+<tr><td>2:4 结构化稀疏</td><td><code>swmmac_*</code></td><td class="n">峰值 ×2</td><td>—</td><td>需要 2:4 稀疏权重；LLM 生态里还没看到用例</td></tr>
+</table></div>
+<p class="srcline">来源：<a href="https://raw.githubusercontent.com/llvm/llvm-project/main/clang/include/clang/Basic/BuiltinsAMDGPU.td">LLVM BuiltinsAMDGPU.td</a>（gfx12 WMMA / SWMMAC）<span class="tag t-src">源码</span>；峰值来自 <a href="https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html">AMD R9700 产品页</a>；实测见 <a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp8-gemm/README.html">RDNA4 FP8 GEMM 博客</a>、<a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp16-gemm/README.html">RDNA3/4 FP16 GEMM 博客</a>、<a href="radiance_vllm_mxfp4_summary.html">Radiance 总结</a>；精度支持见 <a href="https://rocm.docs.amd.com/en/latest/reference/precision-support.html">ROCm precision support</a>。</p>
+
+<div class="grid2">
+<div class="chart"><div class="ttl">R9700 / 9070 XT 矩阵算力（TFLOPS 或 TOPS，dense）</div><div class="sub">深色为峰值，浅色为 hipBLASLt 实测（8192³）</div>
+  <div class="bar"><div class="lbl">INT4 峰值</div><div class="track"><div class="fill a" style="width:100%"></div></div><div class="val">766</div></div>
+  <div class="bar"><div class="lbl">FP8 峰值</div><div class="track"><div class="fill a" style="width:50%"></div></div><div class="val">383</div></div>
+  <div class="bar"><div class="lbl">INT8 峰值</div><div class="track"><div class="fill a" style="width:50%"></div></div><div class="val">383</div></div>
+  <div class="bar"><div class="lbl">BF16/FP16 峰值</div><div class="track"><div class="fill a" style="width:24.9%"></div></div><div class="val">191</div></div>
+  <div class="bar gap"><div class="lbl">FP8 实测</div><div class="track"><div class="fill a2" style="width:34%"></div></div><div class="val">260.8</div></div>
+  <div class="bar"><div class="lbl">FP16 实测</div><div class="track"><div class="fill a2" style="width:17.8%"></div></div><div class="val">136.6</div></div>
+</div>
+<div class="info" style="margin-top:14px"><b>从硬件得出的三条原则</b>
+<ol style="margin-bottom:0">
+<li><b>decode 看字节。</b>R9700 只有 640 GB/s，单流和中低并发都受带宽限制。权重从 FP8 换成 4-bit，读的字节约减少 40%（lm_head 仍是 BF16）。</li>
+<li><b>prefill 看激活精度。</b>激活是 FP8 或 INT8 时，算力是 BF16 的 2 倍；W4A16 的 prefill 速度最多和 BF16 一样，还要多付反量化的开销。</li>
+<li><b>4-bit 权重配 8-bit 激活（W4A8）最适合 RDNA4。</b>W4A4 拿不到 FP4 的硬件红利，激活精度又损失最大。</li>
+</ol></div>
+</div>
+
+<h2 id="s2">2. Quark 能做什么</h2>
+<p>AMD Quark（最新 0.14）是一个与硬件无关的量化工具：校准时用 fake quantization（quantize→dequantize）模拟低精度，最后导出带量化元数据的 safetensors、GGUF 或 ONNX。文档说得很直白：“On all GPUs supported by PyTorch, quantized models can be evaluated using fake quantization”，至于能不能加速，取决于目标硬件。<a class="tag t-off" href="https://quark.docs.amd.com/latest/supported_accelerators/mi_gpus/index.html">Quark for Instinct</a> <a class="tag t-off" href="https://quark.docs.amd.com/latest/intro.html">Quark 简介</a> Quark 0.14 也支持在 Windows + ROCm 的 AMD GPU 上运行。<a class="tag t-off" href="https://quark.docs.amd.com/latest/release_notes.html">0.14 release notes</a></p>
+
+<h3 id="s2-1">2.1 量化方案（LLMTemplate 内置 scheme）</h3>
+<div class="tablewrap"><table>
+<tr><th>Quark scheme</th><th>内容</th><th>Quark 标注的平台</th><th>在 RDNA4 上的意义</th></tr>
+<tr class="hl"><td><code>fp8</code></td><td>权重和激活都是 FP8 E4M3，per-tensor，static</td><td>MI300 / MI350 / MI355</td><td><span class="ok">原生</span>。vLLM 主线走 <code>ROCmFp8LinearKernel</code>（HIP skinny GEMM，decode 友好）</td></tr>
+<tr><td><code>ptpc_fp8</code></td><td>权重 per-channel static，激活 per-token dynamic</td><td>MI300 / MI350 / MI355</td><td><span class="ok">原生</span>，精度通常比 per-tensor 好；但 vLLM 在 RDNA4 上会选中 RowWise torch kernel，v0.28 起 decode 慢 5–24%（#57838，open）</td></tr>
+<tr><td><code>int8</code> + SmoothQuant / AutoSmoothQuant / Rotation</td><td>INT8 per-tensor static</td><td>Ryzen AI / ZenDNN</td><td>INT8 WMMA 原生。但 vLLM 主线没有针对 RDNA4 的 INT8 W8A8 kernel，只有通用的 Triton/AITER 路径，没见到 RDNA4 上的实测</td></tr>
+<tr class="hl"><td><code>int4_wo_{32,64,128}</code>、<code>uint4_wo_*</code>（配合 AWQ / GPTQ / Qronos / imatrix）</td><td>INT4 / UINT4 weight-only，per-group</td><td>Ryzen AI / ZenDNN</td><td>W4A16。vLLM 主线走 <code>RDNAHybridW4A16</code>（gfx11/gfx12；group 32/64/128，对称和非对称都支持）</td></tr>
+<tr><td><code>mxfp4</code></td><td>OCP MXFP4，group 32，E8M0 scale，权重和激活都是 FP4（W4A4）</td><td>MI350 / MI355</td><td><span class="bad">没有 FP4 硬件</span>，主线走 emulation。社区的 W4A8 kernel（Radiance）可以把它当 MXFP4 × FP8 来跑</td></tr>
+<tr><td><code>mxfp4_fp8</code></td><td>MXFP4 权重 × FP8 激活（W4A8）</td><td>MI355（mix precision）</td><td>思路最适合 RDNA4，但 vLLM 的 <code>QuarkW4A8MXFP4FP8</code> 只在 <code>supports_mx()</code> 时用 AITER，RDNA4 上是 emulation</td></tr>
+<tr><td><code>mxfp6_e2m3</code> / <code>mxfp6_e3m2</code></td><td>OCP MXFP6，group 32</td><td>MI350 / MI355</td><td>没有 FP6 硬件。Radiance 用 FP8 WMMA 跑 W6A8（社区 PR #51）</td></tr>
+<tr><td><code>nvfp4</code></td><td>FP4，group 16，FP8 E4M3 block scale 加 FP32 global scale</td><td>—</td><td>主线没有；W4A8 kernel 在 vLLM PR #74581（open）；也可以在加载时转成 MXFP4（Radiance、AMD 博客都这么做）</td></tr>
+<tr><td><code>mx6</code> / <code>mx9</code> / <code>bfp16</code></td><td>两级 microexponent / block floating point</td><td>mx6/mx9 标注 Emulation only，bfp16 为 TBD</td><td>研究用途，不能部署</td></tr>
+<tr><td><code>kv_cache_dtype fp8</code></td><td>KV cache FP8</td><td>—</td><td>vLLM 主线配合 <code>TRITON_ATTN</code> 可用</td></tr>
+<tr><td>GGUF 导出</td><td>uint4 g32 → Q4_0/Q4_1；0.14 起支持 2/4/5/6/8-bit GGUF block 格式，可配 imatrix 和 GPTQ</td><td>—</td><td>llama.cpp 的 HIP / Vulkan 后端</td></tr>
+</table></div>
+<p class="srcline">来源：<a href="https://quark.docs.amd.com/latest/pytorch/user_guide_config_for_llm.html">Configuring PyTorch Quantization for LLMs</a>（scheme 与 “Platforms Supported” 表）· <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_llm_ptq.html">LLM PTQ 示例</a>（Recipe 1–12，<code>mxfp4_fp8</code>）· <a href="https://quark.docs.amd.com/latest/mix_precision.html">Mix Precision</a> · <a href="https://quark.docs.amd.com/latest/release_notes.html">0.14 release notes</a> <span class="tag t-off">官方</span></p>
+
+<h3 id="s2-2">2.2 精度恢复算法：大多数离线算法在 RDNA4 上没有运行时代价</h3>
+<table>
+<tr><th>算法</th><th>适用</th><th>部署需要的 kernel</th><th>说明</th></tr>
+<tr><td>AWQ</td><td>W4/W3 weight-only，group 128 最常用</td><td>不需要（只改权重和 scale）</td><td>Quark 最佳实践里低 bit weight-only 的首选</td></tr>
+<tr><td>GPTQ / GPTAQ / Qronos</td><td>W4/W3 per-group、per-channel；0.14 起可以批量处理 packed MoE expert</td><td>不需要</td><td>Qronos 在 Qwen3.8-27B 上的 PPL recovery 是 97.2%，AWQ 是 95.6%（§4.1）</td></tr>
+<tr><td>imatrix</td><td>per-group 整数、MXFP4、NVFP4、GGUF</td><td>不需要</td><td>按激活能量加权量化误差（llama.cpp 的重要性矩阵）</td></tr>
+<tr><td>SmoothQuant / AutoSmoothQuant</td><td>W8A8、W4A8、MXFP4 的激活离群值</td><td>不需要（scale 折进前一层）</td><td>AMD 的 MXFP4 / MXFP6 大模型结果都用了 AutoSmoothQuant</td></tr>
+<tr><td>Rotation（R1 融合）</td><td>W8A8 / W4A4</td><td>默认只做融合的 R1，不需要额外 kernel</td><td>可以和 SmoothQuant 一起 fine-tune（SpinQuant / OSTQuant 风格）</td></tr>
+<tr><td>在线旋转（R2–R4，Hadamard）</td><td>W4A4 激活</td><td><span class="warn">需要</span>运行时的 Hadamard kernel</td><td>MI355X 上融合后开销只有 +0.3–0.8%；vLLM 的 RDNA4 路径没有这个 kernel，Radiance 的 IQR 内置了 128 宽的 FWHT</td></tr>
+<tr><td>Local-Hessian</td><td>MXFP4 / NVFP4 的 block scale</td><td>不需要</td><td>0.14 新增，参考 NVIDIA Model Optimizer</td></tr>
+<tr><td>SVDQuant</td><td>W4A8 / W4A4，多用于 diffusion</td><td>需要低秩分支</td><td>MiniMax-H3 W4A8 SVDQuant 示例（MI355X）</td></tr>
+<tr><td>QAT / QAD</td><td>任意</td><td>不需要</td><td>0.14 实验性 trainer</td></tr>
+</table>
+<p class="srcline">来源：<a href="https://quark.docs.amd.com/latest/pytorch/quark_torch_best_practices.html">PTQ Best Practices</a> · <a href="https://quark.docs.amd.com/latest/pytorch/tutorial_rotation.html">Rotation</a> · <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_minimax_h3_w4a8.html">MiniMax-H3 W4A8 SVDQuant</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-fused-rotation/README.html">MXFP4 融合在线旋转博客</a> <span class="tag t-off">官方</span></p>
+
+<h3 id="s2-3">2.3 导出与加载</h3>
+<ul>
+<li><b>HF safetensors（<code>--model_export hf_format</code>）：</b>在 <code>config.json</code> 里写入 <code>quantization_config</code>，vLLM 通过 Quark 集成加载（<code>vllm/model_executor/layers/quantization/quark/</code>：<code>w8a8_fp8</code>、<code>w8a8_int8</code>、<code>w4a16_int4</code>、<code>ocp_mx</code>、<code>w4a8_mxfp4_fp8</code>、<code>nvfp4</code>）。也可以用 <code>custom_mode="awq"/"fp8"</code> 导出给别的库用的旧格式。<a class="tag t-off" href="https://quark.docs.amd.com/latest/pytorch/export/quark_export_hf.html">HF export</a></li>
+<li><b>GGUF（<code>--model_export gguf</code>）：</b>uint4 g32 对应 Q4_0 / Q4_1，0.14 起覆盖 2–8 bit 的 GGUF block 格式。<a class="tag t-off" href="https://quark.docs.amd.com/latest/pytorch/export/gguf_llamacpp.html">Quark → llama.cpp</a></li>
+<li><b>大模型：</b><code>--quant_flow file2file</code> 逐个 safetensors 分片量化，不加载整个模型，只支持 weight-only 或动态激活；<code>--quant_flow per_block</code> 按 decoder block 懒加载，可以做激活校准；<code>--multi_gpu</code> 把校准分到多卡上。多卡 R9700 本身就可以做校准；Strix Halo 在 128 GB 统一内存上量化 35B-A3B，峰值 GTT 73–95 GB。<a class="tag t-off" href="https://rocm.blogs.amd.com/artificial-intelligence/quark-strix-halo/README.html">Strix Halo 博客</a></li>
+</ul>
+
+<h2 id="s3">3. 推理引擎在 gfx1201 上的实际 kernel 路径</h2>
+<p>同一个 Quark checkpoint 在 MI355X 上跑得快，不代表在 RDNA4 上也快。下表按 vLLM main <code>702659c</code>（2026-12-16）的源码核对。</p>
+<div class="tablewrap"><table>
+<tr><th>格式</th><th>vLLM 主线在 gfx1201 上的路径</th><th>社区 / 未合入</th><th>llama.cpp</th></tr>
+<tr class="hl"><td>FP8 per-tensor（Quark <code>fp8</code>）</td><td><code>ROCmFp8LinearKernel</code>：per-tensor W/A → <code>wvSplitKQ</code> HIP skinny GEMM，代码注释写明保留 RDNA4（gfx12x）<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/fp8/rocm.py#L74-L130">fp8/rocm.py</a></td><td>—</td><td>—</td></tr>
+<tr class="hl"><td>FP8 block 128×128（Qwen 官方 FP8）</td><td>Triton block-scaled kernel 是默认；R9700 调优配置在 PR #68325（open，geomean ×1.31）</td><td>Radiance 的 FP8 配置</td><td>—</td></tr>
+<tr><td>FP8 per-token（<code>ptpc_fp8</code>、FP8-dynamic）</td><td>RowWise torch kernel，decode 慢 5–24%（<a href="https://github.com/vllm-project/vllm/issues/57838">#57838</a>）</td><td>修复 PR #57861、#61091 open</td><td>—</td></tr>
+<tr><td>FP8 MoE</td><td>Triton fused_moe，需要按形状调优的配置（R9700 只有少数 E/N 组合）</td><td>#72048、#72047（RDNA4 FP8 MoE decode kernel）</td><td>—</td></tr>
+<tr class="hl"><td>INT4 W4A16（Quark <code>int4_wo</code>、compressed-tensors）</td><td><code>RDNAHybridW4A16LinearKernel</code>：decode 用 HIP skinny（<code>wvSplitK_int4_g</code>），prefill 用 Triton；只存一份 int4 权重 <a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/mixed_precision/rdna_hybrid_w4a16.py#L1-L17">rdna_hybrid_w4a16.py</a></td><td>Hyperloom 在 R9600D / Ryzen AI Max 上重写 W4A16 skinny GEMM 和 int4 fused-MoE，单卡 +35–77%</td><td>Q4_0 / Q4_K × Q8_1 激活（实际是 W4A8 int8 dot / WMMA）</td></tr>
+<tr><td>AutoAWQ（<code>quant_method: awq</code>）</td><td>不会走 RDNA W4A16 kernel，ROCm 上强制 Triton AWQ；gfx1151 上实测比 BF16 慢 2.5×（<a href="https://github.com/vllm-project/vllm/issues/63455">#63455</a>）</td><td>—</td><td>—</td></tr>
+<tr><td>GPTQ int4</td><td>同样是 <code>RDNAHybridW4A16</code>，但非对称 GPTQ 的 zp 形状会报错（#51971、#63597），规避方法是 <code>--linear-backend TRITON</code></td><td>—</td><td>—</td></tr>
+<tr><td>INT8 W8A16</td><td><code>RDNAW8A16LinearKernel</code>（HIP skinny + Triton，gfx11/12）</td><td>—</td><td>Q8_0</td></tr>
+<tr><td>INT8 W8A8</td><td>通用的 Triton / AITER scaled_mm，没有 RDNA4 专用实现</td><td>Radiance IQ8R（旋转 INT8，<code>i8a8h</code>）</td><td>Q8_0 × Q8_1</td></tr>
+<tr><td>MXFP4 / MXFP6（Quark <code>mxfp4</code> 等）</td><td><span class="bad">Emulation</span>。日志里会出现 “does not support native MXFP4/MXFP6 computation. Simulated weight dequantization…”；MXFP4 dense 线性层的候选是 <code>Rdna3W4A8MxFp4</code>（只支持 gfx11）→ AITER（要求 <code>supports_mx</code>）→ Emulation <a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/__init__.py#L680-L684">linear/__init__.py</a></td><td>Radiance：W4A8 fp8-WMMA（dense）；#74379：W4A8 MoE；#72613 / #72625：W4A4 MoE</td><td>MXFP4 GGUF（gpt-oss）</td></tr>
+<tr><td>W4A8 <code>mxfp4_fp8</code></td><td><span class="bad">Emulation</span>（“[W4A8 MXFP4+FP8] Aiter Triton kernel not found. Using emulation mode.”）</td><td>同上</td><td>—</td></tr>
+<tr><td>NVFP4</td><td>Emulation</td><td>#74581（W4A8，open）；Radiance 在加载时转成 MXFP4</td><td>—</td></tr>
+<tr><td>gpt-oss MXFP4 MoE</td><td>Triton <code>triton_kernels</code>，W4A16（gpt-oss-20b TP1 c=1 117 tok/s）</td><td>#74379 W4A8：+16%（c=1）、+18–23%（c=8）</td><td>MXFP4 + Q8_1</td></tr>
+</table></div>
+<div class="note"><b>静默回退是最大的坑。</b>上面几条 emulation 路径都能“正常出结果”，只是很慢。Radiance 作者还发现，Quark 的 TileLang emulation 在 vLLM worker 里根本跑不起来。部署后一定要看日志里的 kernel 选择，并用 rocprofv3 确认目标 kernel 真的在跑（§8）。</div>
+
+<h2 id="s4">4. 精度对比</h2>
+<p>不同来源的评测设置差别很大（thinking 与否、采样温度、few-shot 数、生成长度上限、评测栈），<b>跨表格的数字不能直接比较</b>，只看同一张表内部的相对差距。</p>
+
+<h3 id="s4-1">4.1 同一个模型：Qwen3.8-27B（RDNA4 社区最常用的模型）</h3>
+<h4>(a) AMD 发布的 Quark checkpoint（模型卡自测）<span class="tag t-off">官方</span></h4>
+<div class="tablewrap"><table>
+<tr><th>方案</th><th class="n">bpw</th><th class="n">GSM8K thinking</th><th class="n">GSM8K non-thinking</th><th class="n">Wikitext PPL</th><th class="n">BFCL single_turn</th></tr>
+<tr><td>BF16 基线</td><td class="n">16</td><td class="n">93.33</td><td class="n">90.67</td><td class="n">8.4364</td><td class="n">24.38</td></tr>
+<tr><td>MXFP4 W4A4（Quark AWQ）</td><td class="n">4.25</td><td class="n">95.00（101.8%）</td><td class="n">89.92（99.2%）</td><td class="n">—</td><td class="n">—</td></tr>
+<tr><td>INT4 W4A16 g128（Quark AWQ）</td><td class="n">≈4.1</td><td class="n">91.21（97.7%）</td><td class="n">91.51（100.9%）</td><td class="n">8.8250（95.6%）</td><td class="n">24.06</td></tr>
+<tr class="hl"><td>INT4 W4A16 g128（Quark Qronos）</td><td class="n">≈4.1</td><td class="n">94.62（101.4%）</td><td class="n">89.99（99.2%）</td><td class="n">8.6819（97.2%）</td><td class="n">23.80</td></tr>
+</table></div>
+<p class="srcline">5-shot；thinking 模式用 temperature=1.0 采样，±0.6 个点左右的波动很正常，recovery 超过 100% 是噪声。来源：<a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4">amd/Qwen3.8-27B-Quark-AWQ-MXFP4</a> · <a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-INT4-W4A16">-AWQ-INT4-W4A16</a> · <a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-Qronos-INT4-W4A16">-Qronos-INT4-W4A16</a>。同模型的 INT8 W8A8（llmcompressor RTN，面向 CPU）：GSM8K 0.9689 对 0.9727（99.6%）<a href="https://huggingface.co/amd/Qwen3.8-27B-w8a8-llmcompressor">模型卡</a>。</p>
+
+<h4>(b) Radiance 在 2×R9700 上的同栈 KL 对比 <span class="tag t-com">社区</span></h4>
+<p>KL 比 GSM8K 敏感得多，适合用来比较同样 bit 数下的格式。下面两张表来自 Radiance（StillDeadcode）的 IQR 文档，参考都是同一栈上的 BF16 输出。</p>
+<div class="grid2">
+<div><table>
+<tr><th>8-bit 方案（模型自生成的 464,091 个位置）</th><th class="n">KL</th><th class="n">top-1</th></tr>
+<tr><td>block FP8（Qwen 官方 FP8 checkpoint）</td><td class="n">0.00363</td><td class="n">97.38%</td></tr>
+<tr><td>block FP8 + int8 KV cache</td><td class="n">0.00365</td><td class="n">97.38%</td></tr>
+<tr><td>IQ8R：从 FP8 checkpoint RTN 到旋转 INT8</td><td class="n">0.00217</td><td class="n">98.17%</td></tr>
+<tr class="hl"><td>IQ8R：从 BF16 做 GPTQ，128 宽 Hadamard 旋转，INT8 W8A8</td><td class="n">0.00039</td><td class="n">99.19%</td></tr>
+<tr><td>IQ8R + int8 KV cache</td><td class="n">0.00043</td><td class="n">99.18%</td></tr>
+</table></div>
+<div><table>
+<tr><th>低 bit：IQR-V4（旋转 + GPTQ + int8 激活）对比同尺寸 GGUF</th><th class="n">IQR bpw / KL</th><th class="n">GGUF bpw / KL</th></tr>
+<tr><td>≈6.4 bpw：IQ6R-V4 对比 UD-Q6_K</td><td class="n">6.44 / 0.00081</td><td class="n">6.43 / 0.00194</td></tr>
+<tr><td>≈5.4 bpw：IQ5R-V4 对比 UD-Q5_K_S</td><td class="n">5.43 / 0.00154</td><td class="n">5.44 / 0.00428</td></tr>
+<tr class="hl"><td>≈4.8 bpw：IQ4R-L-V4 对比 UD-Q4_K_M</td><td class="n">4.79 / 0.00297</td><td class="n">4.79 / 0.00820</td></tr>
+<tr><td>≈4.5 bpw：IQ4R-V4 对比 UD-Q4_K_S</td><td class="n">4.47 / 0.00444</td><td class="n">4.46 / 0.01057</td></tr>
+<tr><td>≈3.5 bpw：IQ3R-V4 对比 UD-IQ3_S</td><td class="n">3.47 / 0.01495</td><td class="n">3.47 / 0.03473</td></tr>
+<tr><td>≈2.5 bpw：IQ2R-V4 对比 UD-IQ2_S</td><td class="n">2.47 / 0.06113</td><td class="n">2.49 / 0.12976</td></tr>
+</table></div>
+</div>
+<p class="srcline">右表的评测集是比赛的 private tiers 1+2，KL 对 BF16 的 top-512 计算，和左表不是同一个集合，所以两表之间不能比。IQ4R-L-V4 的 top-1 为 98.07%。来源：<a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/IQR.md">Radiance docs/IQR.md</a>。同一文档报告：在单张 R9700 上，IQ8R 的 decode 每步 47.9 ms（1 序列）/ 53.6 ms（8 序列），block FP8 为 48.7 / 53.9 ms；8192 token 的 prefill 为 2,649 tok/s，FP8 为 2,715 tok/s。</p>
+
+<div class="chart"><div class="ttl">同尺寸下的 KL：旋转 + GPTQ 的 IQR-V4（蓝）对比 GGUF UD 系列（灰），越短越好</div><div class="sub">Qwen3.8-27B，2×R9700，Radiance 测试集 tiers 1+2 <span class="tag t-com">社区</span></div>
+  <div class="bar"><div class="lbl">≈6.4 bpw IQ6R-V4</div><div class="track"><div class="fill b" style="width:2.3%"></div></div><div class="val">0.00081</div></div>
+  <div class="bar"><div class="lbl">≈6.4 bpw UD-Q6_K</div><div class="track"><div class="fill g" style="width:5.6%"></div></div><div class="val">0.00194</div></div>
+  <div class="bar gap"><div class="lbl">≈5.4 bpw IQ5R-V4</div><div class="track"><div class="fill b" style="width:4.4%"></div></div><div class="val">0.00154</div></div>
+  <div class="bar"><div class="lbl">≈5.4 bpw UD-Q5_K_S</div><div class="track"><div class="fill g" style="width:12.3%"></div></div><div class="val">0.00428</div></div>
+  <div class="bar gap"><div class="lbl">≈4.8 bpw IQ4R-L-V4</div><div class="track"><div class="fill b" style="width:8.6%"></div></div><div class="val">0.00297</div></div>
+  <div class="bar"><div class="lbl">≈4.8 bpw UD-Q4_K_M</div><div class="track"><div class="fill g" style="width:23.6%"></div></div><div class="val">0.00820</div></div>
+  <div class="bar gap"><div class="lbl">≈4.5 bpw IQ4R-V4</div><div class="track"><div class="fill b" style="width:12.8%"></div></div><div class="val">0.00444</div></div>
+  <div class="bar"><div class="lbl">≈4.5 bpw UD-Q4_K_S</div><div class="track"><div class="fill g" style="width:30.4%"></div></div><div class="val">0.01057</div></div>
+  <div class="bar gap"><div class="lbl">≈3.5 bpw IQ3R-V4</div><div class="track"><div class="fill b" style="width:43%"></div></div><div class="val">0.01495</div></div>
+  <div class="bar"><div class="lbl">≈3.5 bpw UD-IQ3_S</div><div class="track"><div class="fill g" style="width:100%"></div></div><div class="val">0.03473</div></div>
+</div>
+
+<h4>(c) 其他 Qwen3.8-27B 数据</h4>
+<table>
+<tr><th>来源</th><th>方案</th><th>结果</th></tr>
+<tr><td>Radiance（ggz14，2×R9700）<span class="tag t-com">社区</span></td><td>AMD 的 MXFP4 checkpoint 按 W4A8（FP8 激活）运行</td><td>GSM8K 500 题 greedy 97.8%，WikiText-2 PPL 8.3708。W4A8 GEMM 相对精确计算的误差是 0.0265，aiter W4A4 为 0.1119（小 4.2×）</td></tr>
+<tr><td>同上</td><td>ParoQuant int4 W4A8 / PARO-MXFP4 / int5 W5A8 / MXFP6 W6A8 / NVFP4→MXFP4</td><td>GSM8K 97.4–98.0 / 97.6 / 97.4 / — / 97.6；KL（对同栈 bf16）0.0285 / 0.0419 / 0.0100 / 0.0091 / —；top-1 91.5% / 90.3% / 95.21% / 95.28% / —。作者强调 bf16 参考必须在同一个栈上跑：不同栈的 bf16 之间 KL 就有 0.0198</td></tr>
+<tr><td>Quark GGUF 一致性教程（MI355X）<span class="tag t-off">官方</span></td><td>unsloth UD-Q4_K_M / UD-IQ1_M，分别用 vLLM（BF16 导出）、vLLM GGUF 插件、llama.cpp 跑</td><td>Q4_K_M：GPQA-D 62.63 / 62.12 / 61.11，GSM8K no-think 97.19 / 97.19 / 96.97；IQ1_M：GPQA-D 23.74 / 22.22 / 23.23，GSM8K no-think 72.63 / 74.45 / 74.07。这张表没有 BF16 基线，只能说明 Q4_K_M 在三个后端上结果一致，1-bit 已经不可用 <a href="https://quark.docs.amd.com/latest/tutorials/torch/llm_ptq/gguf_validation/gguf_backend_parity.html">教程</a></td></tr>
+</table>
+
+<h3 id="s4-2">4.2 Qwen3.6 系列（AMD 博客与模型卡）</h3>
+<div class="grid2">
+<div><table>
+<tr><th>Qwen3.6-27B（MI355X，vLLM）</th><th class="n">BF16</th><th class="n">FP8</th><th class="n">MXFP4 W4A4</th><th class="n">W4A6</th></tr>
+<tr><td>GSM8K</td><td class="n">96.66</td><td class="n">96.89</td><td class="n">96.13</td><td class="n">97.04</td></tr>
+<tr class="hl"><td>AIME avg@4</td><td class="n">89.2</td><td class="n">86.7</td><td class="n">80.0</td><td class="n">85.8</td></tr>
+<tr><td>Llama-3.1-8B GSM8K</td><td class="n">81.20</td><td class="n">80.44</td><td class="n">62.55</td><td class="n">76.42</td></tr>
+<tr><td>Llama-3.1-8B Wikitext PPL</td><td class="n">7.06</td><td class="n">7.11</td><td class="n">8.47</td><td class="n">7.72</td></tr>
+<tr><td>逐层 SQNR（Llama-8B）</td><td class="n">—</td><td class="n">32.8 dB</td><td class="n">16.8 dB</td><td class="n">29.3 dB（FP6）</td></tr>
+</table>
+<p class="srcline">W4A6 = MXFP4 权重 + MXFP6-E2M3 激活。来源：<a href="https://rocm.blogs.amd.com/artificial-intelligence/w4a6-quant-mm/README.html">MXFP6 and MXFP4 Mixed Precision for Dense LLMs</a>（2026-06-26，Quark 0.12）<span class="tag t-off">官方</span></p></div>
+<div class="chart"><div class="ttl">Qwen3.6-27B AIME avg@4：难推理任务对激活精度最敏感</div><div class="sub">MI355X 原生 FP4/FP6；在 RDNA4 上 W4A4 / W4A6 都只能 emulation</div>
+  <div class="bar"><div class="lbl">BF16</div><div class="track"><div class="fill g" style="width:89.2%"></div></div><div class="val">89.2</div></div>
+  <div class="bar"><div class="lbl">FP8 W8A8</div><div class="track"><div class="fill a" style="width:86.7%"></div></div><div class="val">86.7</div></div>
+  <div class="bar"><div class="lbl">W4A6（MXFP4 / MXFP6）</div><div class="track"><div class="fill b2" style="width:85.8%"></div></div><div class="val">85.8</div></div>
+  <div class="bar"><div class="lbl">MXFP4 W4A4</div><div class="track"><div class="fill b" style="width:80%"></div></div><div class="val">80.0</div></div>
+</div>
+</div>
+
+<h4>Qwen3.6-35B-A3B（MoE，3B 激活）：Quark W4A16 RTN，在 Strix Halo 上量化 <span class="tag t-off">官方</span></h4>
+<div class="tablewrap"><table>
+<tr><th>任务</th><th class="n">BF16</th><th class="n">UInt4-G128（vLLM）</th><th class="n">INT4-G128（vLLM）</th><th class="n">UInt4-G32（llama.cpp Q4_1）</th><th class="n">INT4-G32（llama.cpp Q4_0）</th></tr>
+<tr><td>IFEval prompt_strict</td><td class="n">0.3235</td><td class="n">0.3383</td><td class="n">0.3438</td><td class="n">0.3512</td><td class="n">0.3752</td></tr>
+<tr><td>MATH-hard</td><td class="n">0.5287</td><td class="n">0.4856</td><td class="n">0.5083</td><td class="n">0.5211</td><td class="n">0.5234</td></tr>
+<tr><td>BBH</td><td class="n">0.6546</td><td class="n">0.6270</td><td class="n">0.6018</td><td class="n">0.6449</td><td class="n">0.6506</td></tr>
+<tr class="hl"><td>GPQA</td><td class="n">0.4337</td><td class="n">0.3658</td><td class="n">0.3431</td><td class="n">0.4018</td><td class="n">0.4086</td></tr>
+<tr><td>MMLU-Pro</td><td class="n">0.5968</td><td class="n">0.5824</td><td class="n">0.5687</td><td class="n">0.5837</td><td class="n">0.5825</td></tr>
+<tr><td>MuSR</td><td class="n">0.4339</td><td class="n">0.4206</td><td class="n">0.4630</td><td class="n">0.4180</td><td class="n">0.4471</td></tr>
+<tr><td>GSM8K flexible</td><td class="n">0.9158</td><td class="n">0.9022</td><td class="n">0.9045</td><td class="n">0.9181</td><td class="n">0.8954</td></tr>
+</table></div>
+<p class="srcline">权重从约 70 GB 压到约 21 GB。G32 和 G128 用的是不同的导出格式和后端，所以这张表验证的是两条部署路径整体的效果，不是 group size 的单变量对比。来源：<a href="https://rocm.blogs.amd.com/artificial-intelligence/quark-strix-halo/README.html">Local Quantization and Multi-Backend Deployment with AMD Quark on Strix Halo</a>（2026-09-25）。同模型的 AMD llmcompressor 模型卡：GPTQ W4A16 g128 的 GSM8K 为 0.9613，BF16 为 0.9651（99.6%）；INT8 W8A8 为 0.9629，BF16 为 0.9629（100%）；REAP 剪掉 50% expert 后为 0.9538，BF16 为 0.9591（99.45%，校准集偏向数学，作者自己也提示了这一点）。</p>
+
+<h3 id="s4-3">4.3 规律</h3>
+<ol>
+<li><b>8-bit 基本无损；8-bit 之间，旋转 + GPTQ 的 INT8 比 FP8 更准。</b>FP8 在 GSM8K 上和 BF16 差不多，AIME 掉 2.5 个点，KL 约 0.0036；IQ8R 的 KL 小 9 倍，在 RDNA4 上速度和 FP8 一样（§4.1b）。不过主线 vLLM 在 RDNA4 上没有对应的 INT8 W8A8 kernel。</li>
+<li><b>4-bit 权重（W4A16）+ 好算法，在 GSM8K 和指令跟随任务上接近无损，难推理任务会掉 2–9 个点。</b>Qronos、GPTQ 比 AWQ 好一点，AWQ 又比 RTN 好；Strix Halo 上用 RTN 时，GPQA 掉得最多（−2.5 ~ −9 个点）。</li>
+<li><b>4-bit 激活（W4A4）风险最大，模型越小越明显。</b>Llama-8B 的 GSM8K 从 81.2 掉到 62.6，Qwen3.6-27B 的 AIME 掉 9 个点。AMD 的大模型结果显示 MXFP4 在 DeepSeek-R1 上能保持 99.5% 以上（AIME24 / GPQA-D / MATH-500），在 70B 上就有明显下降；精度排序是 MXFP6 &gt; MXFP4-MXFP6 混合 &gt; MXFP4。<a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-mxfp6-quantization/README.html">MXFP4/MXFP6 博客</a></li>
+<li><b>旋转和 SmoothQuant 能找回一半以上的 W4A4 损失：</b>Qwen3-8B / 14B / 32B 分别找回 50% / 54% / 84% 的差距（32B 的平均 n-shot：BF16 0.8151，RTN 0.7312，旋转后 0.7920）。但在线旋转需要运行时的 Hadamard kernel。<a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-online-rotation/README.html">MXFP4 在线旋转</a></li>
+<li><b>W4A8 的精度在 W4A16 和 W8A8 之间。</b>Kimi-K2.5（MI325X）上 W4A16 / W4A8（INT8）/ W8A8（FP8）的 GSM8K 是 93.18 / 93.63 / 94.24。<a class="tag t-off" href="https://rocm.blogs.amd.com/artificial-intelligence/kimi-k2.5-w4a8/README.html">Kimi W4A8</a> 对 RDNA4 来说，这意味着：既然 FP4 的算力本来就拿不到，激活就应该用 8-bit。</li>
+<li><b>结构化剪枝代价很高：</b>Quark 的 OSSCAR 剪掉约 18% 参数后，Qwen3-14B 的 Wiki2 PPL 从 8.64 涨到 11.75，Llama-3.1-8B 从 6.24 涨到 14.52。<a class="tag t-off" href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_llm_pruning.html">Quark pruning</a> MoE 的 expert 剪枝（REAP-50）在 GSM8K 上能保住，但校准集之外的任务要另行验证。</li>
+</ol>
+
+<h2 id="s5">5. 性能对比（RDNA4）</h2>
+<h3 id="s5-1">5.1 kernel 级</h3>
+<table>
+<tr><th>测量</th><th>结果</th><th>来源</th></tr>
+<tr><td>GEMM 8192³，RX 9070 XT，hipBLASLt</td><td>FP16 136.58 TFLOP/s（峰值的 70%）；FP8 260.8 TFLOP/s（67%），约为 FP16 的 1.9×</td><td><a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp8-gemm/README.html">RDNA4 FP8 GEMM</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp16-gemm/README.html">FP16 GEMM</a> <span class="tag t-off">官方</span></td></tr>
+<tr><td>手写 FP8 GEMM（192×192 tile，K=128）</td><td>大形状上比 hipBLASLt 低 4–6%；M=3072、N=4096 时高 23%</td><td>同上</td></tr>
+<tr><td>寄存器内 WMMA 吞吐（R9700）</td><td>fp8 325 TF，f16 160 TF；Triton 的 fp8 <code>tl.dot</code> 只有 43 TF</td><td><a href="radiance_vllm_mxfp4_summary.html">Radiance 总结</a> <span class="tag t-com">社区</span></td></tr>
+<tr><td>MXFP4 W4A8 GEMM 对比 aiter W4A4</td><td>快 1.47–2.26×；decode tile 在 M=5–8 时达到可达带宽的 84–93%</td><td>同上</td></tr>
+<tr><td>vLLM 主线 MXFP4 emulation 对比原生 Triton（Radiance 解锁的 <code>tl.dot_scaled</code>）</td><td>gate_up 17408×5120：M=16 时快 6.1×，M=128 时快 1.9×</td><td>同上</td></tr>
+</table>
+
+<h3 id="s5-2">5.2 端到端：公开实测 <span class="tag t-com">社区</span></h3>
+<div class="tablewrap"><table>
+<tr><th>来源</th><th>配置</th><th>格式</th><th>结果</th></tr>
+<tr><td rowspan="4"><a href="https://www.pugetsystems.com/labs/articles/amd-radeon-ai-pro-r9700-dual-gpu-ai-inference-performance/">Puget</a></td><td rowspan="4">2×R9700，Qwen3.6-27B，500/200 token</td><td>FP8，stock vLLM TP2</td><td>c=1 15.9 tok/s，c=8 156.2</td></tr>
+<tr><td>FP8，调优后的 vLLM（Radiance）</td><td>32.0 / 198.8</td></tr>
+<tr><td>FP8 + MTP</td><td>62.8 / 320.2</td></tr>
+<tr><td>Q4_K_M，llama.cpp layer split</td><td>23.4 / 56.0（权重更小所以单流快，但并发扩展不上去）</td></tr>
+<tr><td><a href="https://kyuz0.github.io/amd-r9700-vllm-toolboxes/">kyuz0</a></td><td>2×R9700，<code>vllm bench throughput</code>，Qwen3.6-35B-A3B</td><td>AWQ int4 对比 FP8</td><td>AWQ：TP1 344.7、TP2 684.6 tok/s；<b>FP8 TP2 925.1 tok/s</b></td></tr>
+<tr><td>kyuz0</td><td>1×R9700</td><td>Qwen3-14B-FP8-dynamic</td><td>1,360 tok/s（3090 为 513，4090 为 833）；GPTQ-4bit 和 gpt-oss-20b 只有 4090 的 30–40%</td></tr>
+<tr class="hl"><td><a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4">Radiance（ggz14）</a></td><td>2×R9700 TP2，Qwen3.8-27B</td><td>MXFP4 W4A8 + DFlash2</td><td>单流 224 t/s；8 并发 573；prefill 4,810 t/s @2k；每步 22.66 ms；int4 W4A8 23.5 ms，int5 25.9 ms。每卡权重：MXFP4 9.24 GiB，FP8 约 12.6 GiB</td></tr>
+<tr><td><a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/IQR.md">Radiance 2.x</a></td><td>1×R9700，Qwen3.8-27B</td><td>IQ8R（INT8 W8A8）对比 block FP8</td><td>decode 47.9 / 53.6 ms，FP8 48.7 / 53.9 ms（1 / 8 序列）；prefill 2,649 对 2,715 tok/s（−2.4%）</td></tr>
+<tr><td><a href="https://github.com/vllm-project/vllm/pull/74379">vLLM #74379</a></td><td>1×R9700，gpt-oss-20b</td><td>MXFP4 × FP8 W4A8 MoE，对比 Triton W4A16</td><td>c=1 +16%，c=8 +18–23%；GSM8K 低 1.6 个点，需要复核</td></tr>
+<tr><td>vLLM #72613 + #72625</td><td>2×R9700 TP2 + MTP3，Qwen4-35B-A3B</td><td>MXFP4 W4A4 MoE（decode 用 FP16 dot，prefill 用 FP8 WMMA）</td><td>8 并发总吞吐 +78%，TTFT −27%（数值和 emulation 逐位一致）</td></tr>
+<tr><td rowspan="3"><a href="https://rocm.blogs.amd.com/software-tools-optimization/hyperloom-radeon/README.html">Hyperloom</a> <span class="tag t-off">官方</span></td><td>1×R9700，c=15 / c=1，自动调优前后对比</td><td>Qwen3.5-35B-A3B GPTQ-Int4</td><td>1.50× / 1.56×</td></tr>
+<tr><td>同上</td><td>Qwen3-14B-FP8</td><td>1.12× / 1.03×（stock 的 FP8 已经比较高效）</td></tr>
+<tr><td>1×R9600D</td><td>gpt-oss-20b MXFP4</td><td>1.81× / 4.22×；重写 MXFP4 matmul 和 MoE decode kernel 单独贡献 +52% / +184%</td></tr>
+<tr><td><a href="https://forum.level1techs.com/t/amd-radeon-r9700-linux-tp2-and-tp4-the-definitive-guide/250504">L1T</a> 与 Reddit</td><td>4×R9700 TP4，gpt-oss-120B</td><td>BF16 对比 MXFP4</td><td>BF16 只有 0.2 tok/s，基本不能用；MXFP4 单用户约 50–102 tok/s</td></tr>
+</table></div>
+<ul>
+<li><b>FP8 最成熟</b>：主线 kernel 齐全，Hyperloom 调优后也只多了 12%，说明 stock 已经接近这个格式在当前 kernel 下的上限。</li>
+<li><b>INT4 W4A16 在主线上的潜力还没有发挥出来</b>：高并发吞吐甚至不如 FP8；Hyperloom 在 R9600D 和 Ryzen AI Max 上重写 4-bit MoE kernel 后能多 35–77%。所以“换 4-bit 一定更快”只在低并发 decode 时成立。</li>
+<li><b>W4A8 是 RDNA4 的最佳平衡点</b>，前提是有对应的 kernel（Radiance dense、#74379 MoE）。</li>
+</ul>
+
+<h3 id="s5-3">5.3 带宽上限推算：27B 模型的单流 decode <span class="tag t-est">推算</span></h3>
+<div class="grid2">
+<div class="chart"><div class="ttl">Qwen3.8-27B 单流 decode 上限（tok/s，按带宽算，不含投机解码）</div><div class="sub">每步读的字节 = 线性层权重 + BF16 lm_head；有效带宽按 640 GB/s × 80%；灰色为实测</div>
+  <div class="bar"><div class="lbl">BF16 TP2</div><div class="track"><div class="fill g" style="width:28.6%"></div></div><div class="val">20.0</div></div>
+  <div class="bar"><div class="lbl">FP8 TP2</div><div class="track"><div class="fill a" style="width:54.4%"></div></div><div class="val">38.1</div></div>
+  <div class="bar"><div class="lbl">4-bit TP2</div><div class="track"><div class="fill b" style="width:94.4%"></div></div><div class="val">66.1</div></div>
+  <div class="bar gap"><div class="lbl">FP8 TP1</div><div class="track"><div class="fill a" style="width:27.1%"></div></div><div class="val">19.0</div></div>
+  <div class="bar"><div class="lbl">4-bit TP1</div><div class="track"><div class="fill b" style="width:47.3%"></div></div><div class="val">33.1</div></div>
+  <div class="bar gap"><div class="lbl">实测 FP8 TP2 stock</div><div class="track"><div class="fill dash" style="width:37%"></div></div><div class="val">25.9</div></div>
+  <div class="bar"><div class="lbl">实测 FP8 TP2 调优</div><div class="track"><div class="fill dash" style="width:45.7%"></div></div><div class="val">32.0</div></div>
+</div>
+<div class="info" style="margin-top:14px">每步读的字节：BF16 51.3 GB，FP8 26.9 GB，4-bit 15.5 GB（lm_head 的 2.5 GB 仍是 BF16，所以 4-bit 只比 FP8 少 42%）。实测值来自 Puget H2H（Qwen3.8-27B，stock）和 Puget（Qwen3.6-27B，调优），模型版本不同，只作参考。<br><br>
+按上限看，FP8 → 4-bit 的 decode 理论提升约 1.7×。Radiance 实测 MXFP4 每卡权重 9.24 GiB，FP8 为 12.6 GiB（主体部分少 27%）。多卡 TP 下，每步固定的 all-reduce 和 launch 开销不随格式变化，所以实际提升会比上限小。</div>
+</div>
+
+<h2 id="s6">6. 多卡视角：压缩怎样改变并行方案</h2>
+<h3 id="s6-1">6.1 压缩决定要几张卡 <span class="tag t-est">推算</span></h3>
+<p>前两份报告的结论是：PCIe 上 TP 只开到装得下为止，TP2 最划算，TP4 起扩展效率很低。所以压缩最直接的收益是<b>降一档 TP</b>。按每卡可用约 26.9 GB（显存利用率 0.92 减去约 2.5 GB 运行时开销），并且至少留 25% 给 KV：</p>
+<div class="tablewrap"><table>
+<tr><th>模型</th><th class="n">BF16</th><th class="n">FP8 / INT8（嵌入层和 lm_head 保持 BF16）</th><th class="n">4-bit（W4 g128 / MXFP4，约 4.25 bpw）</th><th>说明</th></tr>
+<tr><td>Qwen3.8-27B</td><td class="n">53.8 GB → 4 卡</td><td class="n">29.4 GB → <b>2 卡</b>（KV 24.4 GB）</td><td class="n">18.0 GB → <b>1 卡</b>（KV 8.9 GB）</td><td>BF16 要 3 卡，但 TP 只能是 1/2/4/8，所以要 4 卡；4-bit 可以改成每卡一个副本</td></tr>
+<tr><td>Qwen3.6-35B-A3B</td><td class="n">70.0 GB → 4 卡</td><td class="n">36.0 GB → 2 卡（KV 17.9）</td><td class="n">20.1 GB → 1 卡（KV 6.8，偏紧）</td><td>MoE 激活参数少，decode 本来就快，4-bit 主要省的是卡数</td></tr>
+<tr><td>Llama-3.3-70B</td><td class="n">141 GB → 8 卡</td><td class="n">72.7 GB → 4 卡（KV 35.1）</td><td class="n">40.6 GB → 2 卡偏紧 / 4 卡（KV 67.2）</td><td>FP8 TP8 的实测：c=1 25.6 tok/s（#61848）</td></tr>
+<tr><td>gpt-oss-120b</td><td class="n">≈234 GB</td><td class="n">—</td><td class="n">原生 MXFP4 约 63 GB → 4 卡</td><td>BF16 TP4 只有 0.2 tok/s</td></tr>
+<tr><td>Qwen3.5-122B-A10B</td><td class="n">244 GB → 8 卡以上</td><td class="n">123.5 GB → 8 卡</td><td class="n">67.1 GB → <b>4 卡</b>（KV 40.7）</td><td>实测 GPTQ-Int4 TP4：单用户约 40 tok/s</td></tr>
+</table></div>
+<p class="srcline">权重大小按 参数量 × bpw ÷ 8 估算，嵌入层和 lm_head 保持 BF16；实际 checkpoint 会因为视觉塔、MTP head、例外层而偏大。验证值：AMD 的 Qwen3.6-35B-A3B W4A16 实测 20.79 GB，llama.cpp 70B Q4_K_M 为 43.1 GB，Radiance 27B MXFP4 TP2 为每卡 9.24 GiB。</p>
+
+<h3 id="s6-2">6.2 省下的显存给 KV / prefix cache</h3>
+<div class="grid2">
+<div class="chart"><div class="ttl">Qwen3.8-27B，2×R9700 TP2：KV 池能放多少 token</div><div class="sub">FP8 KV，每 token 32 KiB（16 层 full attention × 4 个 KV 头 × 256）</div>
+  <div class="bar"><div class="lbl">FP8 权重（推算）</div><div class="track"><div class="fill a" style="width:68%"></div></div><div class="val">746k</div></div>
+  <div class="bar"><div class="lbl">4-bit 权重（推算）</div><div class="track"><div class="fill b" style="width:100%"></div></div><div class="val">1,094k</div></div>
+  <div class="bar"><div class="lbl">Radiance MXFP4 实测</div><div class="track"><div class="fill dash" style="width:86.2%"></div></div><div class="val">943,581</div></div>
+</div>
+<div class="info" style="margin-top:14px">对“小团队多并发 + prefix cache”的场景（见 <a href="rdna4_pp_vs_tp_prefix_cache.html">PP 还是 TP</a>），一次 cache miss 要整段重算 30–100k token，代价远大于格式本身的速度差。4-bit 权重让同样两张卡多放约 47% 的会话历史，这往往比 decode 快 30% 更有价值。<br><br>
+Radiance 还通过调整 KV group size（+20.7%）、显式 KV pin（+5.7%）和把 embedding 放到 host（+11%）进一步扩容。</div>
+</div>
+
+<h3 id="s6-3">6.3 TP 切分约束：先查维度，再定 group size</h3>
+<p>vLLM 在加载时会检查：row-parallel 层每个 rank 分到的 K 必须能被 group size 或 <code>block_k</code> 整除，column-parallel 层每个 rank 分到的 N 必须能被 <code>block_n</code> 整除。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/quantization/utils/fp8_utils.py#L1347-L1392">validate_fp8_block_shape</a> <a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/quantization/auto_awq.py#L94-L106">AWQ group 检查</a> 报错信息分别是 “not divisible by weight quantization block_n/block_k”，以及 “…can be caused by too large tensor parallel size”。</p>
+<div class="tablewrap"><table>
+<tr><th>模型 / 维度</th><th>TP2</th><th>TP4</th><th>TP8</th></tr>
+<tr><td>Qwen3.8-27B：intermediate 17408（down_proj 的 K）</td><td>8704 = 68×128 ✓</td><td>4352 = 34×128 ✓</td><td>2176 = 17×128 ✓</td></tr>
+<tr class="hl"><td>Qwen3.6-35B-A3B：moe_intermediate 512</td><td>256 ✓</td><td>128 ✓（g128、FP8 block 刚好整除）</td><td>64：g128 <span class="bad">✗</span>、FP8 block 128 <span class="bad">✗</span>、MXFP4 g32 ✓</td></tr>
+<tr><td>Qwen3.5-122B-A10B：moe_intermediate 1024</td><td>512 ✓</td><td>256 ✓</td><td>128 ✓</td></tr>
+</table></div>
+<ul>
+<li>group 越小越好切：MXFP4 的 g32、INT4 的 g32/g64 能撑到更大的 TP。AMD 的 35B-A3B W4A16 模型卡专门写了“group 128 之所以可用，是因为 2048 和 512 都能被 128 整除”。</li>
+<li>量化不会改变 KV 头复制：TP 大于 <code>num_key_value_heads</code> 时（35B-A3B、122B-A10B 只有 2 个 KV 头）依然会复制，见 <a href="rdna4_pp_vs_tp_prefix_cache.html#s3-3">PP 还是 TP §3.3</a>。</li>
+<li>非 2 的幂的卡数要靠补零 head（Radiance 的 TP3 padding）。补零后 K=5824 不是 128 的倍数，暴露过 decode GEMM 越界读的 bug，最后退回 BK=64。</li>
+</ul>
+
+<h3 id="s6-4">6.4 通信压缩：主线 vLLM 在 RDNA4 上还没有</h3>
+<div class="tablewrap"><table>
+<tr><th>方案</th><th>格式</th><th>平台</th><th>效果</th></tr>
+<tr><td>Radiance <code>tp-wire: wht6</code></td><td>超过阈值（默认 128 KiB）的 all-reduce 改用有损的 int8 / WHT6，小消息仍是 exact one-shot</td><td>RDNA4（libr4d，TP2/3/4/8）</td><td>two-shot 接近 PCIe Gen5 x16 线速（约 60 GB/s peer push）；默认 <code>exact</code>。主要帮 prefill，decode（≤25 token）用 exact 更快 <a class="tag t-com" href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/TP3.md">TP3.md</a></td></tr>
+<tr><td>radiance-vllm 的 P2P one-shot AR</td><td>WHT + 6-bit 压缩（TP2）</td><td>RDNA4</td><td>比 RCCL 快 2.18×；prefill AR 从 3.145 降到 1.317 ms/call（80 MiB 消息）</td></tr>
+<tr><td>xDiT <code>--use_fp8_comms</code></td><td>Ulysses all-to-all 走 FP8</td><td>R9700S（diffusion）</td><td>减少 PCIe 流量；作者提醒要对比输出质量 <a class="tag t-off" href="https://rocm.blogs.amd.com/artificial-intelligence/diffusion-xdit-rdna4/README.html">xDiT RDNA4</a></td></tr>
+<tr><td>vLLM QuickReduce</td><td>FP4 / INT4 / INT3 量化 all-reduce</td><td><b>只支持 Instinct</b></td><td>MI355X TP2、1 GB 消息比 RCCL 快 4.14×；Qwen3-30B TP2 端到端 TPOT 快 1.26×，GSM8K recovery 99.4% <a class="tag t-off" href="https://rocm.blogs.amd.com/artificial-intelligence/quick-reduce-2/README.html">QuickReduce FP4</a></td></tr>
+<tr><td>vLLM custom AR（PR #61848）</td><td>exact，PCIe P2P</td><td>RDNA4（open）</td><td>TPOT −4~15%，不压缩数据</td></tr>
+</table></div>
+<p>QuickReduce 在 MI355X 上的数据说明，PCIe 上的 TP（尤其是 prefill）很适合压缩通信。但目前 RDNA4 上只有 Radiance 实现了，主线 vLLM 的 QuickReduce 只开给 MI300 以上。</p>
+
+<h3 id="s6-5">6.5 KV cache 压缩</h3>
+<div class="tablewrap"><table>
+<tr><th>方案</th><th>位宽</th><th>RDNA4 状态</th><th>数据</th></tr>
+<tr class="hl"><td>vLLM <code>--kv-cache-dtype fp8</code></td><td>8</td><td><span class="ok">可用</span>，配合 <code>TRITON_ATTN</code>；ROCm custom paged attention 只支持 auto</td><td>Quark 也可以导出 FP8 KV scale（<code>--kv_cache_dtype fp8</code>）。L1T 用户反馈开 MTP 时 KV 要用 FP8，否则 tool call 会乱</td></tr>
+<tr><td>Radiance <code>kv-cache-dtype</code></td><td>i8 / i6r / i4r（旋转 6/4-bit）</td><td>RDNA4（Radiance）</td><td>i8 让 KL 从 0.00039 变成 0.00043，几乎无损</td></tr>
+<tr><td>llama.cpp <code>-ctk/-ctv q8_0/q4_0</code></td><td>8 / 4</td><td>可用，但 <code>-sm tensor</code> 不支持量化 KV</td><td>—</td></tr>
+<tr><td>Octave KV（vLLM <code>ROCM_OCTAVE</code>）</td><td>3（K3V3 / K3V4）</td><td><span class="warn">只支持 gfx1100 和 gfx942</span>，RDNA4 在计划中</td><td>4×7900 XTX 上容量是 fp16 的 4.6×；GSM8K 92.4，fp16 为 91.8 <a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/octave-kv/README.html">Octave KV</a></td></tr>
+<tr><td>UltraQuant FP4 KV</td><td>4</td><td>只支持 MI355X（需要 FP4 MFMA）</td><td>KV 容量 1.6×，c=32 吞吐 +29% <a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/ultraquant-kv4/README.html">UltraQuant</a></td></tr>
+<tr><td>LMCache 4-bit KV + DRAM tier</td><td>4</td><td>MI355X 验证</td><td>相同内存下 goodput 2×，p95 TTFT 降到 1/2.6 <a class="tag t-off" href="https://rocm.blogs.amd.com/software-tools-optimization/4bit-KV-LMcache/README.html">LMCache 4-bit</a></td></tr>
+</table></div>
+
+<h3 id="s6-6">6.6 投机解码和量化要一起考虑</h3>
+<ul>
+<li>在 RDNA4 上，投机解码的收益常常比格式本身更大：MTP 让单流约 ×2（Puget），DFlash2 在代码类任务上每步接受 5.8 个 token（Radiance）。</li>
+<li><b>draft 模型的精度不要压得太低：</b>Radiance 把 MTP head 量化到 MXFP4 后，acceptance 从 2.5 掉到 2.21；用 FP8 per-channel 时能保持 2.60–2.80。Hyperloom 只把 draft 的 lm_head 量化到 int4。</li>
+<li>Quark 0.14 可以训练 EAGLE-4、DFlash2、DSpark 的 draft 模型（已覆盖 Qwen3.8-27B）。</li>
+<li><b>hybrid 模型 + prefix cache + MTP</b> 在 vLLM 上还有偶发的输出损坏（#53912、#47194，open），和量化格式无关，但必须用多轮对话 + 缓存命中来验证。</li>
+</ul>
+
+<h2 id="s7">7. 推荐配置与命令模板</h2>
+<div class="flow">
+  <div class="st"><b>① 定卡数</b>按 §6.1 算出权重大小，选最小的 TP（2 最好）。需要省一档 TP，或要更多 KV 时，才考虑 4-bit</div><div class="ar">→</div>
+  <div class="st"><b>② 选格式</b>默认 FP8；需要 4-bit 时，主线用 INT4 W4A16 g128（AWQ/GPTQ/Qronos），社区栈用 W4A8</div><div class="ar">→</div>
+  <div class="st"><b>③ 查切分</b>K/TP、N/TP 要能被 group 或 block 大小整除；KV 头数不能小于 TP</div><div class="ar">→</div>
+  <div class="st"><b>④ 离线量化</b>Quark 在任意 GPU（包括 R9700 本身）上量化，敏感层保留高精度</div><div class="ar">→</div>
+  <div class="st"><b>⑤ 目标机验证</b>确认没有走 emulation；在同一个栈上和 BF16 比精度，再测 c=1/8/32 的性能</div>
+</div>
+
+<h4>Quark 量化命令（取自 Quark 0.14 文档的 <code>quantize_quark.py</code> 示例）</h4>
+<pre><code>cd Quark/examples/torch/language_modeling/llm_ptq/
+
+# A. FP8 W8A8 + FP8 KV（per-tensor static，在 RDNA4 上走 HIP skinny GEMM）
+python3 quantize_quark.py --model_dir &lt;model&gt; --output_dir &lt;out&gt;-FP8 \
+  --quant_scheme fp8 --kv_cache_dtype fp8 --num_calib_data 128 \
+  --exclude_layers "*lm_head" --model_export hf_format --multi_gpu
+#    想要更高精度就换成 --quant_scheme ptpc_fp8（注意 RDNA4 上的 #57838 回退）
+
+# B. INT4 W4A16 g128 + AWQ（主线 vLLM 走 RDNAHybridW4A16）
+python3 quantize_quark.py --model_dir &lt;model&gt; --output_dir &lt;out&gt;-W4A16 \
+  --quant_scheme int4_wo_128 --quant_algo awq --dataset pileval_for_awq_benchmark \
+  --seq_len 512 --num_calib_data 128 --exclude_layers "*lm_head" \
+  --model_export hf_format --multi_gpu
+#    GPTQ：--quant_scheme uint4_wo_128 --quant_algo gptq --dataset wikitext_for_gptq_benchmark
+#    imatrix：--quant_algo imatrix,imatrix_apply
+
+# C. GGUF（llama.cpp，单用户 / 小规模）
+python3 quantize_quark.py --model_dir &lt;model&gt; --output_dir &lt;out&gt;-gguf \
+  --quant_scheme uint4_wo_32 --quant_algo awq --num_calib_data 128 \
+  --dataset pileval_for_awq_benchmark --model_export gguf
+
+# D. 超大模型：不加载整个模型，逐个 shard 量化（只支持 weight-only / 动态激活）
+python3 quantize_quark.py --model_dir &lt;model&gt; --output_dir &lt;out&gt; \
+  --quant_scheme int4_wo_128 --quant_flow file2file --model_export hf_format --skip_evaluation</code></pre>
+<p class="srcline">参数来自 <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_llm_ptq.html">LLM PTQ 示例</a> 与 <a href="https://quark.docs.amd.com/latest/pytorch/quark_torch_best_practices.html">Best Practices</a>。hybrid 模型（Qwen3.5/3.6/3.8）的 linear-attention 块、视觉塔、MTP head 一般要排除，或者单独保留高精度；AMD 的 MXFP4 checkpoint 有 “AttnFP8” 变体，attention 用 FP8，MLP/MoE 用 4-bit。本文没有在 R9700 上执行这些命令。</p>
+
+<h4>vLLM 启动（环境变量沿用前文：<code>NCCL_PROTO=Simple</code>、<code>HSA_ENABLE_IPC_MODE_LEGACY=0</code>）</h4>
+<pre><code># FP8（官方 block FP8 checkpoint，或 Quark fp8 导出），2 卡
+vllm serve /models/Qwen3.8-27B-FP8 --tensor-parallel-size 2 \
+  --kv-cache-dtype fp8 --enable-prefix-caching --max-num-batched-tokens 4096
+
+# INT4 W4A16（Quark 或 compressed-tensors 格式；不要用 AutoAWQ 格式）
+vllm serve /models/Qwen3.8-27B-Quark-AWQ-INT4-W4A16 --tensor-parallel-size 1 \
+  --kv-cache-dtype fp8 --enable-prefix-caching
+#   4-bit 的 27B 一张卡就能放下：4 张卡可以开 4 个 TP1 副本，或者 2×TP2，按 prefix cache 需求选（见 PP/TP 报告）
+#   GPTQ 报 zp shape mismatch 时加 --linear-backend TRITON
+#   MoE 的 W4A16 走 fused-MoE（Strix Halo 博客用了 VLLM_USE_TRITON_AWQ=1）
+
+# 启动后检查日志，下面两种警告说明走了 emulation，这种 checkpoint 不要上线：
+#   "does not support native MXFP4/MXFP6 computation. Simulated weight dequantization ..."
+#   "[W4A8 MXFP4+FP8] Aiter Triton kernel not found. Using emulation mode."</code></pre>
+
+<h4>不建议的做法</h4>
+<ul>
+<li>在主线 vLLM 的 RDNA4 上直接部署 <code>mxfp4</code>、<code>mxfp6</code>、<code>mxfp4_fp8</code>、<code>nvfp4</code> checkpoint（emulation）。</li>
+<li>≤ 30B 的模型用 W4A4 跑推理密集的任务（AIME 掉 9 个点）；用 RTN 直接量化到 4-bit。</li>
+<li>AutoAWQ 格式（会走慢路径）；TP&gt;1 时在线做 FP8 量化（scale 会出错，#69781），应该用离线预量化的 checkpoint。</li>
+<li>为了压缩而做结构化剪枝；1–2 bit 的 GGUF（IQ1_M 的 GSM8K 只剩 72.6）。</li>
+<li>把 MI300 的 FNUZ FP8 checkpoint 直接搬到 RDNA4（RDNA4 只支持 OCP FP8）。</li>
+</ul>
+
+<h2 id="s8">8. 验证清单</h2>
+<ol>
+<li><b>先确认 kernel 路径：</b>看 vLLM 日志里的 linear kernel 选择（如 <code>RDNAHybridW4A16LinearKernel</code>、<code>ROCmFp8LinearKernel</code>）和 emulation 警告；用 rocprofv3 跑一次 kernel trace，确认 <code>wvSplitK*</code> 或 Triton GEMM 真的在跑，而不是 dequant + BF16 GEMM。</li>
+<li><b>精度要和同一个栈上的 BF16 比：</b>Radiance 测到，不同栈的 BF16 之间就有 KL 0.0198，比 int5 的全部量化误差还大。任务至少包括 GSM8K、一个难推理任务（GPQA / AIME / MATH-hard）、tool call（BFCL），以及多轮对话 + prefix cache 命中。需要分辨细微差异时用 KL 或 top-1（如 llama.cpp 的 <code>llama-perplexity --kl-divergence</code>）。</li>
+<li><b>性能：</b>用 <code>vllm bench serve</code> 测 c=1/8/32 的 TPOT 和 TTFT，并单独测 prefill tok/s。decode 用 ms/step 比较（开投机解码时 tok/s 会随 acceptance 波动约 14%）。同一张卡、同样的功耗上限下做 A/B。</li>
+<li><b>多卡：</b>量化前先按 §6.3 查切分；4 卡以上要确认 P2P 正常（前文 §3.1）。通信压缩现在只能在 Radiance 上用。</li>
+<li><b>注意来源的平台：</b>Quark 文档和博客的数字大多来自 MI355X / MI300X，格式的相对精度可以参考，速度和是否原生支持要在 RDNA4 上重新验证。</li>
+</ol>
+
+<h2 id="s9">9. 参考来源（均于 2026-12-16 访问）</h2>
+<ol class="refs">
+<li>AMD Quark 0.14：<a href="https://quark.docs.amd.com/latest/intro.html">Quantization with AMD Quark</a> · <a href="https://quark.docs.amd.com/latest/supported_accelerators/mi_gpus/index.html">Quark for AMD Instinct</a> · <a href="https://quark.docs.amd.com/latest/pytorch/user_guide_config_for_llm.html">LLM 配置（scheme / 平台表）</a> · <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_llm_ptq.html">LLM PTQ 示例</a> · <a href="https://quark.docs.amd.com/latest/pytorch/quark_torch_best_practices.html">PTQ Best Practices</a></li>
+<li>Quark：<a href="https://quark.docs.amd.com/latest/pytorch/adv_mx.html">OCP MX</a> · <a href="https://quark.docs.amd.com/latest/pytorch/adv_two_level.html">MX6/MX9 两级格式</a> · <a href="https://quark.docs.amd.com/latest/pytorch/tutorial_rotation.html">Rotation</a> · <a href="https://quark.docs.amd.com/latest/pytorch/export/quark_export_hf.html">HF export</a> · <a href="https://quark.docs.amd.com/latest/pytorch/export/gguf_llamacpp.html">GGUF / llama.cpp</a> · <a href="https://quark.docs.amd.com/latest/tutorials/torch/llm_ptq/gguf_validation/gguf_backend_parity.html">GGUF 一致性</a> · <a href="https://quark.docs.amd.com/latest/mix_precision.html">Mix Precision</a> · <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_minimax_h3_w4a8.html">W4A8 SVDQuant</a> · <a href="https://quark.docs.amd.com/latest/pytorch/example_quark_torch_llm_pruning.html">Pruning</a> · <a href="https://quark.docs.amd.com/latest/release_notes.html">Release notes</a></li>
+<li>ROCm Blogs（Quark / 量化）：<a href="https://rocm.blogs.amd.com/artificial-intelligence/quark/README.html">LLM Quantization with Quark（2025-06）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-mxfp6-quantization/README.html">High-Accuracy MXFP4/MXFP6（2025-10）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-online-rotation/README.html">MXFP4 + 旋转 + SmoothQuant（2026-02）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/mxfp4-fused-rotation/README.html">融合在线旋转（2026-08）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/w4a6-quant-mm/README.html">MXFP6+MXFP4 混合（2026-06）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/kimi-k2.5-w4a8/README.html">Kimi-K2.5 W4A8/W8A8（2026-05）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/nvfp4-to-mxfp4/README.html">NVFP4→MXFP4 在线重量化（2026-09）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/online_quantization/README.html">Online Quantization（2026-11）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/di-glm53-mxfp4/README.html">GLM-5.3-Flash 4-bit（2026-12）</a></li>
+<li>ROCm Blogs（Radeon / 消费级）：<a href="https://rocm.blogs.amd.com/artificial-intelligence/quark-strix-halo/README.html">Quark on Strix Halo（2026-09）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp8-gemm/README.html">FP8 GEMM on RDNA4（2026-10）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp16-gemm/README.html">FP16 GEMM on RDNA3/4（2026-10）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/hyperloom-radeon/README.html">Hyperloom on Radeon（2026-12）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/diffusion-xdit-rdna4/README.html">xDiT on RDNA4（2026-11）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/language-models-locally/README.html">Running LLMs on Radeon（2026-06）</a></li>
+<li>ROCm Blogs（KV / 通信）：<a href="https://rocm.blogs.amd.com/software-tools-optimization/octave-kv/README.html">Octave KV（2026-12）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/ultraquant-kv4/README.html">UltraQuant KV4（2026-09）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/spec-decode-ultraquant/README.html">投机解码 + UltraQuant（2026-12）</a> · <a href="https://rocm.blogs.amd.com/software-tools-optimization/4bit-KV-LMcache/README.html">LMCache 4-bit KV（2026-08）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/quick-reduce-2/README.html">QuickReduce FP4（2026-05）</a> · <a href="https://rocm.blogs.amd.com/artificial-intelligence/quick-reduce-3/README.html">QuickReduce INT3（2026-07）</a></li>
+<li>AMD Hugging Face 模型卡：<a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4">Qwen3.8-27B-Quark-AWQ-MXFP4</a> · <a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-INT4-W4A16">-AWQ-INT4-W4A16</a> · <a href="https://huggingface.co/amd/Qwen3.8-27B-Quark-Qronos-INT4-W4A16">-Qronos-INT4-W4A16</a> · <a href="https://huggingface.co/amd/Qwen3.8-27B-w8a8-llmcompressor">27B-w8a8</a> · <a href="https://huggingface.co/amd/Qwen3.6-35B-A3B-w4a16-llmcompressor">35B-A3B-w4a16</a> · <a href="https://huggingface.co/amd/Qwen3.6-35B-A3B-w8a8-llmcompressor">35B-A3B-w8a8</a> · <a href="https://huggingface.co/amd/Qwen3.6-35B-A3B-reap-50-llmcompressor">35B-A3B-REAP-50</a> · <a href="https://huggingface.co/amd/Qwen3.6-35B-A3B-Quark-INT4-G128">35B-A3B-Quark-INT4-G128</a></li>
+<li>vLLM 源码（main 702659c）：<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/platforms/rocm.py#L1271-L1288">rocm.py（supports_mx / fp8_dtype）</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/quantization/quark/schemes/quark_ocp_mx.py#L85-L115">quark_ocp_mx.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/quantization/quark/schemes/quark_w4a8_mxfp4_fp8.py#L55-L70">quark_w4a8_mxfp4_fp8.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/__init__.py#L582-L598">MPLinear 优先级</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/mixed_precision/rdna_w8a16.py">rdna_w8a16.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/kernels/linear/mxfp4/rdna3_hip.py">mxfp4/rdna3_hip.py</a></li>
+<li>vLLM issue/PR：<a href="https://github.com/vllm-project/vllm/issues/57838">#57838</a> · <a href="https://github.com/vllm-project/vllm/pull/68325">#68325</a> · <a href="https://github.com/vllm-project/vllm/issues/63455">#63455</a> · <a href="https://github.com/vllm-project/vllm/issues/51971">#51971</a> · <a href="https://github.com/vllm-project/vllm/issues/63597">#63597</a> · <a href="https://github.com/vllm-project/vllm/pull/74379">#74379</a> · <a href="https://github.com/vllm-project/vllm/pull/74581">#74581</a> · <a href="https://github.com/vllm-project/vllm/pull/72048">#72048</a> · <a href="https://github.com/vllm-project/vllm/issues/69781">#69781</a> · <a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a> · <a href="https://github.com/vllm-project/vllm/issues/53912">#53912</a> · <a href="https://github.com/vllm-project/vllm/issues/47194">#47194</a></li>
+<li>社区：<a href="https://codeberg.org/ggz14/radiance-vllm-mxfp4">radiance-vllm-mxfp4</a> · <a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/IQR.md">Radiance IQR.md</a> · <a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/GUIDE.md">Radiance GUIDE.md</a> · <a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/TP3.md">Radiance TP3.md</a> · <a href="https://kyuz0.github.io/amd-r9700-vllm-toolboxes/">kyuz0</a> · <a href="https://www.pugetsystems.com/labs/articles/amd-radeon-ai-pro-r9700-dual-gpu-ai-inference-performance/">Puget 2×R9700</a> · <a href="https://www.pugetsystems.com/labs/articles/local-ai-head-to-head-performance/">Puget H2H</a> · <a href="https://forum.level1techs.com/t/amd-radeon-r9700-linux-tp2-and-tp4-the-definitive-guide/250504">L1T TP2/TP4 指南</a></li>
+<li>硬件与工具：<a href="https://raw.githubusercontent.com/llvm/llvm-project/main/clang/include/clang/Basic/BuiltinsAMDGPU.td">LLVM BuiltinsAMDGPU.td</a> · <a href="https://rocm.docs.amd.com/en/latest/reference/precision-support.html">ROCm precision support</a> · <a href="https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html">AMD R9700 规格</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md">llama.cpp quantize README</a></li>
+</ol>
+<p class="srcline">说明：§5.3 与 §6.1 / §6.2 的数字是按规格和参数量做的一阶推算。AMD 博客的结果大多来自 Instinct 平台，社区数字多为作者自测，部分 PR 和文档注明是 AI 辅助写作。所有结论都应在自己的 RDNA4 平台上复核。</p>
+</main>
+</div>
+</body>
+</html>

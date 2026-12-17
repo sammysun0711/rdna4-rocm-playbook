@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDNA4 多卡小团队部署：PP 还是 TP？（多并发 + prefix cache）</title>
+<style>
+:root{
+  --fg:#1d2330; --muted:#5b6475; --bg:#ffffff; --panel:#f6f7fa; --line:#dfe3ea;
+  --amd:#d7263d; --amd2:#f28b9a; --blue:#1a5fb4; --blue2:#8fb3e6; --gray:#b9c0cc;
+  --ok:#1f9d55; --warn:#d98a00; --bad:#c62828; --link:#1a5fb4;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--fg);background:var(--bg)}
+a{color:var(--link);text-decoration:none} a:hover{text-decoration:underline}
+.layout{display:flex;max-width:1400px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:250px;flex:0 0 250px;padding:24px 16px;border-right:1px solid var(--line);font-size:13.5px;background:#fbfbfd}
+nav.toc b{display:block;margin-bottom:8px;font-size:14px}
+nav.toc a{display:block;color:var(--fg);padding:3px 6px;border-radius:4px}
+nav.toc a.sub{padding-left:20px;color:var(--muted)}
+nav.toc a:hover{background:#eef1f6;text-decoration:none}
+main{flex:1;min-width:0;padding:28px 44px 80px}
+header.hero{border-bottom:3px solid var(--amd);padding-bottom:16px;margin-bottom:24px}
+header.hero h1{font-size:28px;margin:0 0 6px}
+header.hero .meta{color:var(--muted);font-size:13.5px}
+h2{font-size:22px;margin:44px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17.5px;margin:28px 0 8px}
+h4{font-size:15.5px;margin:18px 0 6px}
+p{margin:8px 0}
+ul,ol{margin:6px 0 10px;padding-left:24px} li{margin:3px 0}
+code{font-family:"JetBrains Mono","Fira Code",Consolas,Menlo,monospace;font-size:12.8px;background:#f0f2f6;padding:1px 4px;border-radius:3px}
+pre{background:#1e2430;color:#e6e9ef;padding:12px 14px;border-radius:6px;overflow:auto;font-size:12.8px;line-height:1.5}
+pre code{background:none;padding:0;color:inherit}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:#fcfcfd}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hl td{background:#fff3f4 !important}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:14px 0}
+.card{border:1px solid var(--line);border-left:4px solid var(--amd);border-radius:6px;padding:10px 14px;background:#fff}
+.card.b{border-left-color:var(--blue)}
+.card h4{margin:2px 0 6px}
+.card p{margin:4px 0;font-size:14px}
+.note{border-left:4px solid var(--warn);background:#fff8e6;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.info{border-left:4px solid var(--link);background:#eef4fc;padding:8px 12px;border-radius:4px;margin:12px 0;font-size:14px}
+.verdict{border:2px solid var(--amd);background:#fff6f7;border-radius:8px;padding:12px 16px;margin:14px 0;font-size:15px}
+.tag{display:inline-block;font-size:11.5px;line-height:1.4;padding:0 6px;border-radius:9px;margin:0 2px;vertical-align:1px;white-space:nowrap}
+.t-off{background:#e7f6ec;color:#1d6b3a}
+.t-src{background:#e8f0fe;color:#1a4fa0}
+.t-com{background:#fdeee0;color:#9a4a00}
+.t-est{background:#efe9fb;color:#5a3a9a}
+a.tag{text-decoration:none;border:1px solid transparent}
+a.tag::after{content:" \2197";font-size:10px}
+a.tag:hover{border-color:currentColor;text-decoration:none}
+.srcline{font-size:12.5px;color:var(--muted);margin:4px 0 12px}
+.ok{color:var(--ok);font-weight:600} .warn{color:var(--warn);font-weight:600} .bad{color:var(--bad);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px}
+.chart{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:14px 0;background:#fff}
+.chart .ttl{font-weight:600;margin-bottom:2px}
+.chart .sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.bar{display:grid;grid-template-columns:170px 1fr 92px;align-items:center;gap:8px;margin:3px 0;font-size:13px}
+.bar .lbl{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .track{position:relative;height:16px;background:#f1f3f7;border-radius:3px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.bar .fill.a{background:var(--amd)} .bar .fill.a2{background:var(--amd2)}
+.bar .fill.b{background:var(--blue)} .bar .fill.b2{background:var(--blue2)} .bar .fill.g{background:var(--gray)}
+.bar .fill.dash{background:repeating-linear-gradient(45deg,var(--gray),var(--gray) 6px,#d9dde5 6px,#d9dde5 12px)}
+.bar .val{font-variant-numeric:tabular-nums;font-size:12.5px}
+.bar.gap{margin-top:10px}
+.legend{font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:10px;margin:0 4px 0 10px;vertical-align:0;border-radius:2px}
+.formula{background:#f7f8fb;border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:10px 0;font-family:"JetBrains Mono",Consolas,Menlo,monospace;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.pipe{display:grid;grid-template-columns:90px repeat(8,1fr);gap:3px;font-size:12px;margin:8px 0}
+.pipe div{padding:3px 4px;border-radius:3px;text-align:center}
+.pipe .h{background:none;text-align:right;color:var(--muted)}
+.pipe .m0{background:#fde8eb} .pipe .m1{background:#e8f0fe} .pipe .idle{background:#f1f3f7;color:#9aa3b2}
+.pipe .tp{background:#e7f6ec}
+ol.refs{font-size:13px;columns:2;column-gap:28px} ol.refs li{break-inside:avoid;margin-bottom:3px;word-break:break-all}
+@media (max-width:1000px){nav.toc{display:none} main{padding:20px} .bar{grid-template-columns:110px 1fr 70px} ol.refs{columns:1} .grid2{grid-template-columns:1fr}}
+@media print{nav.toc{display:none} main{padding:0} .chart,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <b>目录</b>
+  <a href="#s0">0. 结论速览</a>
+  <a href="#s1">1. 场景与假设</a>
+  <a href="#s2">2. 代价模型</a>
+  <a class="sub" href="#s2-1">2.1 Decode</a>
+  <a class="sub" href="#s2-2">2.2 Prefill / TTFT</a>
+  <a class="sub" href="#s2-3">2.3 对平台的敏感度</a>
+  <a href="#s3">3. Prefix cache 视角</a>
+  <a class="sub" href="#s3-1">3.1 一个池还是多个池</a>
+  <a class="sub" href="#s3-2">3.2 能装多少</a>
+  <a class="sub" href="#s3-3">3.3 KV 头复制</a>
+  <a class="sub" href="#s3-4">3.4 Hybrid (GDN) 模型</a>
+  <a class="sub" href="#s3-5">3.5 显存之外与调度</a>
+  <a href="#s4">4. RDNA4 上已有的证据</a>
+  <a href="#s5">5. 软件成熟度对比</a>
+  <a href="#s6">6. 推荐配置</a>
+  <a class="sub" href="#s6-1">6.1 按卡数选</a>
+  <a class="sub" href="#s6-2">6.2 启动模板</a>
+  <a href="#s7">7. 怎么验证</a>
+  <a href="#s8">8. 参考来源</a>
+</nav>
+<main>
+<header class="hero">
+  <h1>RDNA4 多卡小团队部署：PP 还是 TP？</h1>
+  <div class="meta">调研日期：2026-12-16 ｜ 场景：小团队（5–30 人，同时在跑 4–16 个请求，峰值 32）、多轮对话 / coding agent、开启 prefix cache ｜ 硬件：Radeon AI PRO R9700（gfx1201，32 GB，640 GB/s，卡间只有 PCIe）<br>
+  前文：<a href="rdna4_multi_gpu_llm_report.html">RDNA4 多卡 LLM 部署调研报告</a> · <a href="radiance_vllm_mxfp4_summary.html">radiance-vllm-mxfp4 贡献总结</a></div>
+  <p class="srcline">数据标记：<span class="tag t-off">官方/源码</span> AMD、vLLM、llama.cpp 文档与源码（vLLM main <code>702659c</code>，2026-12-16）
+  <span class="tag t-com">社区</span> GitHub issue/PR、论坛的个人实测
+  <span class="tag t-est">推算</span> 本文的一阶模型，用 stock vLLM TP2 实测值校准（§2），只用来比较相对大小。本文没有在 RDNA4 硬件上实测。</p>
+</header>
+
+<h2 id="s0">0. 结论速览</h2>
+
+<div class="verdict"><b>一句话：</b>这个场景下优先用 TP，TP 只开到 2（P2P 很好时可以到 4）。<b>PP 不能让 decode 变快</b>，它的用处是：把多个 TP 组拼成一个更大的、统一的 prefix cache 池；避开 TP 超过 KV 头数时的 KV 复制；容忍差的 PCIe 拓扑。所以 PP 只用在 TP 组之间（TP2×PP2、TP4×PP2），不要用纯 PP 代替 TP2。</div>
+
+<div class="cards">
+  <div class="card"><h4>① Decode 决定体验，TP 明显占优</h4>
+  <p>小团队并发下，每个 decode microbatch 只有 1–16 个 token，完全卡在显存带宽上。TP 每一步每张卡只读 1/N 的权重；PP 的每个 microbatch 都要把本 stage 的权重重读一遍，所以单用户速度≈“整个模型放在一张卡上”的速度。</p>
+  <p>推算（27B FP8，stock vLLM 校准）：2 卡 TP2 单用户 <b>25.9</b> tok/s，PP2 <b>14.2</b>；8 并发总吞吐 172 对 104。TP 的代价是每步 128 次 all-reduce，PCIe 上合计约 2–4 ms，只占一步的 5–15%。<span class="tag t-est">推算</span></p></div>
+  <div class="card"><h4>② Prefill 是 PP 的强项，但 prefix cache 会削弱它</h4>
+  <p>TP 的 prefill 每个 token 要 all-reduce 约 1.25 MiB（27B），TP2 因此损失约 15%，TP4 损失更多；PP 只在 stage 边界传一次约 10 KiB。</p>
+  <p>可是命中 prefix cache 后，每轮只剩几千 token 的增量 prefill，通常只有一个 chunk，PP 没法流水起来：2k token 增量 TTFT，TP2 约 0.74 s，PP2 约 1.28 s。<span class="tag t-est">推算</span></p></div>
+  <div class="card"><h4>③ TP 和 PP 都是“一个池”，开副本才会把缓存切碎</h4>
+  <p>TP 和 PP 都只有一个 scheduler，管一个统一的 KV 池。开多个副本（DP）就要靠会话粘性路由，权重还要存好几份。</p>
+  <p>TP 和 PP 在缓存上的真正区别是 KV 头复制：TP 大于 <code>num_key_value_heads</code> 时，attention KV 会被复制。Qwen3.5/3.6/4 的 MoE 只有 2 个 KV 头，4 卡 TP4 的 KV 池只有 TP2×PP2 的一半。Radiance 社区实测 3.6M 对 7.2M token，和推算的 3.8M 对 7.6M 一致。<a class="tag t-com" href="https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789/306">L1T #306</a></p></div>
+  <div class="card"><h4>④ RDNA4 上 PP 的软件栈明显更不成熟</h4>
+  <p>vLLM 现在只有一个 GPU runner（V2），它在 PP 的最后一个 stage 开了两个 side stream，正好触发 gfx1201 上“有其他 stream 在等待时每次 dispatch 多花约 17 µs”的问题，forward 慢约 2.3 倍（<a href="https://github.com/vllm-project/vllm/issues/58639">#58639</a>、<a href="https://github.com/ROCm/TheRock/issues/9297">TheRock#9297</a>，都还 open）。用 <code>GPU_MAX_HW_QUEUES=2</code> 规避，PP 一步反而从 41.7 ms 拉长到 52.8 ms。</p>
+  <p>PP + MTP 到 2026-09 才合入；hybrid 模型上 PP + DFlash 还不能用；PP + 投机解码在关掉 async scheduling 时会输出错误结果。Radiance 主线明确不支持 PP。</p></div>
+  <div class="card b"><h4>⑤ 4 卡：在“2 个 TP2 副本”和“TP2×PP2”之间选</h4>
+  <p>推算里，TP2×PP2 和 2×TP2 的速度几乎一样：PP 多读的权重，正好抵掉副本多存的那份权重。区别在缓存：TP2×PP2 是一个 78.8 GiB 的统一池，2×TP2 是两个各 24.9 GiB 的独立池（27B FP8）。</p>
+  <p>2×TP2 省心、已经有人验证过；TP2×PP2 要自己 A/B。TP4 理论上单用户最快，但 RDNA4 上 TP4 的实测扩展很差，8B/35B-A3B 甚至比 TP2 还慢。</p></div>
+  <div class="card b"><h4>⑥ 先保住命中率，再谈 TP/PP</h4>
+  <p>coding agent 一次 cache miss 要重算 30–100k token，TP2 上就是 10–35 s，比 TP 和 PP 之间的差别大一个数量级。</p>
+  <p>稠密模型的 KV 很大（Qwen3-32B 每 token 128 KiB），2 卡只能放约 16 万 token。优先级应该是：统一的大池 → 会话粘性路由 → CPU KV offload → KV 更小的模型（hybrid、KV 头少的 GQA），最后才是并行方式。</p></div>
+</div>
+
+<table>
+<tr><th>卡数 / 模型</th><th>推荐</th><th>备选</th><th>不建议</th></tr>
+<tr class="hl"><td>2 卡，≤ 45 GB</td><td><b>TP2</b>，单引擎，一个 prefix cache</td><td>模型 1 张卡装得下时：2×TP1 + 会话粘性路由（没有卡间通信，最稳）</td><td>PP2（decode 慢 30–45%，增量 TTFT 也更慢）</td></tr>
+<tr><td>3 卡</td><td>TP2 + 第 3 张卡跑 embedding / rerank / 小模型</td><td>PP3 只为装下模型；Radiance 的 TP3 padding</td><td>TP3（多数模型 head 数不能被 3 整除）</td></tr>
+<tr class="hl"><td>4 卡，≤ 45 GB</td><td><b>2×TP2 副本</b> + <code>consistent_hash</code>/<code>kv_aware</code> 路由</td><td><b>TP2×PP2</b> 单引擎（统一池，需 A/B #58639 的影响）</td><td>PP4；P2P 不通时的 TP4</td></tr>
+<tr><td>4 卡，45–90 GB</td><td>KV 头 ≥ 4 且 P2P 好：TP4；KV 头 = 2，或 P2P 差、长 prompt 多：<b>TP2×PP2</b></td><td>—</td><td>PP4</td></tr>
+<tr><td>8 卡</td><td>≤ 90 GB：2×TP4 或 4×TP2；更大的模型：<b>TP4×PP2</b></td><td>KV 头 ≥ 8 时才考虑 TP8</td><td>KV 头 ≤ 4 的模型上 TP8（KV 复制 2–4 倍）；PP8</td></tr>
+</table>
+<p class="srcline">这和前文 §9.2 “单机内不推荐 PP”并不矛盾：纯 PP 依然不推荐；新增的是 4 卡以上可以考虑“组内 TP、组间 PP”，前提是要统一的 prefix cache 池，或者 TP4/TP8 有 KV 复制、通信太贵的问题。</p>
+
+<h2 id="s1">1. 场景与假设</h2>
+<table>
+<tr><th>项目</th><th>假设</th></tr>
+<tr><td>用户与并发</td><td>5–30 人；同时在跑的请求 4–16 个，峰值 32；请求是零散到达的，不是离线批处理</td></tr>
+<tr><td>负载</td><td>多轮对话 + coding agent：system prompt 与 tools 定义 10–30k token，会话越聊越长（30–100k）；每轮新增 1–10k token，输出 0.2–2k token</td></tr>
+<tr><td>prefix 复用</td><td>共享前缀（system prompt、tools、RAG 文档）+ 每个会话自己的历史；后者占大头，必须留在缓存里才有意义</td></tr>
+<tr><td>关心的指标</td><td>单用户 decode tok/s（体感）；命中缓存时的 TTFT（只算增量）；没命中时的 TTFT（整段重算）；缓存能同时留住多少会话</td></tr>
+<tr><td>框架</td><td>vLLM：唯一一个有官方 RDNA4 支持、多卡、连续批处理和 prefix cache 都齐全的服务框架。SGLang 主线不支持独显 RDNA；llama.cpp 的并发扩展差（Puget：c=8 时 56 tok/s，vLLM 156）</td></tr>
+<tr><td>硬件</td><td>R9700 32 GB × 2/4/8；PCIe only；有没有 P2P、走不走 PCIe switch 会单独讨论</td></tr>
+</table>
+
+<h2 id="s2">2. 代价模型：TP、PP 和副本各把时间花在哪</h2>
+
+<h3 id="s2-1">2.1 Decode：PP 每个 microbatch 都要重读权重</h3>
+<p>先用一张图看 PP 的 decode 是怎么跑的。2 卡 PP2，8 个请求分成两个 microbatch（m0、m1），每格是一个 stage 处理一个 microbatch 的时间：</p>
+<div class="pipe">
+  <div class="h">GPU0 (L0–31)</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div><div class="m1">m1</div>
+  <div class="h">GPU1 (L32–63)</div><div class="idle">–</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div><div class="m1">m1</div><div class="m0">m0</div>
+  <div class="h">TP2 对照</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div><div class="tp">8 个</div>
+</div>
+<p>两张卡都在忙，看起来没有浪费；但每一格 GPU0 都要把 L0–31 的权重（约 13 GB）完整读一遍，处理 m0 读一遍，处理 m1 又读一遍。一个请求出一个 token 要经过 2 格，相当于读完整个模型（26 GB）。TP2 每张卡也是每格读 13 GB，但这一格就让全部 8 个请求各出一个 token。同样 8 格时间，PP2 每个请求出 4 个 token，TP2 出 8 个。decode 是带宽瓶颈，所以 PP 的单用户速度大约只有 TP 的 1/N。</p>
+
+<div class="formula">TP (N 卡)：    T_step  = (W/N)/BW + r·B/N + 2L·t_AR(N) + t_f
+PP (N 级)：    T_round = N·[ (W/N)/BW + r·(B/N)/N + t_f/N ] + N·t_hop  ≈  W/BW + r·B/N + t_f   (B ≥ N)
+TPa×PPb：      每个 stage 是一个 TPa 组，T_round = b·[ (W/ab)/BW + r·(B/b)/(ab) + (2L/b)·t_AR(a) + t_f/b ]
+副本 k×TPa：   每个副本分到 B/k 个请求
+单用户 tok/s = 1/T；总吞吐 = B/T</div>
+<p>参数校准：Puget 的 head-to-head 用 stock vLLM 在 2×R9700 TP2 上跑 Qwen3.8-27B FP8，1/8/16/32 用户时每用户 25.9/21.2/18.4/13.6 tok/s，即 T ≈ 37.5 + 1.13·B ms。<a class="tag t-com" href="https://www.pugetsystems.com/labs/articles/local-ai-head-to-head-performance/">Puget H2H</a> 拆开来：每步读权重 W≈26 GB（FP8 层 + BF16 lm_head）；有效带宽 BW≈400 GB/s（640 的 62%）；t_AR 取 TP2 15 µs、TP4 30 µs（<a href="https://github.com/vllm-project/vllm/issues/72471">#72471</a> 实测 12.8–18.6 µs，<a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a> 实测 TP4 30.5 µs）；64 层共 128 次 AR；t_f≈3 ms（host、launch、sampler）；每个请求每步的固定开销 r≈2.26 ms（整模型、单卡）；t_hop 取 50 µs。</p>
+
+<div class="tablewrap"><table>
+<tr><th>配置（Qwen3.8-27B FP8，stock vLLM 校准）</th><th class="n">c=1</th><th class="n">c=4</th><th class="n">c=8</th><th class="n">c=16</th><th class="n">c=32</th></tr>
+<tr class="hl"><td>2 卡 TP2</td><td class="n">25.9</td><td class="n">23.8 / 95</td><td class="n">21.5 / 172</td><td class="n">18.0 / 288</td><td class="n">13.6 / 435</td></tr>
+<tr><td>2 卡 PP2</td><td class="n">14.2</td><td class="n">13.8 / 55</td><td class="n">13.0 / 104</td><td class="n">11.6 / 186</td><td class="n">9.6 / 307</td></tr>
+<tr><td>4 卡 TP4（AR 按 30 µs，理论值）</td><td class="n">42.3</td><td class="n">39.4 / 158</td><td class="n">36.2 / 290</td><td class="n">31.1 / 498</td><td class="n">24.3 / 777</td></tr>
+<tr class="hl"><td>4 卡 TP2×PP2</td><td class="n">25.9</td><td class="n">25.1 / 101</td><td class="n">23.8 / 190</td><td class="n">21.5 / 344</td><td class="n">18.0 / 576</td></tr>
+<tr class="hl"><td>4 卡 2×TP2 副本（负载均匀）</td><td class="n">25.9</td><td class="n">25.2 / 101</td><td class="n">23.8 / 191</td><td class="n">21.5 / 344</td><td class="n">18.0 / 577</td></tr>
+<tr><td>4 卡 PP4</td><td class="n">14.2</td><td class="n">14.2 / 57</td><td class="n">13.8 / 110</td><td class="n">12.9 / 207</td><td class="n">11.6 / 371</td></tr>
+</table></div>
+<p class="srcline">格式：单用户 tok/s / 总吞吐 tok/s。<span class="tag t-est">推算</span> 不含 MTP；不含 #58639 的 side-stream 惩罚（见 §5）；2×TP2 假设两个副本负载完全均匀。TP2 那一行就是校准数据本身（实测 25.9/21.2/18.4/13.6）。</p>
+
+<div class="grid2">
+<div class="chart"><div class="ttl">单用户 decode（c=1），tok/s</div><div class="sub">27B FP8，stock vLLM 校准 <span class="tag t-est">推算</span></div>
+  <div class="bar"><div class="lbl">4 卡 TP4（理论）</div><div class="track"><div class="fill dash" style="width:100%"></div></div><div class="val">42.3</div></div>
+  <div class="bar"><div class="lbl">2 卡 TP2</div><div class="track"><div class="fill a" style="width:61.2%"></div></div><div class="val">25.9</div></div>
+  <div class="bar"><div class="lbl">4 卡 TP2×PP2</div><div class="track"><div class="fill b" style="width:61.2%"></div></div><div class="val">25.9</div></div>
+  <div class="bar"><div class="lbl">4 卡 2×TP2</div><div class="track"><div class="fill b2" style="width:61.2%"></div></div><div class="val">25.9</div></div>
+  <div class="bar"><div class="lbl">2 卡 PP2</div><div class="track"><div class="fill g" style="width:33.6%"></div></div><div class="val">14.2</div></div>
+  <div class="bar"><div class="lbl">4 卡 PP4</div><div class="track"><div class="fill g" style="width:33.6%"></div></div><div class="val">14.2</div></div>
+</div>
+<div class="chart"><div class="ttl">16 并发总吞吐，tok/s</div><div class="sub">同上 <span class="tag t-est">推算</span></div>
+  <div class="bar"><div class="lbl">4 卡 TP4（理论）</div><div class="track"><div class="fill dash" style="width:100%"></div></div><div class="val">498</div></div>
+  <div class="bar"><div class="lbl">4 卡 TP2×PP2</div><div class="track"><div class="fill b" style="width:69.1%"></div></div><div class="val">344</div></div>
+  <div class="bar"><div class="lbl">4 卡 2×TP2</div><div class="track"><div class="fill b2" style="width:69.1%"></div></div><div class="val">344</div></div>
+  <div class="bar"><div class="lbl">2 卡 TP2</div><div class="track"><div class="fill a" style="width:57.8%"></div></div><div class="val">288</div></div>
+  <div class="bar"><div class="lbl">4 卡 PP4</div><div class="track"><div class="fill g" style="width:41.6%"></div></div><div class="val">207</div></div>
+  <div class="bar"><div class="lbl">2 卡 PP2</div><div class="track"><div class="fill g" style="width:37.3%"></div></div><div class="val">186</div></div>
+</div>
+</div>
+
+<h4>为什么 vLLM 文档说“没有 NVLink 时用 PP 吞吐更高”？</h4>
+<p>vLLM 文档原话是：如果 GPU 之间没有 NVLink（例如 L40S），“leverage pipeline parallelism instead of tensor parallelism for higher throughput and lower communication overhead”。<a class="tag t-off" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/docs/serving/parallelism_scaling.md#L22-L23">parallelism_scaling.md</a> llama.cpp 的文档说得更直接：“Pipeline-parallel maximizes batch throughput; tensor-parallel minimizes latency”，并且 PP “requires many tokens to scale well”。<a class="tag t-off" href="https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md">multi-gpu.md</a></p>
+<p>这两句话都是在说<b>大批量</b>的情形。R9700 的 FP8 峰值约 383 TFLOPS，带宽 640 GB/s，比值约 600 FLOP/B。每个 FP8 权重字节对一个 token 只贡献 2 FLOP，所以一个 microbatch 至少要有约 300 个 token，权重重读才会被算力摊掉，PP 的劣势才会消失。小团队 decode 时每个 microbatch 只有 1–16 个 token，离这个点差一到两个数量级。prefill 的 chunk 有 2k–8k token，这时 PP 的省通信才体现出来（§2.2）。</p>
+
+<h4>PP 还要求“流水线填得满”</h4>
+<ul>
+<li>请求数少于级数时，PP 一定有卡闲着：c=1 时 PP2 每一时刻只有一张卡在干活。</li>
+<li>vLLM 的 <code>AsyncScheduler</code> 让每个请求每隔 <code>pp_size</code> 个调度步才 decode 一次（<code>decode_stagger</code>），但不会刻意把请求平均分到各个 microbatch。请求成批到达时，两个 microbatch 可能一大一小，流水线会有气泡。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/sched/async_scheduler.py#L13-L16">async_scheduler.py</a></li>
+<li>最慢的 stage 决定整条流水线：MTP 的 draft head、sampler、lm_head 都在最后一级；Qwen3.5/3.6 这类 hybrid 模型每 4 层才有 1 层 full attention，切分不均时各级的 KV 与计算也不均。可以用 <code>VLLM_PP_LAYER_PARTITION</code> 手动调整。</li>
+<li>NVIDIA 上的参照：Strata 引擎在 2×RTX 3090 上按层切分，单个请求 117 tok/s（带 MTP）；两个请求各自走一条流水时每个 57–66 tok/s，总量几乎没涨。<a class="tag t-com" href="https://github.com/Niko1221/Strata/issues/2235">Strata #2235</a></li>
+</ul>
+
+<h3 id="s2-2">2.2 Prefill / TTFT：PP 省通信，但单个短 prompt 流水不起来</h3>
+<div class="formula">TP 每 token 的 all-reduce 字节 = 2 × L × hidden × 2 B = 2 × 64 × 5120 × 2 ≈ 1.25 MiB      (27B，BF16 激活)
+RCCL 大消息 algbw：TP2 ≈ 27 GB/s（Radiance 实测 80 MiB / 3.145 ms），TP4 ≈ 29 GB/s（#55916 busbw 41–45 GB/s × 2/3）
+=> 每 token 约 45–50 µs，TP2 时每卡算一个 token 约 312 µs，通信约占 15%
+PP 每 token 在 stage 边界只传 hidden × 2 B = 10 KiB，可以忽略
+单个 prompt 切成 k 个 chunk 时：PP 耗时 = (k + N − 1) × chunk × t_stage，k=1 时就是单卡速度</div>
+<div class="tablewrap"><table>
+<tr><th>配置（27B FP8，单卡 prefill 按 1,600 t/s）</th><th class="n">2k 增量（命中缓存）</th><th class="n">32k 冷启动（未命中）</th><th class="n">多个 prompt 同时 prefill</th></tr>
+<tr class="hl"><td>2 卡 TP2</td><td class="n">0.74 s</td><td class="n">11.8 s</td><td class="n">2,770 t/s</td></tr>
+<tr><td>2 卡 PP2</td><td class="n">1.28 s</td><td class="n">12.8 s</td><td class="n">3,200 t/s</td></tr>
+<tr><td>4 卡 TP4（理论）</td><td class="n">0.41 s</td><td class="n">6.6 s</td><td class="n">4,960 t/s</td></tr>
+<tr class="hl"><td>4 卡 TP2×PP2</td><td class="n">0.74 s</td><td class="n">7.4 s</td><td class="n">5,540 t/s</td></tr>
+<tr><td>4 卡 PP4</td><td class="n">1.28 s</td><td class="n">9.0 s</td><td class="n">6,400 t/s</td></tr>
+</table></div>
+<p class="srcline"><span class="tag t-est">推算</span> chunk 取 8192；没算 attention 随上下文增长的开销和 PP 的 hop。TP2 的 2,770 t/s 和实测接近：stock vLLM 2×R9700 TP2 Qwen3.8-27B FP8 的 pp2048 约 2,890–3,015 t/s（<a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a> 评论、<a href="https://github.com/andysalerno/r9700-serving">andysalerno</a>）。TP4 一行是理论值：RDNA4 上 TP4 的实际 prefill 明显更差，Radiance 的 PP2×TP2 实测 prefill 约是 TP4 的 2 倍（<a href="https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789/306">L1T #306</a>）。</p>
+<ul>
+<li><b>命中缓存时 TP 更好。</b>增量只有一个 chunk，PP 退化成串行，TTFT 是 TP2 的约 1.7 倍。vLLM 有个 <code>PPMicrobatchCap</code>，会把较轻的 prefill 切成不少于 <code>pp_microbatch_min_tokens</code>（默认 4096）的小块来填满各级，但 2k 的增量本来就小于它；而且对开了 prefix cache 的 hybrid 模型，这个机制整个是关掉的（<code>need_mamba_block_aligned_split</code>）。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/sched/pp_utils.py#L24-L37">sched/pp_utils.py</a></li>
+<li><b>长 prompt 冷启动时，4 卡的 TP2×PP2 和 TP4 差不多</b>，而 TP2×PP2 不需要 4-rank all-reduce，对差的拓扑更宽容。</li>
+<li><b>prefill 和 decode 会互相干扰</b>，TP 和 PP 都一样：TP 下一个 8k chunk 混进 decode 步，这一步所有用户都要多等约 3 s；PP 下 prefill microbatch 占住一个 stage，后面的 decode microbatch 要排队。交互场景建议 <code>--max-num-batched-tokens 2048–4096</code>。长 prompt 特别多时，可以考虑 prefill/decode 分离（Radiance 支持在一个 fleet 里拆成 prefill、decode 两个池，<a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DISAGG.md">DISAGG.md</a>）。</li>
+</ul>
+
+<h3 id="s2-3">2.3 对平台的敏感度：decode 怕延迟，prefill 怕带宽</h3>
+<table>
+<tr><th>通信</th><th>消息大小</th><th>瓶颈</th><th>RDNA4 上的现象</th></tr>
+<tr><td>TP decode all-reduce</td><td>B × hidden × 2 B = 10–160 KiB</td><td>延迟（固定开销）</td><td>RCCL TP2 每次 13–19 µs，TP4 约 30 µs；custom AR 在 TP4 c=1 时把每次降到约 10 µs，TPOT −4~15%（<a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a>，open）。对 lane 宽度不太敏感，对 P2P 和跳数敏感</td></tr>
+<tr><td>TP prefill all-reduce</td><td>chunk × hidden × 2 B，8k chunk 时 80 MiB</td><td>带宽</td><td>x8、芯片组槽、PLX 后面的卡吃亏最多；X99 + PLX 平台 peer read 只有约 2.3 GB/s（<a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a> 评论）</td></tr>
+<tr><td>PP stage 边界</td><td>每 token 10 KiB</td><td>几乎没有</td><td>P2P 不通（走 host 内存）也没关系</td></tr>
+</table>
+<p>所以<b>差的拓扑是 PP 的真正用武之地</b>：doug.sh 在 4×R9700 上关掉 P2P 后，TP4 的 16 客户端总吞吐从 601 掉到 286 tok/s，TTFT 从 2.18 s 涨到 7.93 s。<a class="tag t-com" href="https://doug.sh/posts/gpu-p2p-tensor-parallel/">doug.sh</a> 如果 4 张卡里有一对只能走芯片组或者跨 CPU，就把 PP 的切分点放在那里，TP 组放在同一个 switch 或 root complex 下面（vLLM 的 rank 排布是 TP 在内层：GPU0/1 是 stage 0 的 TP 组，GPU2/3 是 stage 1）。</p>
+
+<h2 id="s3">3. Prefix cache 视角</h2>
+
+<h3 id="s3-1">3.1 一个池还是多个池</h3>
+<table>
+<tr><th></th><th>TP / PP / TP×PP（单引擎）</th><th>多副本（DP 或多个容器）</th></tr>
+<tr><td>缓存</td><td>一个 scheduler、一个 KV 池，所有用户共享，共享前缀只存一份</td><td>每个副本一个独立的池；同一会话下一轮如果被分到别的副本，就要整段重算</td></tr>
+<tr><td>权重</td><td>只存一份</td><td>每个副本一份，4 卡 2×TP2 时有一半显存花在重复的权重上</td></tr>
+<tr><td>路由</td><td>不需要</td><td>vLLM 内置的 DP 负载均衡只看排队数和 KV 用量，不看前缀（<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/docs/serving/data_parallel_deployment.md#L84">文档</a>）。要用外部 router：<a href="https://github.com/vllm-project/router">vllm-router</a> 的 <code>consistent_hash</code>（按 <code>X-Session-ID</code> 或用户粘住）、<code>cache_aware</code>、<code>kv_aware</code>（支持 hybrid attention）；production-stack 有 session 路由，prefix-aware 路由还是 WIP</td></tr>
+<tr><td>PP 特有</td><td colspan="2">各级的块数取最小值：<code>num_blocks = min(memory // block_bytes)</code>，最紧的一级决定整个池的大小（<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/kv_cache_planning.py#L1352-L1386">kv_cache_planning.py</a>）。最后一级还放着 lm_head、sampler 和 MTP head，必要时用 <code>VLLM_PP_LAYER_PARTITION</code> 少分几层给它</td></tr>
+</table>
+
+<h3 id="s3-2">3.2 能装多少：DP 副本对稠密模型很不友好</h3>
+<div class="tablewrap"><table>
+<tr><th>模型（FP8 KV）</th><th class="n">KV/token</th><th class="n">KV 头</th><th class="n">2 卡 TP2 / PP2</th><th class="n">4 卡 TP4</th><th class="n">4 卡 TP2×PP2</th><th class="n">4 卡 2×TP2（每个副本）</th><th class="n">8 卡 TP8</th><th class="n">8 卡 TP4×PP2</th></tr>
+<tr><td>Qwen3.8-27B FP8（hybrid）</td><td class="n">32 KiB</td><td class="n">4</td><td class="n">815k</td><td class="n">2.58M</td><td class="n">2.58M</td><td class="n">815k</td><td class="n">3.06M（×2 复制）</td><td class="n">6.11M</td></tr>
+<tr class="hl"><td>Qwen3.6-35B-A3B FP8（hybrid MoE）</td><td class="n">10 KiB</td><td class="n">2</td><td class="n">1.98M</td><td class="n">3.82M（×2）</td><td class="n">7.63M</td><td class="n">1.98M</td><td class="n">4.73M（×4）</td><td class="n">9.46M（×2）</td></tr>
+<tr class="hl"><td>Qwen3-32B FP8（稠密）</td><td class="n">128 KiB</td><td class="n">8</td><td class="n">163k</td><td class="n">604k</td><td class="n">604k</td><td class="n">163k</td><td class="n">1.49M</td><td class="n">1.49M</td></tr>
+<tr><td>gpt-oss-120b MXFP4</td><td class="n">18 KiB</td><td class="n">8</td><td class="n">装不下</td><td class="n">2.72M</td><td class="n">2.72M</td><td class="n">装不下</td><td class="n">9.0M</td><td class="n">9.0M</td></tr>
+<tr><td>Qwen3.5-122B-A10B INT4（hybrid MoE）</td><td class="n">12 KiB</td><td class="n">2</td><td class="n">装不下</td><td class="n">1.74M（×2）</td><td class="n">3.47M</td><td class="n">装不下</td><td class="n">3.22M（×4）</td><td class="n">6.45M（×2）</td></tr>
+</table></div>
+<p class="srcline"><span class="tag t-est">推算</span> 每卡可用 32 × 0.92 − 2.5 ≈ 27 GiB（放权重 + KV）；权重按 29/35/34/61/68 GiB；只算 full-attention 层的 KV，hybrid 模型的 GDN 状态另算（§3.4）。模型结构来自 Hugging Face 的 config.json（<a href="https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/config.json">Qwen3.8-27B</a>、<a href="https://huggingface.co/Qwen/Qwen3.6-35B-A3B/raw/main/config.json">Qwen3.6-35B-A3B</a>、<a href="https://huggingface.co/Qwen/Qwen3-32B/raw/main/config.json">Qwen3-32B</a>、<a href="https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json">gpt-oss-120b</a>、<a href="https://huggingface.co/Qwen/Qwen3.5-122B-A10B/raw/main/config.json">Qwen3.5-122B-A10B</a>）。</p>
+
+<div class="grid2">
+<div class="chart"><div class="ttl">4 卡能放多少 token：Qwen3-32B FP8（稠密）</div><div class="sub">一个统一池 vs 两个副本各自的池 <span class="tag t-est">推算</span></div>
+  <div class="bar"><div class="lbl">TP4 / TP2×PP2</div><div class="track"><div class="fill b" style="width:100%"></div></div><div class="val">604k</div></div>
+  <div class="bar"><div class="lbl">2×TP2，每个副本</div><div class="track"><div class="fill b2" style="width:27%"></div></div><div class="val">163k</div></div>
+</div>
+<div class="chart"><div class="ttl">4 卡能放多少 token：Qwen3.6-35B-A3B FP8（2 个 KV 头）</div><div class="sub">TP4 因 KV 复制减半 <span class="tag t-est">推算</span></div>
+  <div class="bar"><div class="lbl">TP2×PP2</div><div class="track"><div class="fill b" style="width:100%"></div></div><div class="val">7.63M</div></div>
+  <div class="bar"><div class="lbl">TP4</div><div class="track"><div class="fill a" style="width:50%"></div></div><div class="val">3.82M</div></div>
+  <div class="bar"><div class="lbl">2×TP2，每个副本</div><div class="track"><div class="fill b2" style="width:26%"></div></div><div class="val">1.98M</div></div>
+</div>
+</div>
+
+<div class="info"><b>小团队的工作集有多大？</b>举例：10 个活跃的 coding agent 会话，每个 60k token，共 600k token。
+<ul style="margin-bottom:0">
+<li>Qwen3.8-27B：600k × 32 KiB ≈ 18 GiB，2 卡 TP2 的池（24.9 GiB）刚好放得下，再加上 GDN checkpoint（约 10 × 2 × 144 MiB ≈ 2.8 GiB），已经很紧。</li>
+<li>Qwen3-32B：600k × 128 KiB ≈ 73 GiB，4 卡单引擎（73.8 GiB）勉强放下；如果拆成 2×TP2，每个副本只放得下 163k token，也就是不到 3 个会话，会不停地被挤出、整段重算（60k token 在 TP2 上约 22 s）。</li>
+</ul></div>
+
+<h3 id="s3-3">3.3 KV 头复制：TP 和 PP 在缓存上唯一的本质区别</h3>
+<p>vLLM 的 <code>QKVParallelLinear</code> 在 <code>tp_size ≥ total_num_kv_heads</code> 时，每个 rank 只放 1 个 KV 头，复制 <code>tp_size / total_num_kv_heads</code> 份。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/linear.py#L1150-L1155">linear.py</a> PP 按层切分，不会复制。</p>
+<table>
+<tr><th>模型</th><th class="n">num_key_value_heads</th><th>开始复制的 TP</th><th>建议</th></tr>
+<tr><td>Qwen3.6-35B-A3B、Qwen4-35B-A3B、Qwen3.5-122B-A10B</td><td class="n">2</td><td>TP4（×2）、TP8（×4）</td><td>TP 最多开到 2，再往上用 PP</td></tr>
+<tr><td>Qwen3.6/3.8-27B</td><td class="n">4</td><td>TP8（×2）</td><td>4 卡 TP4 没问题；8 卡用 TP4×PP2</td></tr>
+<tr><td>Qwen3-32B、Llama-3.x-70B、gpt-oss-120b</td><td class="n">8</td><td>TP16</td><td>不受影响</td></tr>
+</table>
+<p>社区实测正好印证了这一点：forcefp8 在 4×R9700 上用 Radiance 2.6.0（WIP alpha）跑 Qwen4-35B-A3B，1M 上下文、16 个 max seqs，TP4 的 KV 池是 3.6M token，PP2×TP2 是 7.2M，而且 prefill 也翻倍。<a class="tag t-com" href="https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789/306">L1T #306</a>（截图里的 decode 数字本文没能取到。）</p>
+
+<h3 id="s3-4">3.4 Hybrid (GDN) 模型的 prefix cache 有自己的坑</h3>
+<p>RDNA4 社区最常用的 Qwen3.5/3.6/3.8 系列是 hybrid 模型：每 4 层里 3 层是 Gated DeltaNet（线性 attention），1 层是 full attention。full attention 的 KV 很小，但每条序列有一份很大的递归状态：</p>
+<table>
+<tr><th>模型</th><th class="n">GDN 层</th><th class="n">每条序列的状态（fp32）</th></tr>
+<tr><td>Qwen3.6/3.8-27B</td><td class="n">48</td><td class="n">48 × 48 头 × 128×128 × 4 B = 144 MiB</td></tr>
+<tr><td>Qwen3.6-35B-A3B</td><td class="n">30</td><td class="n">30 × 32 头 × 128×128 × 4 B = 60 MiB</td></tr>
+<tr><td>Qwen3.5-122B-A10B</td><td class="n">36</td><td class="n">36 × 64 头 × 128×128 × 4 B = 144 MiB</td></tr>
+</table>
+<ul>
+<li><b>命中只能落在 checkpoint 上。</b>状态没法按 block 存，只能隔一段存一个 checkpoint。vLLM 的 <code>--mamba-cache-mode align</code> 只在一步恰好结束在 block 边界时保存，而且把 attention block 放大到 mamba page 的大小（Qwen3.5 是 528 token，Qwen3.6-35B-A3B 是 2240），短于它的 prompt 连 attention 部分也命中不了。Radiance 的 checkpoint 间隔与 block 无关，并且会主动切分 chunk 来写 checkpoint。<a class="tag t-com" href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/spec.md">Radiance spec §7.3</a></li>
+<li><b>checkpoint 的数量直接决定 TTFT。</b>Radiance 文档：单张 R9700 上 29K token 的前缀，<code>checkpoint-slots: 0</code> 时 TTFT 3.4 s，32 个 slot 时 0.07 s；但 slot 太多（例如 TP2 下 320 个、19.8 GiB pinned 内存）会让 KFD 反复驱逐 GPU queue，decode 卡几十秒。<a class="tag t-com" href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/GUIDE.md">GUIDE.md</a></li>
+<li><b>正确性还有未解决的问题。</b>hybrid 模型上 prefix cache + MTP/DFlash 偶发输出损坏（大段重复 <code>!</code>、工具调用泄漏、needle 召回失败），<a href="https://github.com/vllm-project/vllm/issues/53912">#53912</a>、<a href="https://github.com/vllm-project/vllm/issues/47194">#47194</a> 都还 open，相关修复 <a href="https://github.com/vllm-project/vllm/pull/57128">#57128</a>、<a href="https://github.com/vllm-project/vllm/pull/48375">#48375</a> 也没合入。报告者的临时做法是关掉投机解码或者关掉 prefix cache。这个问题和 TP/PP 无关，但在“多轮对话 + prefix cache”的场景下一定会碰到，单次补全和 needle 测试测不出来，要用多轮对话 + 缓存命中去测。</li>
+<li><b>PP 在 hybrid 上更弱：</b><code>PPMicrobatchCap</code> 被关掉（§2.2）；hybrid 模型的 PP + DFlash 不能用（<a href="https://github.com/vllm-project/vllm/issues/60765">#60765</a>，open）；没有 attention 层的 PP rank 上 block 对齐曾被跳过（<a href="https://github.com/vllm-project/vllm/issues/51752">#51752</a>，已修）。</li>
+</ul>
+
+<h3 id="s3-5">3.5 显存之外：CPU tier 与调度策略</h3>
+<ul>
+<li><b>CPU / 磁盘 tier 比开副本便宜。</b>vLLM <code>--kv-offloading-size &lt;GiB&gt;</code>（TP&gt;1 时是各 rank 的总和，backend 可选 native 或 lmcache），被挤出显存的前缀可以从内存拷回来，比重算快得多；注意有报告说它实际占用了 1.92 倍的 host 内存（<a href="https://github.com/vllm-project/vllm/issues/53042">#53042</a>）。Radiance 有 <code>prefix-cache-mib</code>（host tier）和 <code>prefix-cache-save</code>（重启后保留缓存）；llama.cpp 有 <code>--cache-ram</code>（默认 8192 MiB）。这些都和 TP/PP 无关，单引擎 + CPU tier 往往比拆副本更划算。</li>
+<li><b>别让冷会话挤掉热会话。</b>vLLM main 新增了 <code>cache_aware_admission_window</code>：在前 N 个排队请求里，前缀已经在缓存里的先进，避免冷请求驱逐还会被用到的块；默认 KV 用量过半才启用。<a class="tag t-src" href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/config/scheduler.py#L277-L298">scheduler.py</a> Radiance 对应的是 <code>sched-policy: throughput</code>。用之前先 <code>vllm serve --help</code> 确认你的版本里有没有这个参数。</li>
+<li><b>监控命中率：</b><code>/metrics</code> 里的 <code>vllm:prefix_cache_hits</code> / <code>vllm:prefix_cache_queries</code> 和 <code>vllm:kv_cache_usage_perc</code>。</li>
+</ul>
+
+<h2 id="s4">4. RDNA4 上已有的证据</h2>
+<div class="tablewrap"><table>
+<tr><th>来源</th><th>配置</th><th>结果</th><th>说明了什么</th></tr>
+<tr><td><a href="https://www.pugetsystems.com/labs/articles/local-ai-head-to-head-performance/">Puget H2H</a> <span class="tag t-com">评测</span></td><td>2×R9700，stock vLLM TP2，Qwen3.8-27B FP8</td><td>每用户 25.9 / 21.2 / 18.4 / 13.6 tok/s（1/8/16/32 用户），TTFT 0.49 → 1.79 s</td><td>本文 decode 模型的校准点</td></tr>
+<tr><td><a href="https://www.pugetsystems.com/labs/articles/amd-radeon-ai-pro-r9700-dual-gpu-ai-inference-performance/">Puget 2×R9700</a> <span class="tag t-com">评测</span></td><td>Qwen3.6-27B；vLLM TP2 vs llama.cpp layer split（PP 式）</td><td>c=1：TP2 15.9，llama.cpp 23.4（Q4 权重更小）；c=8：TP2 156，llama.cpp 只有 56</td><td>按层切分的方案并发上不去</td></tr>
+<tr><td><a href="https://forum.level1techs.com/t/amd-radeon-r9700-linux-tp2-and-tp4-the-definitive-guide/250504">L1T 4×R9700</a> <span class="tag t-com">社区</span></td><td>vLLM v0.20.2，TP2 → TP4，c=1，eager</td><td>8B 65.1 → 61.8；14B 29.2 → 41.5；35B-A3B 17.2 → 15.6</td><td>TP4 相对 TP2 −9% ~ +42%，远低于理论的 +63%</td></tr>
+<tr><td><a href="https://raw.githubusercontent.com/brainchillz/r9700-tp4-allreduce/main/README.md">brainchillz</a> <span class="tag t-com">社区</span></td><td>4×R9700 PCIe5 x16，Radiance TP4，27B int5 + DFlash2</td><td>1/4/8 流：RCCL 139/401/608，one-shot AR 170/448/650 tok/s</td><td>和 Radiance TP2（MXFP4）的 224 / 573（c=1/8）同一量级：4 卡 TP4 的总吞吐不比 2 卡 TP2 高多少</td></tr>
+<tr><td><a href="https://doug.sh/posts/gpu-p2p-tensor-parallel/">doug.sh</a> <span class="tag t-com">社区</span></td><td>4×R9700，PEX88096，TP4，P2P 开/关</td><td>16 客户端 601 → 286 tok/s，TTFT 2.18 → 7.93 s</td><td>TP4 极度依赖 P2P</td></tr>
+<tr><td><a href="https://github.com/vllm-project/vllm/issues/58639">vLLM #58639</a> <span class="tag t-com">社区</span></td><td>PP3（V620、V620、R9700 最后一级），hybrid MoE + MTP2，FULL graph，ROCm 7.14</td><td>R9700 forward 17.0 → 7.2 ms；一步 56–58 → 41.6–42.2 ms；decode 33 → 45–47 tok/s（把 send 和输出拷贝挪回主 stream 后）</td><td>RDNA4 上 vLLM PP 默认要多付 ~40% 的代价</td></tr>
+<tr><td><a href="https://github.com/vllm-project/vllm/pull/61848">vLLM #61848 评论（yanghoeg）</a> <span class="tag t-com">社区</span></td><td>3 台机器 × 2×R9700（X99 + PLX），Qwen3.8-Flash-Next FP8，TP2×PP3</td><td>单流 46.0 → 51.6 tok/s（custom AR）</td><td>“组内 TP、组间 PP”在 RDNA4 上能跑通</td></tr>
+<tr><td><a href="https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789/306">L1T #306（forcefp8）</a> <span class="tag t-com">社区</span></td><td>4×R9700，Radiance 2.6.0 WIP，Qwen4-35B-A3B IQ6R + DFlash2，1M ctx，16 seqs</td><td>PP2×TP2 对比 TP4：prefill 约 2×，KV 池 3.6M → 7.2M token</td><td>4 卡上 PP×TP 优于 TP4（2 KV 头模型）</td></tr>
+<tr><td><a href="https://github.com/ggml-org/llama.cpp/pull/25051">llama.cpp #25051</a> <span class="tag t-com">社区</span></td><td>2×R9700，单卡 / <code>-sm layer</code> / <code>-sm tensor</code></td><td>layer split 从不提升 tg；dense 模型上 tensor split 让 tg ×1.3–1.5</td><td>单流下 PP 只能扩容</td></tr>
+<tr><td><a href="https://www.reddit.com/r/LocalLLaMA/comments/1qgdb7f/4x_amd_r9700_128gb_vram_threadripper_9955wx_build/">Reddit 4×R9700</a> <span class="tag t-com">社区</span></td><td>llama.cpp，gpt-oss-120b（激活 5B）</td><td>layer 约 97 tg，旧的 row split 约 67</td><td>激活参数很小的 MoE 上，TP 的通信占比更大</td></tr>
+</table></div>
+<p>结论：RDNA4 上没有找到任何一份“同一台机器、同一个模型，vLLM TP2 对比 PP2”的公开数据；PP 的证据要么是异构卡、跨节点，要么来自 Radiance 的未发布分支。§2 的模型和现有的 TP 数据是吻合的（TP2 的校准点、TP4 扩展差、副本线性扩展），PP 一侧的结论主要来自原理推算，建议按 §7 自己测。</p>
+
+<h2 id="s5">5. 软件成熟度对比（vLLM main，RDNA4）</h2>
+<div class="tablewrap"><table>
+<tr><th>方面</th><th>TP</th><th>PP</th></tr>
+<tr><td>通信</td><td>全部走 RCCL（custom AR 只对 gfx94/95 开放）；需要 <code>NCCL_PROTO=Simple</code> 规避 <a href="https://github.com/vllm-project/vllm/issues/40980">#40980</a>；PCIe P2P custom AR 在 <a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a>（open）</td><td>stage 间用 NCCL send/recv，量很小</td></tr>
+<tr><td>RDNA4 专有问题</td><td>TP4 one-shot AR 需要 <code>GPU_MAX_HW_QUEUES=1</code> 才稳定（brainchillz）</td><td class="bad">V2 runner 最后一级的两个 side stream 触发 gfx1201 的 dispatch 惩罚，forward ~2.3× 慢（<a href="https://github.com/vllm-project/vllm/issues/58639">#58639</a>）；<code>GPU_MAX_HW_QUEUES=2</code> 修好 forward 但 PP 一步从 41.7 拉长到 52.8 ms；PR <a href="https://github.com/vllm-project/vllm/pull/70223">#70223</a> 只给单卡引擎默认设 2，刻意不碰 TP/PP</td></tr>
+<tr><td>MTP</td><td class="ok">成熟；Puget 的调优栈上 c=1 约 ×2、c=8 约 ×1.6</td><td>V2 runner 的 PP + MTP 在 <a href="https://github.com/vllm-project/vllm/pull/46994">#46994</a>（2026-09-11）才合入；关掉 async scheduling 时 PP + 投机解码会输出错误结果（<a href="https://github.com/vllm-project/vllm/issues/52071">#52071</a>，open）</td></tr>
+<tr><td>DFlash / EAGLE</td><td>可用</td><td class="bad">hybrid（Qwen3.5 系）上 PP + DFlash 不支持（<a href="https://github.com/vllm-project/vllm/issues/60765">#60765</a>，open）</td></tr>
+<tr><td>其他不兼容</td><td>—</td><td>adaptive verification、ReplaySSM / RecoverSSM、HiSparse、DBO、routed-experts 返回、elastic EP 都要求 PP=1（<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/config/vllm.py#L3766-L3774">vllm.py</a>、<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/config/cache.py#L362">cache.py</a>）；工具调用在 PP2 下曾出现乱码（<a href="https://github.com/vllm-project/vllm/issues/46262">#46262</a>，MI355X，open）</td></tr>
+<tr><td>形状约束</td><td>attention 头、KV 头、GDN 头都要能整除（27B：24 q / 4 kv / 16 GDN key 头 → TP 只能 1/2/4/8）</td><td>按层切，任意卡数都行（3 卡、6 卡）；异构卡也行（#58639 是 V620 + R9700）；每级不同 TP 的支持在 <a href="https://github.com/vllm-project/vllm/pull/69831">#69831</a>（open）</td></tr>
+<tr><td>prefix cache</td><td>统一池；TP &gt; KV 头时复制</td><td>统一池，无复制；最紧的一级决定块数</td></tr>
+<tr><td>社区高性能栈</td><td>Radiance、radiance-vllm-mxfp4 都只做 TP（含 TP3 padding）</td><td>Radiance 主线 spec 明确写着 “Out: training, pipeline parallelism, CUDA”；PP2×TP2 只有 forcefp8 的 WIP alpha</td></tr>
+</table></div>
+
+<h2 id="s6">6. 推荐配置</h2>
+<h3 id="s6-1">6.1 按卡数选</h3>
+<ol>
+<li><b>2 卡：TP2。</b>单用户和总吞吐都是 PP2 的约 1.4–1.8 倍（并发越低差距越大），命中缓存时 TTFT 也更好，缓存同样是一个池。只有当模型 1 张卡就装得下（≤ 约 20 GB，比如 27B MXFP4/int4、35B-A3B 4-bit）时，才值得考虑 2×TP1 副本：没有卡间通信，不受 RCCL 问题影响，但每个副本的池更小、要粘性路由，单用户速度也更低。</li>
+<li><b>3 卡：</b>27B 的 4 个 KV 头、16 个 GDN key 头，35B-A3B 的 16 个 attention 头，都和 3 不整除，vLLM 开不了 TP3。最实用的是 TP2 跑主模型，第 3 张卡跑 embedding、rerank、语音或一个小模型。只为装下更大的模型才用 PP3，单用户速度就按单卡算。</li>
+<li><b>4 卡、模型 ≤ 45 GB：</b>
+  <ul>
+  <li>默认 <b>2×TP2 副本 + 会话粘性路由</b>。这是社区验证最多的路径，两个副本互不影响，挂一个还有一个。代价是两个独立的池，每个只有 24.9 GiB（27B），稠密模型上很快就不够用。</li>
+  <li>缓存不够用时试 <b>TP2×PP2</b>：推算速度和 2×TP2 一样，池大到 78.8 GiB 而且是统一的，不需要路由。但要接受 #58639 的影响：先 A/B 一下 <code>GPU_MAX_HW_QUEUES</code> 不设和设成 2，看哪个端到端更快；投机解码先用 MTP，不要用 DFlash。</li>
+  <li><b>TP4</b> 只在 P2P 正常（每卡 32 GB BAR、CPU 直连槽或 PCIe switch）、模型 KV 头 ≥ 4、而且你最在乎单用户速度时才用。实测它常常不比 TP2 快。</li>
+  </ul></li>
+<li><b>4 卡、模型 45–90 GB</b>（gpt-oss-120b、122B-A10B int4、70B FP8）：只能是一个引擎。KV 头 ≥ 4 且 P2P 好，用 TP4；KV 头 = 2（122B-A10B），或者 P2P 差、长 prompt 多，用 TP2×PP2。</li>
+<li><b>8 卡：</b>≤ 90 GB 的模型用 2×TP4 或 4×TP2 副本；更大的模型用 TP4×PP2：TP 组放在同一个 CPU socket 或 switch 下面，PP 跨 socket。这也和 AMD 在 8 卡 Radeon 服务器上只验证 4-way TP 的做法一致（<a href="https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.2-blog/README.html">ROCm 10.2 博客</a>）。KV 头 ≤ 4 的模型不要上 TP8。</li>
+</ol>
+<div class="note"><b>不管选哪种并行方式，都要先做的几件事：</b>FP8 KV cache；<code>--max-num-batched-tokens 2048–4096</code>，限制 prefill 对 decode 的干扰；多副本时一定要粘性路由；hybrid 模型 + MTP + prefix cache 要用多轮对话验证正确性（§3.4）；内存富余的话加上 CPU KV offload。</div>
+
+<h3 id="s6-2">6.2 启动模板</h3>
+<p>环境变量和镜像沿用前文 §9.3（<code>NCCL_PROTO=Simple</code>、<code>HSA_ENABLE_IPC_MODE_LEGACY=0</code>，镜像按 tag 固定）。下面只列出和本文有关的参数，模型名只是示例，本文没有在 R9700 上跑过这些命令。</p>
+<h4>(a) 2 卡 TP2</h4>
+<pre><code>IMG=rocm/vllm:rocm10.2.0_ubuntu24.04_py3.14-pytorch_2.14.0_vllm-0.32.0
+docker run -d --name vllm-tp2 --network=host --ipc=host \
+  --device /dev/kfd --device /dev/dri --group-add video --security-opt seccomp=unconfined \
+  -v /models:/models -e NCCL_PROTO=Simple -e HSA_ENABLE_IPC_MODE_LEGACY=0 \
+  $IMG vllm serve /models/Qwen3.8-27B-FP8 --port 8000 \
+  --tensor-parallel-size 2 \
+  --max-model-len 131072 --gpu-memory-utilization 0.92 \
+  --kv-cache-dtype fp8 --enable-prefix-caching \
+  --max-num-seqs 16 --max-num-batched-tokens 4096
+# 可选：--kv-offloading-size 64（CPU KV tier，单位 GiB，各 rank 合计）
+# 可选：--cache-aware-admission-window 16（如果版本里有这个参数）</code></pre>
+<h4>(b) 4 卡 2×TP2 + 粘性路由</h4>
+<pre><code>for i in 0 1; do
+  docker run -d --name vllm-r$i --network=host --ipc=host \
+    --device /dev/kfd --device /dev/dri --group-add video --security-opt seccomp=unconfined \
+    -v /models:/models -e HIP_VISIBLE_DEVICES=$((2*i)),$((2*i+1)) \
+    -e NCCL_PROTO=Simple -e HSA_ENABLE_IPC_MODE_LEGACY=0 \
+    $IMG vllm serve /models/Qwen3.8-27B-FP8 --port $((8000+i)) \
+    --tensor-parallel-size 2 --max-model-len 131072 --gpu-memory-utilization 0.92 \
+    --kv-cache-dtype fp8 --enable-prefix-caching --max-num-seqs 16 --max-num-batched-tokens 4096
+done
+# vllm-project/router：同一个会话 / 用户固定到同一个副本（客户端带 X-Session-ID 头）
+vllm-router --worker-urls http://127.0.0.1:8000 http://127.0.0.1:8001 --policy consistent_hash
+# 也可以试 --policy kv_aware（按观察到的 KV 复用和负载打分，支持 hybrid attention）</code></pre>
+<h4>(c) 4 卡 TP2×PP2（单引擎、统一池；需要自己 A/B）</h4>
+<pre><code># GPU0/1 = stage 0 的 TP 组，GPU2/3 = stage 1：每一对放在同一个 PCIe switch / root complex 下
+docker run -d --name vllm-tp2pp2 --network=host --ipc=host \
+  --device /dev/kfd --device /dev/dri --group-add video --security-opt seccomp=unconfined \
+  -v /models:/models -e NCCL_PROTO=Simple -e HSA_ENABLE_IPC_MODE_LEGACY=0 \
+  $IMG vllm serve /models/Qwen3.8-27B-FP8 --port 8000 \
+  --tensor-parallel-size 2 --pipeline-parallel-size 2 \
+  --max-model-len 131072 --gpu-memory-utilization 0.92 \
+  --kv-cache-dtype fp8 --enable-prefix-caching --max-num-seqs 32 --max-num-batched-tokens 4096
+# A/B 1：-e GPU_MAX_HW_QUEUES=2 设与不设各测一次（#58639）
+# A/B 2：最后一级显存更紧时 -e VLLM_PP_LAYER_PARTITION=34,30（层数之和要等于 num_hidden_layers）
+# 不要加 --no-async-scheduling（#52071）；hybrid 模型先别用 DFlash（#60765）</code></pre>
+<h4>(d) 8 卡 TP4×PP2（大模型）</h4>
+<pre><code>vllm serve /models/&lt;big-model&gt; --tensor-parallel-size 4 --pipeline-parallel-size 2 \
+  --kv-cache-dtype fp8 --enable-prefix-caching --max-num-batched-tokens 4096 ...
+# GPU0–3 放在 CPU0 一侧，GPU4–7 放在 CPU1 一侧：TP 不跨 socket，PP 跨 socket</code></pre>
+
+<h2 id="s7">7. 怎么验证</h2>
+<p>RDNA4 上缺少同机 TP 对 PP 的公开数据，建议在自己的机器上按下面的顺序测，每个配置都用同一个镜像、同一个模型、同一组参数：</p>
+<ol>
+<li><b>配置组：</b>2 卡测 TP2、PP2；4 卡测 2×TP2（带 router）、TP2×PP2（<code>GPU_MAX_HW_QUEUES</code> 两种）、TP4。</li>
+<li><b>共享前缀负载</b>（模拟 system prompt + tools）：
+<pre><code>vllm bench serve --model /models/Qwen3.8-27B-FP8 --base-url http://127.0.0.1:8000 \
+  --dataset-name prefix_repetition --prefix-repetition-prefix-len 16384 \
+  --prefix-repetition-suffix-len 1024 --prefix-repetition-num-prefixes 8 \
+  --prefix-repetition-output-len 512 --num-prompts 256 --max-concurrency 8   # 再测 1 / 16 / 32</code></pre></li>
+<li><b>多轮会话负载</b>（模拟每个人自己的长历史，这是最能区分统一池与副本的测试）：vLLM 仓库里的 <code>benchmarks/multi_turn/benchmark_serving_multi_turn.py</code>，例如 <code>--num-clients 8 --max-active-conversations 24</code>；把 <code>generate_multi_turn.json</code> 的轮数和每轮长度调到接近你们的真实会话（30–100k token）。多副本时客户端要带会话 ID，走 router。</li>
+<li><b>要记录的指标：</b>TTFT 的 p50/p95（分命中和未命中两类）、TPOT 的 p50/p95、总 output tok/s；<code>/metrics</code> 里 <code>prefix_cache_hits / prefix_cache_queries</code> 的比值和 <code>kv_cache_usage_perc</code>；PP 配置下用 rocprofv3 或 torch profiler 看最后一级的 forward 时间有没有翻倍（#58639 的症状）。</li>
+<li><b>正确性：</b>开 MTP 的 hybrid 模型，用多轮对话 + 工具调用跑几百轮，检查有没有大段重复的 <code>!</code>、工具调用泄漏到正文、needle 找不回（#53912 的症状）；lm-eval GSM8K 抽查。</li>
+<li><b>判定：</b>小团队场景下，优先看 c=4–16 时的 TPOT p95 和“命中时 TTFT”；总吞吐差 10% 以内时，选更省心、缓存更大的那个。</li>
+</ol>
+
+<h2 id="s8">8. 参考来源（均于 2026-12-16 访问）</h2>
+<ol class="refs">
+<li>前文：<a href="rdna4_multi_gpu_llm_report.html">RDNA4 多卡 LLM 部署调研报告</a>、<a href="radiance_vllm_mxfp4_summary.html">radiance-vllm-mxfp4 贡献总结</a></li>
+<li>vLLM 源码 main 702659c：<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/kv_cache_planning.py#L1352-L1386">kv_cache_planning.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/sched/pp_utils.py#L13-L71">sched/pp_utils.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/core/sched/async_scheduler.py#L13-L16">async_scheduler.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/v1/worker/gpu/pp_utils.py#L382-L390">worker/gpu/pp_utils.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/model_executor/layers/linear.py#L1150-L1155">linear.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/config/scheduler.py#L119-L122">scheduler.py</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/vllm/config/vllm.py#L3766-L3774">vllm.py</a></li>
+<li>vLLM 文档：<a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/docs/serving/parallelism_scaling.md#L22-L23">parallelism_scaling.md</a> · <a href="https://github.com/vllm-project/vllm/blob/702659c9617aef2118d64fee485463db32361b70/docs/serving/data_parallel_deployment.md#L84">data_parallel_deployment.md</a> · <a href="https://github.com/vllm-project/vllm/tree/main/benchmarks/multi_turn">benchmarks/multi_turn</a></li>
+<li>vLLM issue/PR：<a href="https://github.com/vllm-project/vllm/issues/58639">#58639</a> · <a href="https://github.com/vllm-project/vllm/pull/70223">#70223</a> · <a href="https://github.com/vllm-project/vllm/pull/46994">#46994</a> · <a href="https://github.com/vllm-project/vllm/issues/52071">#52071</a> · <a href="https://github.com/vllm-project/vllm/issues/60765">#60765</a> · <a href="https://github.com/vllm-project/vllm/issues/51752">#51752</a> · <a href="https://github.com/vllm-project/vllm/pull/69831">#69831</a> · <a href="https://github.com/vllm-project/vllm/pull/53948">#53948</a> · <a href="https://github.com/vllm-project/vllm/issues/46262">#46262</a> · <a href="https://github.com/vllm-project/vllm/issues/53912">#53912</a> · <a href="https://github.com/vllm-project/vllm/issues/47194">#47194</a> · <a href="https://github.com/vllm-project/vllm/pull/57128">#57128</a> · <a href="https://github.com/vllm-project/vllm/pull/48375">#48375</a> · <a href="https://github.com/vllm-project/vllm/issues/53042">#53042</a> · <a href="https://github.com/vllm-project/vllm/pull/61848">#61848</a> · <a href="https://github.com/vllm-project/vllm/issues/72471">#72471</a> · <a href="https://github.com/vllm-project/vllm/issues/55916">#55916</a> · <a href="https://github.com/vllm-project/vllm/issues/40980">#40980</a></li>
+<li>ROCm：<a href="https://github.com/ROCm/TheRock/issues/9297">TheRock#9297</a>（gfx1201 pending hipStreamWaitEvent 惩罚） · <a href="https://rocm.blogs.amd.com/ecosystems-and-partners/rocm-10.2-blog/README.html">ROCm 10.2 博客</a></li>
+<li>路由：<a href="https://github.com/vllm-project/router">vllm-project/router</a>（consistent_hash / cache_aware / kv_aware） · <a href="https://github.com/vllm-project/production-stack">vllm-project/production-stack</a></li>
+<li>llama.cpp：<a href="https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md">docs/multi-gpu.md</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md">server README（--cache-ram）</a> · <a href="https://github.com/ggml-org/llama.cpp/pull/25051">#25051</a></li>
+<li>Radiance：<a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/spec.md">spec.md</a>（§7.3 prefix caching，“Out: pipeline parallelism”） · <a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/GUIDE.md">docs/GUIDE.md</a> · <a href="https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DISAGG.md">docs/DISAGG.md</a></li>
+<li>论坛与评测：<a href="https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789/306">L1T 257789 #306（PP2×TP2）</a> · <a href="https://forum.level1techs.com/t/amd-radeon-r9700-linux-tp2-and-tp4-the-definitive-guide/250504">L1T TP2/TP4 指南</a> · <a href="https://forum.level1techs.com/t/253436">L1T 253436（小办公室选型）</a> · <a href="https://www.pugetsystems.com/labs/articles/local-ai-head-to-head-performance/">Puget H2H</a> · <a href="https://www.pugetsystems.com/labs/articles/amd-radeon-ai-pro-r9700-dual-gpu-ai-inference-performance/">Puget 2×R9700</a> · <a href="https://doug.sh/posts/gpu-p2p-tensor-parallel/">doug.sh</a> · <a href="https://raw.githubusercontent.com/brainchillz/r9700-tp4-allreduce/main/README.md">brainchillz</a> · <a href="https://github.com/Niko1221/Strata/issues/2235">Strata #2235</a></li>
+<li>模型结构：Hugging Face config.json（Qwen3.8-27B、Qwen3.6-35B-A3B、Qwen4-35B-A3B、Qwen3.5-122B-A10B、Qwen3-32B、gpt-oss-120b）</li>
+</ol>
+<p class="srcline">说明：§2、§3.2 的数字来自一阶模型（带宽 + 固定开销 + all-reduce 延迟），只用 stock vLLM TP2 的公开实测校准过一个点，没有考虑 kernel 在不同 TP 宽度下的效率变化、MoE 的专家命中、PP 的 microbatch 不均和 #58639 的惩罚，绝对值仅供参考，相对大小和趋势是本文结论的依据。论坛与 issue 里的数据都是个人实测，不少作者注明了 AI 辅助写作。</p>
+</main>
+</div>
+</body>
+</html>
