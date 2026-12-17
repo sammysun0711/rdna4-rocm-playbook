@@ -6,6 +6,10 @@ System bring-up, validation, and ROCm ecosystem evaluation playbook for AMD RDNA
 
 - [AMD Radeon RX 9070 XT (`gfx1201`) ROCm 10.2 Setup & Validation Guide (2026-12-15)](./docs/amd-radeon-9070xt-rocm-setup-validation-1215.md)
 - [AMD RDNA4 Model Weight-Formats Guide](./docs/rdna4-moe.md)
+- [AI调研：多卡 gfx1201 (RDNA4) 大语言模型部署现状调研](https://sammysun0711.github.io/rdna4-rocm-playbook/assets/rdna4_multi_gpu_llm_report.html)
+- [AI调研：RDNA4 多卡小团队部署：PP 还是 TP？](https://sammysun0711.github.io/rdna4-rocm-playbook/assets/rdna4_pp_vs_tp_prefix_cache.html)
+- [AI调研：多卡 RDNA4 部署 LLM：模型压缩方案调研](https://sammysun0711.github.io/rdna4-rocm-playbook/assets/rdna4_model_compression_quark.html)
+- [AI调研：个人开发者的radiance-vllm-mxfp4（ggz14）主要贡献总结](https://sammysun0711.github.io/rdna4-rocm-playbook/assets/radiance_vllm_mxfp4_summary.html)
 
 ## Evaluation reports
 
