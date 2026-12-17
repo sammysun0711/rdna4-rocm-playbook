@@ -1,0 +1,15 @@
+=== 1. Visible HIP GPU & P2P Topology (1 device(s)) ===
+  GPU 0: AMD Radeon RX 9070 XT (gfx1201) | PCI 0000:03:00.0 | VRAM 15.92 GiB
+
+=== 2. UVA Pinned-Host Row-Gather (`embed-host`, 65536 x 5120 BF16 = 640 MiB host table) ===
+    Tokens |      Payload |  Median (us) | Eff. BW (GB/s)
+-----------+--------------+--------------+---------------
+         1 |    10.00 KiB |     25.16 us |       0.41 GB/s
+         4 |    40.00 KiB |     25.12 us |       1.63 GB/s
+         8 |    80.00 KiB |     25.44 us |       3.22 GB/s
+        16 |   160.00 KiB |     16.80 us |       9.75 GB/s
+        64 |   640.00 KiB |     40.60 us |      16.14 GB/s
+       512 |  5120.00 KiB |    131.85 us |      39.77 GB/s
+      2048 | 20480.00 KiB |    436.10 us |      48.09 GB/s
+
+[Info] Single-GPU host detected (count=1). Run on a 2/4/8-GPU RDNA4 host to execute Sections 3 & 4 (P2P Copy, Peer-Read vs Peer-Write, and System-Scope All-Reduce).

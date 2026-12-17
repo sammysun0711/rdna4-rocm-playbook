@@ -1,0 +1,27 @@
+=== 1. Visible HIP GPU & P2P Topology (2 device(s)) ===
+  GPU 0: AMD Radeon RX 9070 XT (gfx1201) | PCI 0000:03:00.0 | VRAM 15.92 GiB
+  GPU 1: AMD Radeon Graphics (gfx1036) | PCI 0000:0e:00.0 | VRAM 15.25 GiB
+  P2P Access Matrix (hipDeviceCanAccessPeer):
+    GPU 0 -> [0:-] [1:YES]
+    GPU 1 -> [0:YES] [1:-]
+
+=== 2. UVA Pinned-Host Row-Gather (`embed-host`, 65536 x 5120 BF16 = 640 MiB host table) ===
+    Tokens |      Payload |  Median (us) | Eff. BW (GB/s)
+-----------+--------------+--------------+---------------
+         1 |    10.00 KiB |     25.04 us |       0.41 GB/s
+         4 |    40.00 KiB |     24.88 us |       1.65 GB/s
+         8 |    80.00 KiB |     25.48 us |       3.21 GB/s
+        16 |   160.00 KiB |     26.32 us |       6.22 GB/s
+        64 |   640.00 KiB |     40.36 us |      16.24 GB/s
+       512 |  5120.00 KiB |    131.64 us |      39.83 GB/s
+      2048 | 20480.00 KiB |    435.85 us |      48.12 GB/s
+
+=== 3. Multi-GPU P2P Bandwidth (GPU 0 <-> GPU 1) ===
+    Size |   PeerCopy Uni | PeerCopy BiDir |  Shader Peer-Wr |  Shader Peer-Rd
+---------+----------------+----------------+-----------------+----------------
+   16 MiB |       47.71 GB/s |       30.81 GB/s |        51.75 GB/s |        50.22 GB/s
+   64 MiB |       48.36 GB/s |       31.20 GB/s |        52.07 GB/s |        51.18 GB/s
+  256 MiB |       48.52 GB/s |       31.22 GB/s |        52.18 GB/s |        51.54 GB/s
+
+[Info] Skipping Section 4 (System-Scope All-Reduce): heterogeneous pair GPU 0 (gfx1201) vs GPU 1 (gfx1036).
+       Section 4 requires homogeneous RDNA4 GPUs (e.g., 2x/4x/8x gfx1201).

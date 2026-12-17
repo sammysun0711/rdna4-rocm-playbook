@@ -1,0 +1,22 @@
+Created 2 user-mode SDMA queues on gfx1201 (Engine 0 & Engine 1, 64 KiB rings each)
+[Verify] 1-CU GPU-initiated SDMA_OP_FENCE: 0x12345678 PASS
+
+=== GPU-Initiated SDMA v7 on gfx1201 (1 CU / 1 wave32) ===
+    Size |    H2D (Eng 0) |    D2H (Eng 1) |     Dual-Eng BiDir |   Verify
+---------+----------------+----------------+--------------------+---------
+   16 MiB |       50.00 GB/s |       51.30 GB/s |           56.55 GB/s | PASS
+   64 MiB |       51.25 GB/s |       52.25 GB/s |           57.27 GB/s | PASS
+  256 MiB |       51.52 GB/s |       52.50 GB/s |           54.99 GB/s | PASS
+
+=== Small-Message D2H Latency Sweep (4 KiB -> 16 MiB): Host SDMA vs. In-Kernel GPU SDMA vs. GFX UVA ===
+      Size |   Host hipMemcpy |   In-Kernel SDMA |  GFX UVA (16 CU) |  GPU SDMA BW
+-----------+------------------+------------------+------------------+-------------
+     4 KiB |          2.68 us |          8.45 us |          2.63 us |     0.48 GB/s
+    16 KiB |          2.65 us |          8.74 us |          2.66 us |     1.87 GB/s
+    64 KiB |          5.45 us |          9.70 us |          2.66 us |     6.76 GB/s
+   128 KiB |          6.95 us |         11.34 us |          2.90 us |    11.55 GB/s
+   256 KiB |          9.32 us |         13.73 us |          3.26 us |    19.09 GB/s
+   512 KiB |         14.14 us |         18.35 us |          4.42 us |    28.57 GB/s
+  1024 KiB |         23.43 us |         27.29 us |          5.83 us |    38.43 GB/s
+  4096 KiB |         83.47 us |         87.31 us |         78.82 us |    48.04 GB/s
+ 16384 KiB |        322.45 us |        326.64 us |        324.77 us |    51.36 GB/s
