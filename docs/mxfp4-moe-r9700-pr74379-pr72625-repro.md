@@ -1,0 +1,387 @@
+# PR #74379 (W4A8) and PR #72613 + #72625 (W4A4): MXFP4 MoE vs. the Fastest FP8 Arm on gfx1201
+
+**Date:** 2026-12-17  
+**Target GPU:** AMD Radeon RX 9070 XT (`gfx1201`, R9700-class)  
+**Scope:** Operator-level benchmark of one MXFP4 MoE layer with the two RDNA4 MXFP4 MoE kernel PRs, called through vLLM's modular MoE kernel as in a served model, side by side with the fastest arm of the [FP8 W8A8 MoE comparison](./fp8-moe-r9700-pr74902-pr75022-pr72047-repro.md). Same shape (Qwen4-35B-A3B at TP2: 256 experts, top-k 8, hidden 2048, intermediate 256 per GPU), same method, and same parameters as that report.
+
+
+## RDNA4 MXFP4 MoE PRs
+
+- [Add native HIP MXFP4 MoE for RDNA4](https://github.com/vllm-project/vllm/pull/74379) (W4A8)
+- [Add W4A4 MXFP4 MoE decode kernel for RDNA4](https://github.com/vllm-project/vllm/pull/72613) (W4A4, 1–64 tokens)
+- [Add W4A4 MXFP4 MoE prefill kernels for RDNA4](https://github.com/vllm-project/vllm/pull/72625) (W4A4, above 64 tokens; stacked on PR 72613)
+
+**Key finding:** with the FP8 report's method and parameters, the W4A4 kernels of PR #72613 + #72625 are the fastest option at almost every batch size: 1.46–1.93× faster than the fastest FP8 arm from M=1 to M=1024, 1.48× at M=2048, and 1.15× at M=4096 (section 7.1). From M=8 to M=64 they read the expert weights at 82–87% of the spec bandwidth, so their 1.80–1.93× speedup there comes close to the 1.88× byte ratio of FP8 to MXFP4 weights. The W4A8 kernels of PR #74379 are 1.48–1.74× faster than FP8 from M=8 to M=512, but slower at M=1 (0.71×), where nine kernels per call cost more than the FP8 HIP decode path of PR #72047, and from M=2048 up (0.39–0.73×), where its down GEMM takes 3.6 ms at M=8192 against 0.74 ms for FP8. At M=8192, W4A4 is also slower than FP8 (0.87×) although its kernels take 3% less time: on this system, every kernel that runs longer than about 1 ms is followed by about 0.28 ms of idle GPU time (section 7.4). With fully cold weights, W4A4's lead at M=1–4 shrinks to 1.36–1.59× (section 7.5). The W4A4 speed comes with MXFP4 activations: its error against an FP32 reference is 0.20–0.22, five times the 0.04 of W4A8 and FP8, and its output is bit-identical to vLLM's W4A4 emulation.
+
+## 1. Benchmark Arms
+
+| Arm | Source | Mechanism |
+|---|---|---|
+| W4A8: PR 74379 | PR head `e75320613425bd884e0c87631d4eadd205bd1c42` | MXFP4 weights; activations quantized to FP8 per token. HIP GEMM op `moe_mxfp4_gemm_rdna4` with WMMA kernels for 16/32/64-row blocks and a hybrid LDS kernel for 256-row blocks, plus separate routing, quantization, SiLU-and-mul, and top-k sum kernels |
+| W4A4: PR 72613 + 72625 | PR 72625 head `74269ba747a1dc7fb23b1b0233604bf3a16145c4`, which contains PR 72613 | MXFP4 weights and MXFP4 activations, as Quark W4A4 checkpoints define them. HIP decode op `moe_mxfp4_decode_rdna4` (FP16 dot products) for 1–64 tokens; above that, FlyDSL kernels on FP8 WMMA: activation quantization, gate_up with SiLU-and-mul and MXFP4 quantization in its epilogue, and down with the router weights and the top-k sum |
+| FP8 baseline | [FP8 report](./fp8-moe-r9700-pr74902-pr75022-pr72047-repro.md), section 8 | At each M, the fastest of that report's four block-FP8 arms: D (PR 72047, HIP decode kernel) at M=1–8, B (PR 74902, tuned JSON) or C (PR 75022, wave32 default rules) above |
+
+vLLM selects the two MXFP4 arms differently. PR 74379 is opt-in: `--moe-backend rdna4` maps to the `RDNA4_MXFP4` backend and the `RDNA4Mxfp4Experts` class, for weight-only MXFP4 checkpoints. PR 72613 adds `RDNA4Mxfp4W4A4Experts`, which vLLM's MXFP4 oracle lists first for the `EMULATION` backend when a layer declares MXFP4 activations (Quark's `w_mxfp4_a_mxfp4` scheme) on RDNA4, so it is the default for W4A4 checkpoints such as `amd/Qwen4-35B-A3B-Quark-MXFP4`. PR 72625 adds the FlyDSL kernels to that class. The class falls back to vLLM's OCP MX emulation for anything its kernels do not take.
+
+PR 74379's 8-row SWMMAC decode path applies only to GPT-OSS-20B's shape (32 experts, top-k 4, 2880×2880, SwiGLU-OAI); this layer runs its WMMA and hybrid kernels at every M. PR 72613 + 72625 target this layer's shape.
+
+The two PR trees sit on different upstream main: PR 74379 on main from 2026-12-14, and PR 72625 on main from 2026-12-07, older than the FP8 report's base nightly (2026-12-13). The kernels that every arm shares take the same time in every tree (section 7.3: routing sort 33–35 µs and output copy 93–95 µs at M=8192). PR 72625's branch has since merged newer main (head `8cb8d4fb`, 2026-12-16). This report pins `74269ba7`; the PR's kernel and experts files are the same in both.
+
+## 2. Benchmark Problem and Method
+
+All arms use the FP8 report's problem:
+
+- `E=256` experts, `top-k=8`
+- `K=2048` hidden size, `N=256` intermediate size (`w13` is `[256, 512, 2048]`, `w2` is `[256, 2048, 256]`)
+- MXFP4 weights: E2M1 values with one E8M0 scale per 32 values along K, in the checkpoint layout (`[E, rows, K/2]` codes, low nibble first, and `[E, rows, K/32]` scales). Each weight set draws N(0, 0.05²) weights and quantizes them by the OCP MX rule (scale 2^(floor(log2 amax) − 2), nearest E2M1 value)
+- BF16 hidden states. W4A8 quantizes them to FP8 E4M3 per token; W4A4 quantizes them to MXFP4, as vLLM's W4A4 emulation does; SiLU-and-mul
+- Random routing: each token picks 8 distinct experts with softmax weights. The seeds are the FP8 report's, so the hidden states and routings are identical
+
+Tested M values, both arms:
+
+```text
+1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192
+```
+
+Method of [`bench_pr74379_pr72625_mxfp4_moe.py`](../scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py), which follows the FP8 benchmark, one process per arm run:
+
+- **Serving path.** The layer is built as vLLM's MXFP4 MoE quantization methods build it. `select_mxfp4_moe_backend()` picks the backend and experts class, given `moe_backend="rdna4"` (what `--moe-backend rdna4` sets) in arm W4A8, and the activation key `kMxfp4Dynamic` (what Quark's `w_mxfp4_a_mxfp4` scheme passes) in arm W4A4. Then `convert_weight_to_mxfp4_moe_kernel_format()` converts the weights, the quant config is the one Quark's OCP MX MoE method builds, `make_mxfp4_moe_kernel()` builds the modular kernel, and the call goes through `FusedMoEKernel.apply()`. The script stops unless vLLM selects (`RDNA4_MXFP4`, `RDNA4Mxfp4Experts`) in arm W4A8 and (`EMULATION`, `RDNA4Mxfp4W4A4Experts`) in arm W4A4.
+- **Cold weights.** A timed round is 32 calls, each with its own hidden states and routing, alternating between two weight sets. MXFP4 weights are about half the size of FP8 weights, so one round reads 164–408 MB of distinct expert weights, 2.6–6.4× the 64 MB Infinity Cache (FP8: 309–768 MB). Section 7.5 repeats the run with 16 weight sets.
+- **CUDA graph replay.** The round is captured in one CUDA graph and replayed, so host launch gaps are not timed. Per-call time is replay time / 32; each process takes the median of 10 trials of at least 50 ms each.
+- **Checked call.** Before timing, one call per M records which PR kernels ran (`kernel_hit`, `path`, `kernel_calls`), PR 74379's row-block size (`block_size_m`), and the relative L2 error against an FP32 reference with dequantized weights and unquantized activations. Arm W4A4 is also compared with vLLM's OCP MX emulation experts (`OCP_MXQuantizationEmulationTritonExperts`), whose results its kernels replace.
+- **Order.** A fresh process per arm run, in `W4A8-W4A4-W4A4-W4A8` order (section 6). Each result is the median of an arm's two process runs.
+- **FP8 side.** The FP8 numbers are the FP8 report's. A rerun of its runner in the same session as this run reproduces them (section 7.6).
+
+## 3. Environment and Source Preparation
+
+### 3.1 Host and containers
+
+Same host and image as the FP8 report: one RX 9070 XT (`gfx1201`, 16 GiB VRAM, 64 MB Infinity Cache, 317 W power cap) and a Ryzen 7 9800X3D, whose iGPU (`gfx1036`) `HIP_VISIBLE_DEVICES=0` keeps out of the containers. The GPU is shared, so check before every run that no other process uses it:
+
+```bash
+rocm-smi --showpids
+```
+
+Each PR gets its own container from the same image, with `$HOME/work` mounted at `/work`:
+
+```bash
+export IMG=vllm/vllm-openai-rocm:nightly-5a571ad7f7cbdfbd64085ec3302778e4de522409
+mkdir -p "$HOME/work"
+
+start_ctr() {  # $1 = container name
+  docker run -d --name "$1" --ipc=host --shm-size 16g \
+    --device /dev/kfd --device /dev/dri --group-add video \
+    --cap-add=SYS_PTRACE --security-opt seccomp=unconfined \
+    -v "$HOME/work:/work" -e HIP_VISIBLE_DEVICES=0 \
+    --entrypoint sleep "$IMG" infinity
+}
+start_ctr w4a8-pr74379   # arm W4A8
+start_ctr w4a8-pr72625   # arm W4A4
+```
+
+Do not add `--network=host` to the rootless Docker container; in this environment it hid `/sys/class/kfd`. The FP8 control runs of sections 7.5 and 7.6 also need the FP8 report's containers (`w4a8-base`, `w4a8-pr75022`, `w4a8-pr72047`, built as in its section 3).
+
+The image already contains FlyDSL 0.5.5, which PR 72625's kernels need. Software versions are those of the FP8 report: PyTorch `2.14.0+rocm10.1.0`, HIP `7.16.26385`, Triton `3.8.0+git669b31ac.rocm10.1.0`, ROCm `10.1.0`. Every Python process in this image prints a rocprofiler `[queue-intercept]` warning at start; it comes from the image and appears in all arms, the FP8 ones included.
+
+### 3.2 PR source trees
+
+Use the vLLM clone of the FP8 report's section 3.2 (`/work/vllm-src`) and add a worktree for each PR inside a container, so the worktrees record `/work/...` paths:
+
+```bash
+docker exec -w /work/vllm-src w4a8-pr74379 bash -lc '
+  git config --global --add safe.directory "*"
+  git fetch origin pull/74379/head:pr74379 pull/72625/head:pr72625
+  git worktree add /work/vllm-74379 e75320613425bd884e0c87631d4eadd205bd1c42
+  git worktree add /work/vllm-72625 74269ba747a1dc7fb23b1b0233604bf3a16145c4
+'
+```
+
+`74269ba7` is still in PR 72625's history after the later merge of main. If a pinned SHA is no longer reachable after a force-push, use the current PR head and record its SHA with the results.
+
+### 3.3 Build PR 74379 and PR 72625
+
+Build each PR tree editably in its own container:
+
+```bash
+for pr in 74379 72625; do
+  docker exec -w /work/vllm-$pr w4a8-pr$pr bash -lc '
+    git config --global --add safe.directory "*"
+    pip uninstall -y vllm
+    export VLLM_TARGET_DEVICE=rocm PYTORCH_ROCM_ARCH=gfx1201 MAX_JOBS=10
+    pip install -e . --no-build-isolation --no-deps -v
+  ' 2>&1 | tee "$HOME/work/build-$pr.log"
+done
+```
+
+If the build stops on a missing build tool (for example `cmake`, `ninja`, or `setuptools_scm`), install only that tool; do not reinstall torch, triton, or flydsl. Then check the builds (from `/tmp`; the image's `/app` holds a `vllm` folder that shadows the package):
+
+```bash
+for c in w4a8-pr74379 w4a8-pr72625; do
+  docker exec -i -w /tmp $c python3 - <<'EOF'
+import torch, vllm, vllm._rocm_C  # noqa: F401
+from importlib.metadata import version
+ops = [op for op in ("moe_mxfp4_gemm_rdna4", "moe_mxfp4_decode_rdna4") if hasattr(torch.ops._rocm_C, op)]
+print(version("vllm"), vllm.__file__, "PR ops:", ops, "flydsl:", version("flydsl"))
+EOF
+done
+```
+
+Expected output:
+
+```text
+0.35.0rc1.dev1007+ge75320613.rocm101 /work/vllm-74379/vllm/__init__.py PR ops: ['moe_mxfp4_gemm_rdna4'] flydsl: 0.5.5
+0.35.0rc1.dev452+g74269ba74.rocm101 /work/vllm-72625/vllm/__init__.py PR ops: ['moe_mxfp4_decode_rdna4'] flydsl: 0.5.5
+```
+
+## 4. Benchmark Procedure
+
+[`run_pr74379_pr72625_mxfp4_moe.sh`](../scripts/vllm/run_pr74379_pr72625_mxfp4_moe.sh) checks that each container runs the expected vLLM build (`+ge75320613`, `+g74269ba74`), copies the benchmark into the containers, runs the four processes of section 6, and compares each M with the fastest arm of the FP8 report's `summary.jsonl`. It does not create or remove containers, and it deletes its files in the containers afterwards.
+
+```bash
+rocm-smi --showpids    # GPU 0 must be idle
+scripts/vllm/run_pr74379_pr72625_mxfp4_moe.sh
+```
+
+Settings are environment variables, and the defaults are the values used here: `MS=1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192`, `ROUTINGS=32`, `WEIGHT_SETS=2`, `TRIALS=10`, `OUT=logs/pr74379-pr72625-mxfp4-moe-r9700`, and `FP8_SUMMARY=logs/pr74902-pr75022-fp8-moe-r9700/summary.jsonl`. The run took about 1.5 minutes.
+
+The runner writes to `$OUT`:
+
+- `74379.jsonl`, `72625.jsonl`: one row per process run and M, two runs per arm
+- `summary.jsonl`: per M, the fastest FP8 arm and its time, each MXFP4 arm's two runs, their median, and the speedup over the fastest FP8 arm
+- `console.log`: benchmark output, including each process's vLLM and FlyDSL versions, the selected backend and experts class, and W4A4's kernel limits
+
+The checks of sections 7.5 and 7.6 ran right after, in this order:
+
+```bash
+L=$PWD/logs/pr74379-pr72625-mxfp4-moe-r9700
+OUT=$L/fp8-control scripts/vllm/run_pr74902_pr75022_fp8_moe.sh                        # FP8, 2 weight sets
+OUT=$L/ws16/fp8 WEIGHT_SETS=16 scripts/vllm/run_pr74902_pr75022_fp8_moe.sh             # FP8, 16 weight sets
+OUT=$L/ws16 WEIGHT_SETS=16 FP8_SUMMARY=$L/ws16/fp8/summary.jsonl \
+  scripts/vllm/run_pr74379_pr72625_mxfp4_moe.sh                                        # MXFP4, 16 weight sets
+```
+
+Each took about 1.5–2 minutes. To run one arm by hand, use the container with the arm's build, for example:
+
+```bash
+docker cp scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py w4a8-pr72625:/tmp/
+docker exec -w /tmp w4a8-pr72625 python3 bench_pr74379_pr72625_mxfp4_moe.py \
+  --arm 72625 --M 1 --M 64 --M 128 --M 8192 --out /tmp/72625.jsonl
+```
+
+Arm W4A8 runs in `w4a8-pr74379` with `--arm 74379`. `--out` appends, so delete the file before a new run.
+
+## 5. Reproduction Files
+
+- Benchmark: [`scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py`](../scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py)
+- Runner: [`scripts/vllm/run_pr74379_pr72625_mxfp4_moe.sh`](../scripts/vllm/run_pr74379_pr72625_mxfp4_moe.sh)
+- Kernel-trace analysis (section 7.3): [`scripts/vllm/kernel_trace_per_call.py`](../scripts/vllm/kernel_trace_per_call.py)
+- FP8 benchmark and runner: those of the [FP8 report](./fp8-moe-r9700-pr74902-pr75022-pr72047-repro.md), section 6
+- Raw logs: [`logs/pr74379-pr72625-mxfp4-moe-r9700/`](../logs/pr74379-pr72625-mxfp4-moe-r9700/)
+
+## 6. Run Order
+
+The runner executes four fresh processes:
+
+```text
+W4A8 (PR 74379)
+W4A4 (PR 72613 + 72625)
+W4A4 (PR 72613 + 72625)
+W4A8 (PR 74379)
+```
+
+Both arms run every M in `MS`. For each arm, it uses the median of its two process runs. The mirrored order gives both arms the same average position in the sequence, so slow drift in GPU temperature or clocks affects both alike.
+
+## 7. Results
+
+### 7.1 Side by side with the fastest FP8 arm
+
+Each cell is the median per-call latency in `µs`. The factor in parentheses is the speedup over the fastest FP8 arm at the same M, `FP8 µs / arm µs`; above 1× is faster than FP8. **Bold** marks the fastest of the three. FP8 arms: A base, B PR 74902, C PR 75022, D PR 72047. The last two columns show the PR kernels that ran in the checked call.
+
+| M | Fastest FP8 (`µs`) | W4A8: PR 74379 (`µs`) | W4A4: PR 72613 + 72625 (`µs`) | W4A8 kernels | W4A4 kernels |
+|---:|---:|---:|---:|---|---|
+| 1 | 31.14 (D) | 43.89 (0.71×) | **21.28 (1.46×)** | WMMA, 16-row blocks | HIP decode |
+| 2 | 50.33 (D) | 52.13 (0.97×) | **30.33 (1.66×)** | WMMA, 16-row blocks | HIP decode |
+| 4 | 88.25 (D) | 74.45 (1.19×) | **51.60 (1.71×)** | WMMA, 16-row blocks | HIP decode |
+| 8 | 164.38 (D) | 111.19 (1.48×) | **90.70 (1.81×)** | WMMA, 16-row blocks | HIP decode |
+| 16 | 299.88 (B) | 173.98 (1.72×) | **155.26 (1.93×)** | WMMA, 16-row blocks | HIP decode |
+| 32 | 466.67 (B) | 270.90 (1.72×) | **246.90 (1.89×)** | WMMA, 16-row blocks | HIP decode |
+| 64 | 634.34 (C) | 363.83 (1.74×) | **353.22 (1.80×)** | WMMA, 16-row blocks | HIP decode |
+| 128 | 714.03 (C) | **423.10 (1.69×)** | 444.14 (1.61×) | WMMA, 16-row blocks | FlyDSL |
+| 256 | 753.48 (B) | 474.37 (1.59×) | **463.14 (1.63×)** | WMMA, 16-row blocks | FlyDSL |
+| 512 | 799.58 (B) | 509.22 (1.57×) | **496.35 (1.61×)** | WMMA, 32-row blocks | FlyDSL |
+| 1024 | 871.11 (B) | 774.91 (1.12×) | **527.94 (1.65×)** | WMMA, 32-row blocks | FlyDSL |
+| 2048 | 1064.33 (B) | 1460.49 (0.73×) | **721.04 (1.48×)** | WMMA, 64-row blocks | FlyDSL |
+| 4096 | 1500.03 (C) | 3270.78 (0.46×) | **1302.18 (1.15×)** | hybrid, 256-row blocks | FlyDSL |
+| 8192 | **2532.19 (C)** | 6574.70 (0.39×) | 2902.69 (0.87×) | hybrid, 256-row blocks | FlyDSL |
+
+PR 74379 picks the row-block size from the routed slots per expert, `M × 8 / 256`: 16 rows up to 8 slots, 32 up to 32, 64 up to 96, and 256 above (`mxfp4_moe_block_size_rdna4` in `csrc/rocm/moe_mxfp4_gemm_rdna4.cu`). Blocks of 16–64 rows run the WMMA kernel, blocks of 256 rows the hybrid kernel, which stages the decoded weights in LDS.
+
+### 7.2 Bandwidth and compute
+
+| M | Experts/call | Weight GB/s: FP8 best | Weight GB/s: W4A8 | Weight GB/s: W4A4 | TFLOPS: FP8 best | TFLOPS: W4A8 | TFLOPS: W4A4 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 8.0 | 404 (63%) | 152 (24%) | 314 (49%) | 0.81 | 0.57 | 1.18 |
+| 2 | 15.8 | 495 (77%) | 254 (40%) | 436 (68%) | 1.00 | 0.97 | 1.66 |
+| 4 | 30.6 | 546 (85%) | 344 (54%) | 496 (77%) | 1.14 | 1.35 | 1.95 |
+| 8 | 57.6 | 551 (86%) | 433 (68%) | 531 (83%) | 1.22 | 1.81 | 2.22 |
+| 16 | 103.0 | 540 (84%) | 495 (77%) | 554 (87%) | 1.34 | 2.31 | 2.59 |
+| 32 | 163.3 | 551 (86%) | 504 (79%) | 553 (86%) | 1.73 | 2.97 | 3.26 |
+| 64 | 222.4 | 552 (86%) | 511 (80%) | 526 (82%) | 2.54 | 4.43 | 4.56 |
+| 128 | 251.8 | 555 (87%) | 497 (78%) | 474 (74%) | 4.51 | 7.61 | 7.25 |
+| 256 | 255.9 | 534 (83%) | 451 (70%) | 462 (72%) | 8.55 | 13.58 | 13.91 |
+| 512 | 256.0 | 504 (79%) | 420 (66%) | 431 (67%) | 16.11 | 25.30 | 25.96 |
+| 1024 | 256.0 | 462 (72%) | 276 (43%) | 405 (63%) | 29.58 | 33.26 | 48.81 |
+| 2048 | 256.0 | 378 (59%) | 146 (23%) | 297 (46%) | 48.42 | 35.29 | 71.48 |
+| 4096 | 256.0 | 268 (42%) | 65 (10%) | 164 (26%) | 68.72 | 31.52 | 79.16 |
+| 8192 | 256.0 | 159 (25%) | 33 (5%) | 74 (12%) | 81.42 | 31.36 | 71.02 |
+
+How the columns are estimated:
+
+- **Experts/call:** distinct experts that one call routes to, averaged over the 32 routings of each M. The routings are the FP8 report's, so the counts are those of its section 8.
+- **Weight GB/s:** Experts/call × bytes per expert / latency, as a percentage of the 640 GB/s GDDR6 spec (measured copy bandwidth: 599 GB/s, 94% of spec). An MXFP4 expert is 835,584 bytes (`w13` and `w2` codes plus one E8M0 byte per 32 weights, 0.53 byte per weight); an FP8 expert is 1,573,248 bytes, 1.88× more. The column counts only the expert weights. They are most of the traffic up to a few hundred tokens; above that, activation and intermediate buffers, which the column leaves out, grow with M.
+- **TFLOPS:** useful FLOPs, `2 × M × 8 × (512 × 2048 + 2048 × 256)`, divided by the latency. The FP8 dense spec is 389.3 TFLOPS; the W4A8 GEMMs and the W4A4 FlyDSL GEMMs run on the same FP8 matrix instructions.
+
+From M=4 to M=64, W4A4 reads the weights at 77–87% of the spec bandwidth, about as fast as the fastest FP8 arm reads its own weights (84–86%), so it gains close to the full 1.88× byte ratio. W4A8 reads them at 68–80% from M=8 to M=128. Above M=512, both MXFP4 arms fall off: W4A8's compute stays at 31–35 TFLOPS from M=1024 to M=8192, and W4A4's at 71–79 TFLOPS from M=2048 up, where the fastest FP8 arm runs at 48–81 TFLOPS.
+
+### 7.3 Where the time goes
+
+Per-kernel times from `rocprofv3` kernel traces of one benchmark process per arm and M, as medians over the timed calls. The tracer adds about 3 µs of idle time between kernels, so the traced call is longer than the benchmark latency. To reproduce, trace one M and split the trace into calls at a kernel that runs once per call:
+
+```bash
+docker cp scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py w4a8-pr72625:/tmp/
+docker cp scripts/vllm/kernel_trace_per_call.py w4a8-pr72625:/tmp/
+docker exec -w /tmp w4a8-pr72625 rocprofv3 --kernel-trace -d /tmp/rp -o run --output-format csv -- \
+  python3 /tmp/bench_pr74379_pr72625_mxfp4_moe.py --arm 72625 --M 8192 --trials 3 --out /tmp/rp.jsonl
+docker exec -w /tmp w4a8-pr72625 python3 /tmp/kernel_trace_per_call.py /tmp/rp/run_kernel_trace.csv moe_align_block_size
+```
+
+Marker kernels: `moe_align_block_size` for W4A8 at any M, for W4A4 above 64 tokens, and for FP8 arm C; `gate_up_kernel` for W4A4 up to 64 tokens; `per_token_group_quant` for FP8 arm D (use the FP8 benchmark in the FP8 containers).
+
+At M=1 (`µs`):
+
+| Per call | FP8 D: PR 72047 | W4A8: PR 74379 | W4A4: PR 72613 |
+|---|---:|---:|---:|
+| Kernels | 4 | 9 | 3 |
+| gate_up kernel | 14.7 | 11.8 | 9.4 |
+| down kernel | 8.1 | 7.9 | 6.8 |
+| Other kernels | 2.5 | 10.5 | 1.0 |
+| Kernel time | 25.2 | 30.2 | 17.3 |
+| Benchmark latency (no tracer) | 31.1 | 43.9 | 21.3 |
+| Latency minus kernel time | 5.9 | 13.7 | 4.0 |
+
+The other kernels are FP8 D's input quantization and output copy, W4A4's output copy, and W4A8's routing sort (2), FP8 quantization of the input and of the SiLU output (2), SiLU-and-mul, top-k sum, and output copy. In the CUDA graph, each kernel adds about 1.5 µs of launch gap, so the kernel count matters at M=1. The MXFP4 kernels do not read their weights faster than the FP8 HIP kernels: the gate_up kernels read at 571 GB/s (FP8 D, 8.4 MB), 378 GB/s (W4A8, 4.5 MB), and 474 GB/s (W4A4, 4.5 MB). W4A4 is faster because it reads half the bytes and launches three kernels.
+
+At M=8192 (`µs`; TFLOPS of the GEMMs in parentheses):
+
+| Per call | FP8 C: PR 75022 | W4A8: PR 74379 | W4A4: PR 72613 + 72625 |
+|---|---:|---:|---:|
+| Routing sort | 35 | 33 | 34 |
+| Input quantization | 88 | 88 | 80 |
+| gate_up GEMM | 839 (164) | 1,305 (105) | 1,079 (127) |
+| SiLU-and-mul and its quantization | 131 | 153 + 374 | in the gate_up epilogue |
+| down GEMM | 741 (93) | 3,603 (19) | 1,113 (62) |
+| Top-k sum | 553 | 654 | in the down GEMM |
+| Output copy and other | 94 | 95 | 94 |
+| Kernel time | 2,481 | 6,304 | 2,400 |
+| Idle after the kernels longer than 1 ms | none | 556 (278 + 278) | 556 (279 + 278) |
+| Traced call | 2,531 | 6,893 | 2,974 |
+| Benchmark latency (no tracer) | 2,532 | 6,575 | 2,903 |
+
+W4A4 fuses SiLU-and-mul, its quantization, the router weights, and the top-k sum into its two GEMMs, so its kernels take 3% less time than FP8 C's although each of its GEMMs is slower. Both of its GEMMs run longer than 1 ms, and the 0.56 ms of idle time after them (section 7.4) makes the call 15% slower than FP8. W4A8's down GEMM runs at 19 TFLOPS, and its separate SiLU, quantization, and top-k sum kernels add another 1.2 ms. The W4A8 process traced here is 4.8% slower than the benchmark median; W4A8's two benchmark runs at M=8192 differ by 4.0% (section 7.6).
+
+### 7.4 Kernels longer than 1 ms
+
+In every trace, the next kernel starts 3–12 µs after the previous one ends, except after kernels that run longer than about 1 ms, where it starts 272–283 µs later. This happens after W4A4's two GEMMs at M=8192 (1.08 and 1.11 ms) but not at M=6144 (0.89 and 0.74 ms), and after W4A8's down GEMM at M=4096 (1.72 ms) but not after its gate_up GEMM there (0.79 ms). No FP8 kernel runs longer than 1 ms at M≤8192.
+
+It is not specific to the PR kernels, to CUDA graphs, or to the tracer. A PyTorch elementwise kernel shows it, traced (0.88 ms kernel: 12.6 µs idle after it; 1.33 ms kernel: 276 µs) and timed without the tracer. A plain HIP program without PyTorch shows it too, 200–230 µs per kernel. Running the benchmark round eagerly instead of as a CUDA graph does not remove it. The cause was not identified; it may be specific to this driver and firmware. It costs W4A4 about 0.55 ms at M=8192 (19% of its latency), and W4A8 about 0.28 ms at M=4096 and 0.55 ms at M=8192.
+
+<details>
+<summary>Reproduce the idle time after long kernels</summary>
+
+Run in any of the containers. Without the effect, the second kernel takes 1.5× the first:
+
+```bash
+docker exec -i -w /tmp w4a8-base python3 - <<'EOF'
+import torch
+
+res = []
+for n in (2**27, 3 * 2**26):  # x.mul_() over 128M and 192M BF16 values: about 0.9 and 1.35 ms
+    x = torch.ones(n, device="cuda", dtype=torch.bfloat16)
+    for _ in range(3):
+        x.mul_(1.0001)
+    torch.cuda.synchronize()
+    s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+    s.record()
+    for _ in range(20):
+        x.mul_(1.0001)
+    e.record()
+    e.synchronize()
+    res.append(s.elapsed_time(e) * 1e3 / 20)
+print(f"128M: {res[0]:.1f} us, 192M: {res[1]:.1f} us, excess over 1.5x: {res[1] - 1.5 * res[0]:.1f} us")
+EOF
+```
+
+Here it printed `128M: 892.1 us, 192M: 1583.9 us, excess over 1.5x: 245.7 us`. The same test as a HIP program (a grid-stride `x[i] *= 1.0001f` over 64M, 96M, and 128M floats, 20 launches each, built with `hipcc --offload-arch=gfx1201`) gave 927.9, 1619.3, and 2057.3 µs per kernel: 227 and 201 µs above linear scaling.
+
+</details>
+
+### 7.5 Cold-weight check: 16 weight sets
+
+With two weight sets, a call can find part of its weights in the Infinity Cache when the same weight set ran two calls earlier and the calls are small. Smaller weights make this more likely, and MXFP4 weights are half the size of FP8 weights. With 16 weight sets, a round reads 202–3,264 MB, and the same weight set returns only every 16 calls. The run used the commands of section 4.
+
+| M | Fastest FP8, 16 sets (`µs`) | W4A8, 16 sets (`µs`) | vs. 2 sets | W4A4, 16 sets (`µs`) | vs. 2 sets |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 31.20 | 43.40 (0.72×) | -1.1% | **22.89 (1.36×)** | +7.6% |
+| 2 | 50.40 | 52.22 (0.97×) | +0.2% | **33.50 (1.50×)** | +10.4% |
+| 4 | 88.28 | 74.65 (1.18×) | +0.3% | **55.58 (1.59×)** | +7.7% |
+| 8 | 164.46 | 115.01 (1.43×) | +3.4% | **91.90 (1.79×)** | +1.3% |
+| 16 | 299.71 | 181.76 (1.65×) | +4.5% | **155.42 (1.93×)** | +0.1% |
+| 32 | 466.81 | 284.58 (1.64×) | +5.0% | **247.33 (1.89×)** | +0.2% |
+| 64 | 634.30 | 382.44 (1.66×) | +5.1% | **354.18 (1.79×)** | +0.3% |
+| 128 | 714.45 | **444.20 (1.61×)** | +5.0% | 444.71 (1.61×) | +0.1% |
+| 256 | 753.63 | 493.60 (1.53×) | +4.1% | **462.35 (1.63×)** | -0.2% |
+| 512 | 800.73 | 528.18 (1.52×) | +3.7% | **494.77 (1.62×)** | -0.3% |
+| 1024 | 871.10 | 779.62 (1.12×) | +0.6% | **528.13 (1.65×)** | 0.0% |
+| 2048 | 1064.33 | 1471.26 (0.72×) | +0.7% | **723.97 (1.47×)** | +0.4% |
+| 4096 | 1501.57 | 3257.62 (0.46×) | -0.4% | **1304.99 (1.15×)** | +0.2% |
+| 8192 | **2560.98** | 6603.23 (0.39×) | +0.4% | 2909.72 (0.88×) | +0.2% |
+
+- **W4A4, M=1–4:** 7.6–10.4% slower with 16 weight sets, so with two sets part of its weights came from the Infinity Cache. Its speedup over FP8 drops from 1.46–1.71× to 1.36–1.59×. A served model reads every layer's experts once per step, with gigabytes of other weights in between, so the 16-set numbers are the closer estimate there. In an earlier exploratory run, 32 weight sets gave the same W4A4 times as 16 (within 0.1% at M=1–16).
+- **W4A8, M=8–512:** 3.4–5.1% slower with 16 weight sets. Cache reuse does not explain this: from M=128 up, every call reads all 256 experts of its weight set (214 MB, 3.3× the Infinity Cache) with either setting. The cause was not investigated. W4A8 at M=1–4 and both arms from M=1024 up change by at most 1.1%.
+- **FP8:** the fastest FP8 arm changes by at most 0.12% against the same-session run with two weight sets, so the comparison above is like for like. Its M=8192 time is 1.1% above the FP8 report's in both same-session runs (section 7.6).
+
+### 7.6 Checks
+
+All from the runs of sections 7.1 and 7.5:
+
+- All 56 rows of each run (2 arms × 14 M × 2 process runs) ran as CUDA graph replays.
+- `kernel_hit` is true in every row. W4A8 ran `moe_mxfp4_gemm_rdna4` twice per call with the block sizes of section 7.1. W4A4 ran `moe_mxfp4_decode_rdna4` once per call up to M=64 and the FlyDSL `mxfp4_moe` above. W4A4's kernel limits, chosen from the weight scales at load, were 64 tokens for the decode op and 65,535 for the FlyDSL kernels, both with folded weight scales.
+- The two process runs of an arm differ by at most 0.22% (W4A4) and at most 1.16% (W4A8, M≤4096). W4A8 at M=8192 is the exception: 6,445.5 vs. 6,703.9 µs (4.0%), and 4.2% with 16 weight sets, although within each process its 10 trials agree within 0.2%. Within a process, the 10 trials span at most 2% except at M=1 (up to 6.1%).
+- The relative L2 error against the FP32 reference is 0.040–0.046 for W4A8, the size of the FP8 activation-quantization error (the FP8 arms: 0.041–0.045), and 0.202–0.217 for W4A4, the size of the MXFP4 activation-quantization error. W4A4's output is bit-identical to vLLM's OCP MX emulation experts at every M (relative error 0.0), as PR 72613 and PR 72625 state for their test cases.
+- FP8 control: the FP8 report's runner, rerun in the same session, reproduces that report's numbers within 0.38% for every arm at M≤4096, and within 1.1% at M=8192. The fastest FP8 arm's time differs by at most 0.14% at M≤4096.
+- Cross-check: PR 72613 reports this MoE layer (Qwen4-35B-A3B at TP2 on R9700s) at 17 µs for 1 token, 56 µs for 4, and 366 µs for 64; here W4A4 takes 21.3, 51.6, and 353.2 µs, and its kernels take 17.3 µs at M=1 (section 7.3). PR 72625 reports 0.90 ms at 2,491 tokens; here W4A4 takes 0.72 ms at 2,048 and 1.30 ms at 4,096 tokens.
+
+## 8. Interpretation
+
+- **M=1–8 (decode): W4A4 is the fastest.** It is 1.46–1.81× faster than the fastest FP8 arm, PR 72047's HIP decode path (1.36–1.79× with cold weights). Its decode op launches two kernels, which read the MXFP4 weights directly. W4A8 is slower than FP8 at M=1 (0.71×) and equal at M=2 (0.97×): its two GEMMs are faster than FP8 D's (19.7 vs. 22.8 µs at M=1), but its nine kernels per call add about 24 µs. It passes FP8 from M=4 (1.19×) and reaches 1.48× at M=8.
+- **M=16–512: both MXFP4 arms are 1.57–1.93× faster than FP8**, close to the 1.88× ratio of weight bytes. W4A4 is 1.61–1.93× and W4A8 1.57–1.74× faster (1.52–1.66× with cold weights). From M=64 to M=512 the two are within 3% of each other, except at M=128, where W4A8 is 5% faster.
+- **M=1024–8192: W4A4 keeps most of its lead, W4A8 loses it.** W4A4 is 1.65× faster at M=1024, 1.48× at M=2048, and 1.15× at M=4096. At M=8192 it reaches 0.87× of FP8's speed: the 0.56 ms of idle time after its two GEMMs (section 7.4) outweighs its 3% shorter kernel time. W4A8 is 1.12× faster at M=1024 and reaches 0.39–0.73× of FP8's speed from M=2048 up: its compute stays at 31–35 TFLOPS, its down GEMM runs at 19 TFLOPS at M=8192, and its separate SiLU, quantization, and top-k sum kernels cost 1.2 ms there.
+- **W4A8 vs. W4A4:** W4A4 is faster at 13 of 14 batch sizes: by 2–12% from M=16 to M=512 except M=128, and by 1.2–2.5× at M=1–8 and M≥1024. PR 74379 was tuned on GPT-OSS-20B, whose decode steps take its SWMMAC path; this layer never does.
+- **The formats are not interchangeable.** PR 74379 serves weight-only MXFP4 checkpoints (W4A16 semantics, run as W4A8) and has to be enabled with `--moe-backend rdna4`. PR 72613 + 72625 serve W4A4 checkpoints, which define MXFP4 activations; vLLM picks them for such checkpoints by default. A W4A4 checkpoint's accuracy is set by its quantization, not by these kernels: on random data, its MXFP4 activations give a 0.20–0.22 layer error against FP32 where FP8 activations give 0.04.
+
+## 9. Limitations
+
+- Operator-level benchmark of one MoE layer. No model loading, attention, KV cache, sampling, or end-to-end serving.
+- Synthetic weights (N(0, 0.05²) quantized to MXFP4) and uniform random routing. Real routing is skewed, which changes how many experts a step touches. The relative errors are for random data and do not measure model accuracy.
+- One RX 9070 XT (317 W power cap). The PRs target the Radeon AI PRO R9700, which has the same chip but different power and clock limits.
+- Each result is the median of two process runs. Differences below about 1% are within run-to-run variation, except for W4A8 at M=8192 (4%).
+- The idle time after kernels longer than 1 ms (section 7.4) is a property of this system. On a system without it, W4A4 at M=8192 and W4A8 at M≥4096 would be about 0.28 ms faster per long kernel.
+- The arms run on vLLM trees with different upstream bases (section 1). PR 72625's branch has merged newer main since; its kernels are unchanged, but its oracle file now comes from newer main, and its selection there was not rerun.
+- In the PR 74379 tree, the compressed-tensors MXFP4 MoE method (`PackedMxfp4MoEMethod`) builds its quant config with GPT-OSS's SwiGLU constants (`swiglu_limit=7.0`) for every model, so a SiLU layer loaded that way runs a clamped SiLU-and-mul. This benchmark uses the quant config of Quark's `w_mxfp4` method, which has no clamp. The clamp changes only the activation kernel and was not measured.
+- PR 74379's limits: gfx12 only, SiLU or SwiGLU-OAI, no expert parallelism, and weight scales within 26 E8M0 steps per output column (checked at load). PR 72613 + 72625's limits: SiLU, BF16 input, no bias or LoRA, hidden and intermediate sizes the kernels cover, weight scales up to 2^125 (decode) and 2^121 (FlyDSL), and above 64 tokens FlyDSL installed and no expert parallelism; everything else runs the emulation.
+
+## 10. Raw Logs
+
+- [`logs/pr74379-pr72625-mxfp4-moe-r9700/`](../logs/pr74379-pr72625-mxfp4-moe-r9700/): the run behind sections 7.1 and 7.2 (`74379.jsonl`, `72625.jsonl`, `summary.jsonl`, `console.log`)
+- [`fp8-control/`](../logs/pr74379-pr72625-mxfp4-moe-r9700/fp8-control/): the same-session FP8 rerun with two weight sets (section 7.6)
+- [`ws16/`](../logs/pr74379-pr72625-mxfp4-moe-r9700/ws16/) and [`ws16/fp8/`](../logs/pr74379-pr72625-mxfp4-moe-r9700/ws16/fp8/): the MXFP4 and FP8 runs with 16 weight sets (section 7.5)
