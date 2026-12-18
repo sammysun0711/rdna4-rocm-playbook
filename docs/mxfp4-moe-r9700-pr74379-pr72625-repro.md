@@ -11,7 +11,42 @@
 - [Add W4A4 MXFP4 MoE decode kernel for RDNA4](https://github.com/vllm-project/vllm/pull/72613) (W4A4, 1–64 tokens)
 - [Add W4A4 MXFP4 MoE prefill kernels for RDNA4](https://github.com/vllm-project/vllm/pull/72625) (W4A4, above 64 tokens; stacked on PR 72613)
 
-**Key finding:** with the FP8 report's method and parameters, the W4A4 kernels of PR #72613 + #72625 are the fastest option at almost every batch size: 1.46–1.93× faster than the fastest FP8 arm from M=1 to M=1024, 1.48× at M=2048, and 1.15× at M=4096 (section 7.1). From M=8 to M=64 they read the expert weights at 82–87% of the spec bandwidth, so their 1.80–1.93× speedup there comes close to the 1.88× byte ratio of FP8 to MXFP4 weights. The W4A8 kernels of PR #74379 are 1.48–1.74× faster than FP8 from M=8 to M=512, but slower at M=1 (0.71×), where nine kernels per call cost more than the FP8 HIP decode path of PR #72047, and from M=2048 up (0.39–0.73×), where its down GEMM takes 3.6 ms at M=8192 against 0.74 ms for FP8. At M=8192, W4A4 is also slower than FP8 (0.87×) although its kernels take 3% less time: on this system, every kernel that runs longer than about 1 ms is followed by about 0.28 ms of idle GPU time (section 7.4). With fully cold weights, W4A4's lead at M=1–4 shrinks to 1.36–1.59× (section 7.5). The W4A4 speed comes with MXFP4 activations: its error against an FP32 reference is 0.20–0.22, five times the 0.04 of W4A8 and FP8, and its output is bit-identical to vLLM's W4A4 emulation.
+## 核心结论（Key Findings）
+
+口径：单层 MoE 算子（Qwen4-35B-A3B TP2：256 专家、top-k 8、hidden 2048、每卡 intermediate 256），方法与参数同 FP8 报告。加速 = 最快 FP8 arm 的延迟 / 本 arm 的延迟，大于 1× 即比 FP8 快。
+
+| | M=1–4 | M=8–64 | M=128–1024 | M=2048–8192 |
+|---|---|---|---|---|
+| W4A4 对 FP8 加速 | 1.46–1.71× | 1.80–1.93× | 1.61–1.65× | 0.87–1.48× |
+| W4A8 对 FP8 加速 | 0.71–1.19× | 1.48–1.74× | 1.12–1.69× | 0.39–0.73× |
+| 达到 roofline：W4A4 | 52–83% | 88–93% | 70–79% | 28–53% |
+| 达到 roofline：W4A8 | 25–57% | 72–86% | 48–83% | 13–26% |
+| 达到 roofline：最快 FP8 | 68–91% | 90–92% | 79–93% | 33–66% |
+| 主要限制 | 小 kernel 延迟与 launch 间隔 | 权重读带宽，已接近上限 | 权重读带宽 | slot 结果往返显存、长 kernel 后空闲、GEMM 效率 |
+
+roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofline 时间 / 实测延迟。字节只计被路由专家的权重和 BF16 输入输出，FP8 按它自己的权重字节算；599 GB/s 是实测拷贝带宽（第 7.2 节），250 TFLOPS 是本卡 317 W 下 FP8 GEMM 实测的可持续算力（[FP8 GEMM 报告](./fp8-gemm-gfx1201-investigation-1216.md)第 7 节）。M=8192 受算力限制，其余受带宽限制。
+
+- **W4A4 几乎全程最快**：14 个 M 中 12 个最快（M=128 时 W4A8 快 5%，M=8192 时 FP8 最快）。M=8–64 达到 roofline 的 88–93%，加速接近 FP8 与 MXFP4 权重的字节比 1.88×。权重全冷时，M=1–4 的加速降到 1.36–1.59×（第 7.5 节）。
+- **M=8192 输给 FP8 主要因为 GPU 空闲**：W4A4 融合了 SiLU、量化和 top-k sum，kernel 总时间比 FP8 少 3%，但两个超过 1 ms 的 GEMM 之后各有约 0.28 ms GPU 空闲（第 7.4 节）。
+- **精度与适用格式**：W4A4 的激活是 MXFP4，对 FP32 参考的相对 L2 误差为 0.20–0.22，是 W4A8 和 FP8（0.04）的 5 倍，输出与 vLLM 的 W4A4 仿真逐位一致。PR 74379 用于 weight-only MXFP4 checkpoint，需 `--moe-backend rdna4` 开启；PR 72613 + 72625 用于 W4A4 checkpoint，vLLM 默认选中。
+
+### 距 roofline 差距大、值得深入优化的点
+
+**共性问题**
+
+1. **slot 结果在显存里往返（M≥2048）。** down GEMM 先把每个路由 slot（token × 专家）的 BF16 结果写回显存，再读出来做 top-k 求和。M=8192 时这些结果有 268 MB，往返一次按 599 GB/s 约 0.9 ms，已超过整层的 roofline（0.82 ms）。FP8 C（PR 75022）的 down（741 µs）和 top-k sum（553 µs）都接近满带宽，流量大部分就是这次往返；W4A8 的 top-k sum 也要 654 µs。W4A4 在 down kernel 内求和，但为了与 `moe_sum` 逐位一致，仍先写出再读回：按约 650 MB 流量估算需 1.09 ms，与实测 down 的 1.11 ms（62 TFLOPS）接近。方向：在寄存器或 LDS 内归约、FP32 原子累加（放弃逐位一致），或按 64 MB Infinity Cache 分块。
+2. **超过 1 ms 的 kernel 之后约 0.28 ms 空闲。** W4A4 在 M=8192 因此损失 0.56 ms（19%），扣除后约 2.35 ms，比 FP8 快约 1.08×；W4A8 在 M=4096 和 8192 分别损失约 0.28 和 0.55 ms。PyTorch 和纯 HIP 程序都能复现，原因未明（第 7.4 节）。方向：定位驱动或固件的根因，或验证把长 kernel 拆短能否规避。
+
+**W4A8（PR 74379）**
+
+3. **大 M 的 GEMM 效率低，down 最差。** 整体算力从 M=1024 起停在 31–35 TFLOPS。M=8192 时 down GEMM 用 3,603 µs、19 TFLOPS，只有 250 TFLOPS 的 8%；同 arm 的 gate_up 有 105 TFLOPS，FP8 C 的 down 写出同样 268 MB 只要 741 µs。M=4096 时 down（1.72 ms）比 FLOPs 多一倍的 gate_up（0.79 ms）还慢。hybrid kernel 和块尺寸阈值是按 GPT-OSS-20B（K=2880）调的；本层 down 的 K 只有 256，每个 workgroup 只跑 2 个 K-stage，A 的 gather、B 的解码、barrier 和逐元素写出的 epilogue 都摊不薄（据代码推断，未用计数器验证）。
+4. **中间激活的 FP8 量化耗时是同数据量输入量化的 4.3 倍。** M=8192 时量化 SiLU 输出（65,536 行 × 256）用 374 µs，有效带宽 135 GB/s；元素数相同的输入量化（8,192 行 × 2,048）只要 88 µs，接近 84 µs 的带宽下限。原因是 `scaled_fp8_quant` 每行启动一个 256 线程的 block，行长 256 时只有 16 个线程在读写。SiLU-and-mul 另占一个 kernel（153 µs）。方向：把 SiLU-and-mul 和量化融合，或像 W4A4 一样放进 gate_up 的 epilogue，约可省 0.4 ms。
+5. **decode（M=1–4）只达到 roofline 的 25–57%。** M=1 时 43.9 µs，roofline 为 11.2 µs：每次调用 9 个 kernel，辅助 kernel 和 launch 间隔共约 24 µs，gate_up 读权重也只有 378 GB/s（第 7.3 节）。PR 自带的 direct routing、SWMMAC 和融合加权归约的 decode 路径只对 GPT-OSS-20B 的形状（E=32、top-k 4、2880×2880、SwiGLU-OAI）开放。方向：推广到本层形状（SiLU、E=256、top-k 8）。
+
+**W4A4（PR 72613 + 72625）**
+
+6. **FlyDSL 路径（M>64）效率偏低。** M 从 64 到 128 时由 HIP decode 切到 FlyDSL，达到 roofline 的比例从 88% 降到 79%（同区间 W4A8 为 86%→83%，FP8 为 92%→93%）；M=128–1024 只有 70–79%（FP8 为 79–93%）。若像 FP8 一样达到 85%，M=512 的加速可从 1.61× 提到约 1.87×。M=8192 时 gate_up 只有 127 TFLOPS，约为 250 TFLOPS 的一半（FP8 C 的 Triton kernel 为 164 TFLOPS）。FlyDSL 的行块固定为 32 行，而 M≥2048 时每个专家平均有 64 行以上，可考虑更大的行块，减少权重的重复读取。
+7. **M=1 只达到 roofline 的 52%。** 3 个 kernel 共 17.3 µs（roofline 11.2 µs），其中 down kernel 只读 2.2 MB 权重，带宽只有 328 GB/s（第 7.3 节）。方向：gate_up 运行时预取 down 的权重，或把两步合进一个 kernel。
 
 ## 1. Benchmark Arms
 
