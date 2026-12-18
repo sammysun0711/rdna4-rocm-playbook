@@ -1,0 +1,86 @@
+"""Correctness check of w4a8_moe_rdna4 against its torch emulation and an fp32 reference."""
+import argparse
+import sys
+import time
+
+import torch
+
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+import w4a8_moe_rdna4 as m  # noqa: E402
+
+p = argparse.ArgumentParser()
+p.add_argument("--M", type=int, action="append", default=[])
+p.add_argument("--E", type=int, default=256)
+p.add_argument("--H", type=int, default=2048)
+p.add_argument("--I", type=int, default=256)
+p.add_argument("--topk", type=int, default=8)
+args = p.parse_args()
+Ms = args.M or [1, 4, 8, 64, 512, 4096]
+E, H, I, TOPK = args.E, args.H, args.I, args.topk
+GROUP = 32
+MID = torch.tensor([0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0], device="cuda")
+
+
+def quant_mxfp4(w):
+    blocks = w.unflatten(-1, (-1, GROUP))
+    exp = torch.floor(torch.log2(blocks.abs().amax(-1, keepdim=True))) - 2
+    v = blocks * torch.exp2(-exp)
+    codes = torch.bucketize(v.abs().clamp(max=6.0), MID) | (v < 0).long() << 3
+    codes = codes.flatten(-2).to(torch.uint8)
+    return (codes[..., 0::2] | codes[..., 1::2] << 4).contiguous(), (exp.squeeze(-1) + 127).to(torch.uint8)
+
+
+g = torch.Generator(device="cuda").manual_seed(1000)
+w13 = torch.empty((E, 2 * I, H // 2), dtype=torch.uint8, device="cuda")
+s13 = torch.empty((E, 2 * I, H // 32), dtype=torch.uint8, device="cuda")
+w2 = torch.empty((E, H, I // 2), dtype=torch.uint8, device="cuda")
+s2 = torch.empty((E, H, I // 32), dtype=torch.uint8, device="cuda")
+for e in range(0, E, 16):
+    w13[e:e + 16], s13[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), 2 * I, H), device="cuda", generator=g) * 0.05)
+    w2[e:e + 16], s2[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), H, I), device="cuda", generator=g) * 0.05)
+moe = m.W4A8MoE(w13, s13, w2, s2, TOPK)
+W13 = m.dequant_prepared(w13, s13)
+W2 = m.dequant_prepared(w2, s2)
+
+for M in Ms:
+    gi = torch.Generator(device="cuda").manual_seed(100_000 * M)
+    x = torch.randn((M, H), device="cuda", dtype=torch.bfloat16, generator=gi)
+    ids = torch.rand((M, E), device="cuda", generator=gi).topk(TOPK, dim=-1).indices.to(torch.int32)
+    tw = torch.softmax(torch.randn((M, TOPK), device="cuda", generator=gi), dim=-1)
+    t0 = time.time()
+    out = moe(x, tw, ids)
+    torch.cuda.synchronize()
+    t1 = time.time()
+    emu = m.emulate(x, tw, ids, w13, s13, w2, s2)
+    ref = torch.zeros((M, H), device="cuda")
+    for e in ids.unique().tolist():
+        tok, slot = (ids == e).nonzero(as_tuple=True)
+        gu = x[tok].float() @ W13[e].T
+        hh = torch.nn.functional.silu(gu[:, :I]) * gu[:, I:]
+        ref.index_add_(0, tok, (hh @ W2[e].T) * tw[tok, slot, None])
+    d_emu = (out.float() - emu.float())
+    rel = lambda a, b: ((a.float() - b.float()).norm() / b.float().norm()).item()  # noqa: E731
+    # intermediates: xq/xs must be bit-exact; hq/hs from the kernel's xq (fp32 sum order differs)
+    L = moe.last
+    xq_e, xs_e = m.quant_rows(x.float())
+    if "xq" not in L:  # small-M path quantizes x inside gate_up
+        L = dict(L, xq=xq_e.to(torch.float8_e4m3fn), xs=xs_e)
+    xq_ok = bool((L["xq"].float() == xq_e).all()) and bool((L["xs"] == xs_e).all())
+    hrow = torch.empty((M * TOPK, I), device="cuda")
+    flat = ids.view(-1).long()
+    tokv = torch.arange(M * TOPK, device="cuda") // TOPK
+    for e in flat.unique().tolist():
+        rows = (flat == e).nonzero().flatten()
+        gu = (L["xq"].float()[tokv[rows]] @ W13[e].T) * L["xs"][tokv[rows], None]
+        g_ = gu[:, :I].to(torch.bfloat16).float()
+        u_ = gu[:, I:].to(torch.bfloat16).float()
+        hrow[rows] = (torch.nn.functional.silu(g_).to(torch.bfloat16).float() * u_).to(torch.bfloat16).float()
+    hq_e, hs_e = m.quant_rows(hrow)
+    hq_k = L["hq"].float()
+    nflip = int((hq_k != hq_e).sum())
+    hs_rel = ((L["hs"] - hs_e).abs() / hs_e).max().item()
+    print(f"M={M:5d}  xq/xs exact {xq_ok}  hq mismatches {nflip}/{hq_e.numel()} "
+          f"(max |d| {(hq_k - hq_e).abs().max().item():.3g})  hs max rel {hs_rel:.2e}")
+    print(f"M={M:5d}  vs emulation: rel {rel(out, emu):.2e} max|d| {d_emu.abs().max().item():.3e} "
+          f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {rel(out, ref):.4f} "
+          f"(emu vs ref {rel(emu, ref):.4f})  first call {t1 - t0:.1f}s", flush=True)
