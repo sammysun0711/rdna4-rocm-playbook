@@ -789,11 +789,14 @@ def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
 
 
 @functools.cache
-def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
+def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = False):
     """down for large blocks, one launch per column group of CG = 8*CW columns: the block's
     BM hq rows (all of K = I) go to LDS once; wave w owns CW columns (TW row tiles of W2) for all
     BM/16 token tiles.  Slot rows go to out_slots [numel, CG] (reused by every launch), then the
-    fused top-k sum as in compile_down."""
+    fused top-k sum as in compile_down.
+    DBUF: launch g uses half g % 2 of out_slots [2, numel, CG], so that two launches can run at
+    once (one per stream): most top-k sums of a launch run in its last tenth, when a token's
+    last slot row is written, and the other launch keeps the GPU busy then."""
     NW = 8
     TW = CW // 16
     CG = NW * CW
@@ -829,6 +832,7 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
         ]
         npost = g_ld(bnp, 0, 1, fx.Int32)[0]
         if b * BM < npost:
+            sbase = ((g % 2) * (numel * CG)) if DBUF else fx.Int32(0)   # this launch's slots
             e = g_ld(beid, b, 1, fx.Int32)[0]
             storage = fx.SharedAllocator().allocate(Storage).peek()
             px, pflag = storage.xbuf.ptr, storage.flag.ptr
@@ -885,7 +889,7 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
                     for t in range_constexpr(TW):
                         fsv = row_factors(bs, e * H + nblk[t] * 16 + h * 8)
                         y = [(out_[(t * MT + mt) * 8 + i] * fsv[i] * f).to(fx.BFloat16) for i in range(8)]
-                        g_st(bo, sid[mt] * CG + wave * CW + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
+                        g_st(bo, sbase + sid[mt] * CG + wave * CW + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
                              fx.BFloat16)
             agent = fx.rocdl.SyncScope.Agent
             fx.memory_fence(syncscope=agent, ordering=fx.AtomicOrdering.Release)
@@ -913,7 +917,7 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
                 if tk >= 0:
                     s8 = [fx.Float32(0.0)] * 8
                     for k in range_constexpr(TOPK):
-                        v = g_ld(bo, (tk * TOPK + k) * CG + cin, 8, fx.BFloat16)
+                        v = g_ld(bo, sbase + (tk * TOPK + k) * CG + cin, 8, fx.BFloat16)
                         s8 = [s8[i] + v[i].to(fx.Float32) for i in range(8)]
                     g_st(bout, tk * H + g * CG + cin,
                          vec([s_.to(fx.BFloat16) for s_ in s8], fx.BFloat16), 8, fx.BFloat16)
@@ -1376,7 +1380,8 @@ class W4A8MoE:
             return dict(direct=False, BM=32, CW=64, per_launch=False, lds=False)
         if rows <= 16384:
             return dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64)
-        return dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32)
+        return dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32,
+                    dbuf=rows <= 32768)   # two [rows, 256] BF16 slot buffers fit the cache
 
     @staticmethod
     def path_name(M, top_k):
@@ -1386,7 +1391,7 @@ class W4A8MoE:
         return (("direct" if c["direct"] else f"sorted-bm{c['BM']}") + f"-cw{c['CW']}"
                 + (f"-d{c.get('BMD', c['BM'])}x{8 * c.get('CWD', c['CW'])}")
                 + ("-perlaunch" if c["per_launch"] else "") + ("-lds" if c["lds"] else "")
-                + ("-ldsd" if c.get("ldsd", c["lds"]) else ""))
+                + ("-ldsd" if c.get("ldsd", c["lds"]) else "") + ("-dbuf" if c.get("dbuf") else ""))
 
     def _small(self, x, topk_weights, topk_ids, out, cfg):
         M, H = x.shape
@@ -1473,12 +1478,25 @@ class W4A8MoE:
             sorted_ids, expert_ids, num_post = aligned[1]
             blocks = expert_ids.numel()
         if ldsd:
-            down = compile_down_lds(H, I, BMD, CWD, TOPK)
-            slots = torch.empty((numel, CG), dtype=torch.bfloat16, device=dev)
+            dbuf = cfg.get("dbuf", False)
+            down = compile_down_lds(H, I, BMD, CWD, TOPK, dbuf)
+            slots = torch.empty((2 if dbuf else 1, numel, CG), dtype=torch.bfloat16, device=dev)
+            if dbuf:
+                # launch g on stream g % 2 into slot half g % 2: two launches run at once and
+                # fill each other's tails
+                if getattr(self, "side2", None) is None:
+                    self.side2 = torch.cuda.Stream(device=dev)
+                self.side2.wait_stream(stream)
             for g in range(NG):
-                run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
-                    sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1),
-                    numel, g, blocks, stream)
+                st = self.side2 if dbuf and g % 2 else stream
+                with torch.cuda.stream(st):
+                    run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
+                        sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1),
+                        numel, g, blocks, st)
+            if dbuf:
+                stream.wait_stream(self.side2)
+                for t in (hq, hs, tw, slots, ctr, out, sorted_ids, expert_ids, num_post):
+                    t.record_stream(self.side2)
             self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots)
             return out
         down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"])

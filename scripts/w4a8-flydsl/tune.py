@@ -19,8 +19,10 @@ CONFIGS = {
     # down with hq rows in LDS, one launch per column group
     "gu32/d32ldscw64": dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64),
     "gu32lds/d32ldscw64": dict(direct=False, BM=32, CW=64, per_launch=True, lds=True, CWD=64),
-    # large M: gate_up with X in LDS
+    # large M: gate_up with X in LDS (W4A8MoE.config picks -dbuf up to 32768 slot rows)
     "gu64lds/d64lds": dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32),
+    "gu64lds/d64lds-dbuf": dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32,
+                                dbuf=True),
     "gu64lds/d64ldscw64": dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=64),
     "gu64lds/d32ldscw64": dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=32, CWD=64),
 }
