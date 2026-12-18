@@ -24,8 +24,8 @@ gfx942 A8W4 GEMM in luocheng25/aiter@luocheng/gemm-a8w4 (aiter/ops/flydsl/kernel
 
 MoE structure (E experts, top-k, hidden H, intermediate I):
   quant      x [M, H] bf16 -> xq fp8 [M, H], xs f32 [M]
-  routing    moe_align_block_size (vLLM) for sorted 16/32/64-row blocks, on a side stream
-             concurrent with quant
+  routing    moe_align_block_size (vLLM) for sorted 16/32/64-row blocks, before quant on the
+             same stream
   gate_up    grouped GEMM over all 2I rows of w13; epilogue: scale, bf16, SiLU-and-mul (bf16),
              per-row amax over the I outputs (across the WG's waves), FP8 quant -> hq, hs
   down       grouped GEMM; epilogue scale * router weight -> bf16 slot rows; top-k sum fused:
@@ -1442,14 +1442,10 @@ class W4A8MoE:
         stream = torch.cuda.current_stream(dev)
         direct, BM = cfg["direct"], cfg["BM"]
         if not direct:
-            # the routing sort runs on a side stream, concurrently with the quant kernel
-            if getattr(self, "side", None) is None:
-                self.side = torch.cuda.Stream(device=dev)
-            self.side.wait_stream(stream)
-            with torch.cuda.stream(self.side):
-                aligned = [moe_align_block_size(topk_ids, bm, E) for bm in dict.fromkeys((BM, BMD))]
-            for t in (t_ for a in aligned for t_ in a):
-                t.record_stream(stream)
+            # the routing sort, in order on the caller's stream: on a side stream next to the
+            # quant kernel it saves at most 8 us, and a graph with a second stream can run with
+            # ~15 us between all its kernels, depending on HIP's queue assignment
+            aligned = [moe_align_block_size(topk_ids, bm, E) for bm in dict.fromkeys((BM, BMD))]
         xq = torch.empty((M, H), dtype=torch.float8_e4m3fn, device=dev)
         xs = torch.empty((M,), dtype=torch.float32, device=dev)
         ctr = torch.empty((NG * M,), dtype=torch.int32, device=dev)
@@ -1460,7 +1456,6 @@ class W4A8MoE:
             num_post = expert_ids  # unused
             blocks = numel
         else:
-            stream.wait_stream(self.side)
             sorted_ids, expert_ids, num_post = aligned[0]
             blocks = expert_ids.numel()
         hq = torch.empty((numel, I), dtype=torch.float8_e4m3fn, device=dev)
