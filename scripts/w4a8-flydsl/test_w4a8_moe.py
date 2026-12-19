@@ -81,6 +81,19 @@ for M in Ms:
     hs_rel = ((L["hs"] - hs_e).abs() / hs_e).max().item()
     print(f"M={M:5d}  xq/xs exact {xq_ok}  hq mismatches {nflip}/{hq_e.numel()} "
           f"(max |d| {(hq_k - hq_e).abs().max().item():.3g})  hs max rel {hs_rel:.2e}")
+    if L.get("sort") is not None:  # routing sort vs vLLM's (any order within an expert)
+        from vllm.model_executor.layers.fused_moe.moe_align_block_size import moe_align_block_size
+        S, BM = L["sort"], L["sort"]["BM"]
+        s_v, e_v, n_v = moe_align_block_size(ids, BM, E)
+        n = int(S["num_post"][0])
+        nb = n // BM
+        same_blocks = n == int(n_v[0]) and torch.equal(S["expert_ids"][:nb], e_v[:nb])
+        key = lambda s, e: (e[:nb].repeat_interleave(BM).long() * (M * TOPK + 1)  # noqa: E731
+                            + s[:n].long()).sort().values
+        same_slots = same_blocks and torch.equal(key(S["sorted_ids"], S["expert_ids"]), key(s_v, e_v))
+        pad_last = bool(((S["sorted_ids"][:n] == M * TOPK).view(nb, BM).int().diff(dim=1) >= 0).all())
+        print(f"M={M:5d}  sort vs moe_align_block_size: blocks {same_blocks}  slots per expert "
+              f"{same_slots}  padding after the rows of a block {pad_last}")
     print(f"M={M:5d}  vs emulation: rel {rel(out, emu):.2e} max|d| {d_emu.abs().max().item():.3e} "
           f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {rel(out, ref):.4f} "
           f"(emu vs ref {rel(emu, ref):.4f})  first call {t1 - t0:.1f}s", flush=True)

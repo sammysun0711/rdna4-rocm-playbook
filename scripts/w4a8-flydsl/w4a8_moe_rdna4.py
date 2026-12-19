@@ -24,8 +24,8 @@ gfx942 A8W4 GEMM in luocheng25/aiter@luocheng/gemm-a8w4 (aiter/ops/flydsl/kernel
 
 MoE structure (E experts, top-k, hidden H, intermediate I):
   quant      x [M, H] bf16 -> xq fp8 [M, H], xs f32 [M]
-  routing    moe_align_block_size (vLLM) for sorted 16/32/64-row blocks, before quant on the
-             same stream
+  routing    sorted 16/32/64-row blocks in the layout of vLLM's moe_align_block_size, computed
+             by the first workgroups of the quant launch (compile_quant)
   gate_up    grouped GEMM over all 2I rows of w13; epilogue: scale, bf16, SiLU-and-mul (bf16),
              per-row amax over the I outputs (across the WG's waves), FP8 quant -> hq, hs
   down       grouped GEMM; epilogue scale * router weight -> bf16 slot rows; top-k sum fused:
@@ -36,8 +36,8 @@ Kernels by slot rows M * top-k (W4A8MoE.config):
   <= 128     one launch (compile_small_fused): split-K gate_up per slot with the x quant in
              each workgroup, then token-major down workgroups that prefetch W2 and wait on a
              per-token flag; top-k sum in LDS
-  <= 8192    quant, sort, gate_up (16/32-row blocks, X straight from global), down (one
-             launch, column-group-major)
+  <= 8192    quant + sort (one launch), gate_up (16/32-row blocks, X straight from global),
+             down (one launch, column-group-major)
   <= 16384   as above, down with the block's hq rows in LDS, one launch per 512 columns
   larger     64-row blocks with X in LDS for gate_up and down, padding row tiles skipped, down
              one launch per 256 columns so the [rows, 256] slot buffer stays in the 64 MB
@@ -55,6 +55,8 @@ from flydsl.expr import const_expr, gpu, range_constexpr
 FP8_MAX = 448.0
 MAX_DELTA = 11
 TOPK_MAX = 8
+SORT_SLOTS = 2048   # routing-sort slots per workgroup (8 per thread)
+SORT_WG_MAX = 128   # sort workgroups that must be resident together
 
 # ----------------------------------------------------------------------------- helpers
 
@@ -264,41 +266,169 @@ def dequant_prepared(codes, scales):
 
 
 @functools.cache
-def compile_quant(H: int, NG: int):
+def compile_quant(H: int, NG: int, E: int = 256, BM: int = 16):
     """Per-token FP8 quant: one row per wave, 8 rows per workgroup.  Also zeroes the row's
-    NG arrival counters of the down kernel (ctr [NG, M])."""
+    NG arrival counters of the down kernel (ctr [NG, M]).
+
+    The first KS workgroups (KS > 0) run the routing sort instead, next to the quant ones: the
+    layout of vLLM's moe_align_block_size for BM-row blocks (sorted_ids [numel + E (BM - 1)]
+    with padding value numel, expert_ids, num_post), in any order within an expert.  Sort
+    workgroup k takes slots k * SORT_SLOTS + j * 256 + tid (j < SORT_SLOTS / 256), ranks them
+    within their expert by LDS atomics, and (KS > 1) adds its count of each expert to a global
+    counter (sws[32 e], one 128-byte line per expert) to get its base there; after a barrier
+    among the KS workgroups (they are dispatched first, so all resident), each scans the
+    padded expert counts and scatters its slots, and workgroup e % KS writes expert e's block
+    ids and padding.  The last workgroup to finish resets the counters, so sws [32 E + 64]
+    must start at zero."""
     NJ = H // 256
+    SPT = SORT_SLOTS // 256
+    ARRIVE, DEPART = 32 * E, 32 * E + 32
+    assert E <= 256
+
+    @fx.struct
+    class Storage:
+        lcnt: fx.Array[fx.Int32, 256]
+        wbase: fx.Array[fx.Int32, 256]
+        scan: fx.Array[fx.Int32, 256]
+        wtot: fx.Array[fx.Int32, 8]
+        flag: fx.Array[fx.Int32, 1]
 
     @flyc.kernel
-    def w4a8_quant(x: fx.Tensor, xq: fx.Tensor, xs: fx.Tensor, ctr: fx.Tensor, M: fx.Int32):
+    def w4a8_quant(x: fx.Tensor, xq: fx.Tensor, xs: fx.Tensor, ctr: fx.Tensor, M: fx.Int32,
+                   topk: fx.Tensor, sorted_ids: fx.Tensor, expert_ids: fx.Tensor,
+                   num_post: fx.Tensor, sws: fx.Tensor, numel: fx.Int32, KS: fx.Int32):
         tid = fx.thread_idx.x
         lane, wave = tid % 32, tid // 32
-        row = fx.block_idx.x * 8 + wave
-        bx, bq, bs, bc = buf(x), buf(xq), buf(xs), buf(ctr)
-        if row < M:
-            if lane < NG:
-                g_st(bc, lane * M + row, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
-            vals = []
-            for j in range_constexpr(NJ):
-                v = g_ld(bx, row * H + (j * 32 + lane) * 8, 8, fx.BFloat16)
-                vals.extend(v[i].to(fx.Float32) for i in range(8))
-            amax = fx.Float32(0.0)
-            for v in vals:
-                amax = amax.maximumf(abs(v))
-            for off in (1, 2, 4, 8, 16):
-                amax = amax.maximumf(amax.shuffle_xor(off, 32))
-            s = row_scale(amax)
-            r = recip(s)
-            for j in range_constexpr(NJ):
-                q = [div_exact(vals[j * 8 + i], s, r).to(fx.Float8E4M3FN) for i in range(8)]
-                g_st(bq, row * H + (j * 32 + lane) * 8, vec(q, fx.Float8E4M3FN), 8, fx.Float8E4M3FN)
-            if lane == 0:
-                g_st(bs, row, vec([s]), 1, fx.Float32)
+        bid = fx.block_idx.x
+        if bid < KS:
+            btk, bsid, beid, bnp, bws = [
+                buf(t) for t in (topk, sorted_ids, expert_ids, num_post, sws)
+            ]
+            agent = fx.rocdl.SyncScope.Agent
+            i32p = fx.PointerType.get(fx.Int32.ir_type, fx.AddressSpace.Global, 4)
+            wsb = fx.ptrtoint(fx.get_iter(sws))
+            storage = fx.SharedAllocator().allocate(Storage).peek()
+            plc, pwb = storage.lcnt.ptr, storage.wbase.ptr
+            psc, pwt, pfl = storage.scan.ptr, storage.wtot.ptr, storage.flag.ptr
+            slot = [bid * SORT_SLOTS + j * 256 + tid for j in range(SPT)]
+            # buf() has no bounds checking: clamp the load, expert 0 past numel
+            es = [(s_ < numel).select(g_ld(btk, fx.min(s_, numel - 1), 1, fx.Int32)[0], fx.Int32(0))
+                  for s_ in slot]
+            lds_st(plc, tid, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+            gpu.barrier()
+            lr = []
+            for j in range_constexpr(SPT):
+                r_ = fx.Int32(0)
+                if slot[j] < numel:
+                    r_ = fx.atomic_add(plc + es[j], fx.Int32(1),
+                                       syncscope=fx.rocdl.SyncScope.Workgroup,
+                                       ordering=fx.AtomicOrdering.Monotonic)
+                lr.append(r_)
+            gpu.barrier()
+            c = lds_ld(plc, tid, 1, fx.Int32)[0]   # this workgroup's slots of expert tid
+            if KS > 1:
+                wb = fx.Int32(0)
+                if c > 0:
+                    cp = fx.inttoptr(i32p, wsb + fx.Int64(tid * 32) * 4)
+                    wb = fx.atomic_add(cp, c, syncscope=agent, ordering=fx.AtomicOrdering.Monotonic)
+                lds_st(pwb, tid, vec([wb], fx.Int32), 1, fx.Int32)
+                # barrier among the KS sort workgroups
+                fx.memory_fence(syncscope=agent, ordering=fx.AtomicOrdering.Release)
+                gpu.barrier()
+                if tid == 0:
+                    ap = fx.inttoptr(i32p, wsb + fx.Int64(ARRIVE) * 4)
+                    fx.atomic_add(ap, fx.Int32(1), syncscope=agent,
+                                  ordering=fx.AtomicOrdering.Release)
+                    v = fx.atomic_add(ap, fx.Int32(0), syncscope=agent,
+                                      ordering=fx.AtomicOrdering.Acquire)
+                    while v < KS:
+                        fx.rocdl.s_sleep(1)
+                        v = fx.atomic_add(ap, fx.Int32(0), syncscope=agent,
+                                          ordering=fx.AtomicOrdering.Acquire)
+                gpu.barrier()
+                fx.memory_fence(syncscope=agent, ordering=fx.AtomicOrdering.Acquire)
+                c = (tid < E).select(g_ld(bws, fx.min(tid, fx.Int32(E - 1)) * 32, 1, fx.Int32)[0],
+                                     fx.Int32(0))
+            else:
+                lds_st(pwb, tid, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+            # exclusive scan of the padded counts, thread t = expert t
+            pc = (c + (BM - 1)) // BM * BM
+            lds_st(psc, tid, vec([pc], fx.Int32), 1, fx.Int32)
+            gpu.barrier()
+            off = fx.Int32(0)
+            for j in range_constexpr(32):
+                v = lds_ld(psc, wave * 32 + j, 1, fx.Int32)[0]
+                off = off + (fx.Int32(j) < lane).select(v, fx.Int32(0))
+            if lane == 31:
+                lds_st(pwt, wave, vec([off + pc], fx.Int32), 1, fx.Int32)
+            gpu.barrier()
+            tot = fx.Int32(0)
+            for w_ in range_constexpr(8):
+                v = lds_ld(pwt, fx.Int32(w_), 1, fx.Int32)[0]
+                off = off + (fx.Int32(w_) < wave).select(v, fx.Int32(0))
+                tot = tot + v
+            lds_st(psc, tid, vec([off], fx.Int32), 1, fx.Int32)   # each thread reads only its own
+            gpu.barrier()
+            if (bid == 0) & (tid == 0):
+                g_st(bnp, 0, vec([tot], fx.Int32), 1, fx.Int32)
+            if (tid < E) & (tid % KS == bid):
+                b0 = off // BM
+                for j in range(b0, b0 + pc // BM, fx.Int32(1)):
+                    g_st(beid, j, vec([tid], fx.Int32), 1, fx.Int32)
+                for p in range(off + c, off + pc, fx.Int32(1)):
+                    g_st(bsid, p, vec([numel], fx.Int32), 1, fx.Int32)
+            for j in range_constexpr(SPT):
+                pos = (lds_ld(psc, es[j], 1, fx.Int32)[0] + lds_ld(pwb, es[j], 1, fx.Int32)[0]
+                       + lr[j])
+                if slot[j] < numel:
+                    g_st(bsid, pos, vec([slot[j]], fx.Int32), 1, fx.Int32)
+            if KS > 1:
+                # the last workgroup out resets the counters for the next call
+                gpu.barrier()
+                if tid == 0:
+                    dp = fx.inttoptr(i32p, wsb + fx.Int64(DEPART) * 4)
+                    old = fx.atomic_add(dp, fx.Int32(1), syncscope=agent,
+                                        ordering=fx.AtomicOrdering.AcqRel)
+                    lds_st(pfl, 0, vec([(old == KS - 1).select(fx.Int32(1), fx.Int32(0))], fx.Int32),
+                           1, fx.Int32)
+                gpu.barrier()
+                if lds_ld(pfl, 0, 1, fx.Int32)[0] == 1:
+                    if tid < E:
+                        g_st(bws, tid * 32, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+                    if tid == 0:
+                        g_st(bws, fx.Int32(ARRIVE), vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+                        g_st(bws, fx.Int32(DEPART), vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+        else:
+            row = (bid - KS) * 8 + wave
+            bx, bq, bs, bc = buf(x), buf(xq), buf(xs), buf(ctr)
+            if row < M:
+                if lane < NG:
+                    g_st(bc, lane * M + row, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+                vals = []
+                for j in range_constexpr(NJ):
+                    v = g_ld(bx, row * H + (j * 32 + lane) * 8, 8, fx.BFloat16)
+                    vals.extend(v[i].to(fx.Float32) for i in range(8))
+                amax = fx.Float32(0.0)
+                for v in vals:
+                    amax = amax.maximumf(abs(v))
+                for off in (1, 2, 4, 8, 16):
+                    amax = amax.maximumf(amax.shuffle_xor(off, 32))
+                s = row_scale(amax)
+                r = recip(s)
+                for j in range_constexpr(NJ):
+                    q = [div_exact(vals[j * 8 + i], s, r).to(fx.Float8E4M3FN) for i in range(8)]
+                    g_st(bq, row * H + (j * 32 + lane) * 8, vec(q, fx.Float8E4M3FN), 8,
+                         fx.Float8E4M3FN)
+                if lane == 0:
+                    g_st(bs, row, vec([s]), 1, fx.Float32)
 
     @flyc.jit
     def launch(x: fx.Tensor, xq: fx.Tensor, xs: fx.Tensor, ctr: fx.Tensor, M: fx.Int32,
+               topk: fx.Tensor, sorted_ids: fx.Tensor, expert_ids: fx.Tensor,
+               num_post: fx.Tensor, sws: fx.Tensor, numel: fx.Int32, KS: fx.Int32,
                grid: fx.Int32, stream: fx.Stream = fx.Stream(None)):  # noqa: B008
-        w4a8_quant(x, xq, xs, ctr, M).launch(grid=(grid,), block=(256,), stream=stream)
+        w4a8_quant(x, xq, xs, ctr, M, topk, sorted_ids, expert_ids, num_post, sws, numel,
+                   KS).launch(grid=(grid,), block=(256,), stream=stream)
 
     return launch
 
@@ -1364,6 +1494,8 @@ class W4A8MoE:
         # per-token done / down-arrival counters of the fused small-M kernel (self-resetting)
         self.MMAX_SMALL = 32
         self.done = torch.zeros(2 * self.MMAX_SMALL, dtype=torch.int32, device=w13.device)
+        # expert counters, arrive and depart of the routing sort in compile_quant (self-resetting)
+        self.sws = torch.zeros(32 * self.E + 64, dtype=torch.int32, device=w13.device)
 
     @staticmethod
     def config(M, top_k):
@@ -1441,15 +1573,29 @@ class W4A8MoE:
         dev = x.device
         stream = torch.cuda.current_stream(dev)
         direct, BM = cfg["direct"], cfg["BM"]
-        if not direct:
-            # the routing sort, in order on the caller's stream: on a side stream next to the
-            # quant kernel it saves at most 8 us, and a graph with a second stream can run with
-            # ~15 us between all its kernels, depending on HIP's queue assignment
-            aligned = [moe_align_block_size(topk_ids, bm, E) for bm in dict.fromkeys((BM, BMD))]
         xq = torch.empty((M, H), dtype=torch.float8_e4m3fn, device=dev)
         xs = torch.empty((M,), dtype=torch.float32, device=dev)
         ctr = torch.empty((NG * M,), dtype=torch.int32, device=dev)
-        run(compile_quant(H, NG), x.view(-1), xq.view(-1), xs, ctr, M, (M + 7) // 8, stream)
+        ids = topk_ids.view(-1)
+        assert ids.dtype == torch.int32
+        KS = (numel + SORT_SLOTS - 1) // SORT_SLOTS
+        if not direct and BMD == BM and KS <= SORT_WG_MAX:
+            # the routing sort runs in the quant launch (its first KS workgroups), in the
+            # layout of vLLM's moe_align_block_size
+            npad = numel + E * (BM - 1)
+            if numel < E:
+                npad = min(numel * BM, npad)
+            sorted_ids = torch.empty((npad,), dtype=torch.int32, device=dev)
+            expert_ids = torch.empty(((npad + BM - 1) // BM,), dtype=torch.int32, device=dev)
+            num_post = torch.empty((1,), dtype=torch.int32, device=dev)
+            run(compile_quant(H, NG, E, BM), x.view(-1), xq.view(-1), xs, ctr, M, ids,
+                sorted_ids, expert_ids, num_post, self.sws, numel, KS, KS + (M + 7) // 8, stream)
+            aligned = [(sorted_ids, expert_ids, num_post)]
+        else:
+            if not direct:
+                aligned = [moe_align_block_size(topk_ids, bm, E) for bm in dict.fromkeys((BM, BMD))]
+            run(compile_quant(H, NG, E, BM), x.view(-1), xq.view(-1), xs, ctr, M, ids, ctr, ctr,
+                ctr, ctr, numel, 0, (M + 7) // 8, stream)
         if direct:
             sorted_ids = topk_ids.view(-1)  # unused
             expert_ids = topk_ids.view(-1).to(torch.int32)
@@ -1458,6 +1604,8 @@ class W4A8MoE:
         else:
             sorted_ids, expert_ids, num_post = aligned[0]
             blocks = expert_ids.numel()
+        sort = None if direct else dict(sorted_ids=sorted_ids, expert_ids=expert_ids,
+                                        num_post=num_post, BM=BM)
         hq = torch.empty((numel, I), dtype=torch.float8_e4m3fn, device=dev)
         hs = torch.empty((numel,), dtype=torch.float32, device=dev)
         w13, w2 = self.w13, self.w2
@@ -1492,7 +1640,7 @@ class W4A8MoE:
                 stream.wait_stream(self.side2)
                 for t in (hq, hs, tw, slots, ctr, out, sorted_ids, expert_ids, num_post):
                     t.record_stream(self.side2)
-            self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots)
+            self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, sort=sort)
             return out
         down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"])
         if cfg["per_launch"]:
@@ -1506,7 +1654,7 @@ class W4A8MoE:
             run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
                 sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1), numel,
                 blocks, 0, blocks * NG, stream)
-        self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots)
+        self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, sort=sort)
         return out
 
 
