@@ -30,7 +30,8 @@ MoE structure (E experts, top-k, hidden H, intermediate I):
              per-row amax over the I outputs (across the WG's waves), FP8 quant -> hq, hs
   down       grouped GEMM; epilogue scale * router weight -> bf16 slot rows; top-k sum fused:
              the last workgroup to write a token's slot rows of a column group sums them in
-             slot order (vLLM moe_sum numerics)
+             slot order (vLLM moe_sum numerics).  Option W4A8MoE(slot_fp8=True): FP8 slot rows
+             with a power-of-two scale per 64 columns (half the slot bytes, not moe_sum numerics)
 
 Kernels by slot rows M * top-k (W4A8MoE.config):
   <= 128     one launch (compile_small_fused): split-K gate_up per slot with the x quant in
@@ -62,6 +63,7 @@ SORT_SLOTS = 2048   # routing-sort slots per workgroup (8 per thread)
 SORT_WG_MAX = 128   # sort workgroups that must be resident together
 MALL_NT = 5         # gfx12 load TH_LOAD_RT_NT: regular in L0 / L2, non-temporal in the MALL
 LOG2E = 1.4426950408889634
+SLOT_SEG = 64       # FP8 slot rows (slot_fp8): one power-of-two scale per 64 columns of a row
 
 # ----------------------------------------------------------------------------- helpers
 
@@ -224,6 +226,65 @@ def silu_mul(g, u):
     d4 = fx.Float32(fx.rocdl.exp2(fx.Float32.ir_type, as_ir_value(t))) + fx.Float32(0.25)
     s = round_bf16(div_exact(g4, d4, rcp(d4)))
     return round_bf16(s * u)
+
+
+def f32_bits(b):
+    """The fp32 with bit pattern b (Int32)."""
+    return vec([b], fx.Int32).bitcast(fx.Float32)[0]
+
+
+def slot_scale_bits(amax):
+    """Bit pattern of the scale of a 64-column FP8 slot segment with maximum |value| amax: the
+    smallest power of two p with amax / p <= 448, at least 2^-126 (the smallest normal)."""
+    ab = vec([amax]).bitcast(fx.Int32)[0]
+    pe = (ab & fx.Int32(0x7F800000)) - fx.Int32(8 << 23)        # 2^(e - 8), amax = m 2^e
+    pe = pe + ((ab & fx.Int32(0x7FFFFF)) > fx.Int32(0x600000)).select(fx.Int32(1 << 23),
+                                                                      fx.Int32(0))  # m > 1.75
+    return (pe < fx.Int32(1 << 23)).select(fx.Int32(1 << 23), pe)
+
+
+def slot8_scales(ys, TW, MT, CW, wave, l16, pam, BM):
+    """Scales of the FP8 slot rows written by a down epilogue (slot_fp8).  ys[mt][t]: the lane's
+    8 slot values (bf16-rounded, as fp32) of token tile mt, 16-column tile t: columns
+    wave * CW + 16t + 8h + i of row 16mt + l16.  Returns pe[mt][s], the bit pattern of the scale
+    of the wave's 64-column segment s (CW >= 64), or of the segment the wave is part of
+    (CW < 64: the maxima of its 64 / CW waves are combined in LDS at pam, NW * BM floats, after
+    a workgroup barrier, so every wave must call this)."""
+    amx = []
+    for mt in range_constexpr(MT):
+        row = []
+        for s in range_constexpr(max(1, TW // 4)):
+            a_ = fx.Float32(0.0)
+            for t in range_constexpr(4 * s, min(TW, 4 * s + 4)):
+                for i in range_constexpr(8):
+                    a_ = a_.maximumf(abs(ys[mt][t][i]))
+            row.append(a_.maximumf(a_.shuffle_xor(16, 32)))   # the lane holding 8h + 8 .. 15
+        amx.append(row)
+    if CW < 64:
+        WPS = 64 // CW
+        for mt in range_constexpr(MT):   # both lanes of a pair store the same value
+            lds_st(pam, wave * BM + mt * 16 + l16, vec([amx[mt][0]]), 1, fx.Float32)
+        gpu.barrier()
+        lead = (wave // WPS) * WPS
+        for mt in range_constexpr(MT):
+            a_ = fx.Float32(0.0)
+            for w_ in range_constexpr(WPS):
+                a_ = a_.maximumf(lds_ld(pam, (lead + w_) * BM + mt * 16 + l16, 1, fx.Float32)[0])
+            amx[mt] = [a_]
+    return [[slot_scale_bits(a_) for a_ in row] for row in amx]
+
+
+def slot8_words(y8, pe):
+    """8 slot values -> 2 dwords of FP8 E4M3 (RNE) of y / p (exact power-of-two scaling)."""
+    inv = f32_bits(fx.Int32(0x7F000000) - pe)   # 1 / p
+    q = [y_ * inv for y_ in y8]
+    return [pack_fp8(q[0:4]), pack_fp8(q[4:8])]
+
+
+def slot8_values(words, p):
+    """2 dwords of FP8 slot values and their scale p (fp32) -> 8 fp32 values (exact)."""
+    q8 = vec(words, fx.Int32).bitcast(fx.Float8E4M3FN)
+    return [q8[i].to(fx.Float32) * p for i in range(8)]
 
 
 def run(launcher, *args):
@@ -619,7 +680,7 @@ def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, WCM: int =
 
 @functools.cache
 def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
-                 PER_LAUNCH: bool = False, WCM: int = 0):
+                 PER_LAUNCH: bool = False, WCM: int = 0, SLOT8: bool = False):
     """down over one row block x CG = 8 * CW output channels and the top-k sum.
 
     Slot rows y[sid] = bf16(acc * s2 * hs[sid] * w[sid]) go to out_slots; the workgroups run
@@ -629,7 +690,10 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
     columns (fp32, slot order) into out [M, H] bf16 -- vLLM's moe_sum, fused.
     PER_LAUNCH: one launch per column group (g is an argument) and out_slots [numel, CG] is
     reused by every launch, so it can stay in the 64 MB Infinity Cache between write and read
-    (and is overwritten there instead of written back)."""
+    (and is overwritten there instead of written back).
+    SLOT8: the slot rows are stored as FP8 E4M3 (out_slots: int32 words, 4 values each) with
+    one power-of-two scale per 64 columns (slot_scale, fp32 [numel, row length / 64]), half the
+    bytes of BF16; the sum dequantizes them.  Not vLLM's moe_sum numerics any more."""
     NW = 8
     CG = NW * CW
     NG = H // CG
@@ -643,6 +707,7 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
     SW = CG if PER_LAUNCH else H   # out_slots row length
     RP = THREADS // (CG // 8)  # token rows summed in parallel (CG/8 threads x 8 columns per row)
     assert I % 256 == 0 and H % CG == 0 and (not DIRECT or BM == 16) and BM % RP == 0
+    assert not SLOT8 or CW % SLOT_SEG == 0
 
     @fx.struct
     class Storage:
@@ -651,8 +716,8 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
     @flyc.kernel
     def w4a8_down(hq: fx.Tensor, hs: fx.Tensor, q2: fx.Tensor, d2: fx.Tensor, s2: fx.Tensor,
                   sorted_ids: fx.Tensor, expert_ids: fx.Tensor, num_post: fx.Tensor,
-                  topk_w: fx.Tensor, out_slots: fx.Tensor, ctr: fx.Tensor, out: fx.Tensor,
-                  numel: fx.Int32, blocks: fx.Int32, g0: fx.Int32):
+                  topk_w: fx.Tensor, out_slots: fx.Tensor, slot_scale: fx.Tensor, ctr: fx.Tensor,
+                  out: fx.Tensor, numel: fx.Int32, blocks: fx.Int32, g0: fx.Int32):
         tid = fx.thread_idx.x
         lane, wave = tid % 32, tid // 32
         l16, h = lane % 16, lane // 16
@@ -661,9 +726,9 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
             b, g = bid, g0
         else:
             b, g = bid % blocks, bid // blocks
-        bhq, bhs, bq, bd, bs, bsid, beid, bnp, btw, bo, bout = [
+        bhq, bhs, bq, bd, bs, bsid, beid, bnp, btw, bo, bsc, bout = [
             buf(t) for t in (hq, hs, q2, d2, s2, sorted_ids, expert_ids, num_post, topk_w,
-                             out_slots, out)
+                             out_slots, slot_scale, out)
         ]
         if const_expr(DIRECT):
             npost = numel
@@ -702,14 +767,33 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
                         bop = [xw[8 * mt + 2 * j], xw[8 * mt + 2 * j + 1]]
                         for t in range_constexpr(TW):
                             acc[t][mt] = wmma(a[t], bop, acc[t][mt])
-            for mt in range_constexpr(MT):
-                if valid[mt]:
-                    f = g_ld(bhs, srow[mt], 1, fx.Float32)[0] * g_ld(btw, srow[mt], 1, fx.Float32)[0]
-                    for t in range_constexpr(TW):
-                        fsv = row_factors(bs, e * H + nblk[t] * 16 + h * 8)
-                        y = [(acc[t][mt][i] * fsv[i] * f).to(fx.BFloat16) for i in range(8)]
-                        g_st(bo, srow[mt] * SW + scol0 + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
-                             fx.BFloat16)
+            if const_expr(SLOT8):
+                fs8 = [row_factors(bs, e * H + nblk[t] * 16 + h * 8) for t in range(TW)]
+                ys = []
+                for mt in range_constexpr(MT):
+                    f8 = g_ld(bhs, srow[mt], 1, fx.Float32)[0] * g_ld(btw, srow[mt], 1, fx.Float32)[0]
+                    ys.append([[round_bf16(acc[t][mt][i] * fs8[t][i] * f8) for i in range(8)]
+                               for t in range(TW)])
+                pes = slot8_scales(ys, TW, MT, CW, wave, l16, None, BM)
+                scol4 = (0 if PER_LAUNCH else g * (CG // 4)) + wave * (CW // 4)
+                sseg = (0 if PER_LAUNCH else g * (CG // SLOT_SEG)) + wave * (CW // SLOT_SEG)
+                for mt in range_constexpr(MT):
+                    if valid[mt]:
+                        for t in range_constexpr(TW):
+                            g_st(bo, srow[mt] * (SW // 4) + scol4 + t * 4 + h * 2,
+                                 vec(slot8_words(ys[mt][t], pes[mt][t // 4]), fx.Int32), 2, fx.Int32)
+                        for s in range_constexpr(TW // 4):
+                            g_st(bsc, srow[mt] * (SW // SLOT_SEG) + sseg + s,
+                                 vec([f32_bits(pes[mt][s])]), 1, fx.Float32)
+            else:
+                for mt in range_constexpr(MT):
+                    if valid[mt]:
+                        f = g_ld(bhs, srow[mt], 1, fx.Float32)[0] * g_ld(btw, srow[mt], 1, fx.Float32)[0]
+                        for t in range_constexpr(TW):
+                            fsv = row_factors(bs, e * H + nblk[t] * 16 + h * 8)
+                            y = [(acc[t][mt][i] * fsv[i] * f).to(fx.BFloat16) for i in range(8)]
+                            g_st(bo, srow[mt] * SW + scol0 + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
+                                 fx.BFloat16)
 
             # fused top-k sum: the last workgroup to write a token's slot rows for this
             # column group sums them.
@@ -746,20 +830,27 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
                 if tk >= 0:
                     s8 = [fx.Float32(0.0)] * 8
                     for k in range_constexpr(TOPK):
-                        v = g_ld(bo, (tk * TOPK + k) * SW + scol, 8, fx.BFloat16)
-                        s8 = [s8[i] + v[i].to(fx.Float32) for i in range(8)]
+                        if const_expr(SLOT8):
+                            rk = tk * TOPK + k
+                            qv = g_ld(bo, rk * (SW // 4) + scol // 4, 2, fx.Int32)
+                            p = g_ld(bsc, rk * (SW // SLOT_SEG) + scol // SLOT_SEG, 1, fx.Float32)[0]
+                            v = slot8_values([qv[0], qv[1]], p)
+                            s8 = [s8[i] + v[i] for i in range(8)]
+                        else:
+                            v = g_ld(bo, (tk * TOPK + k) * SW + scol, 8, fx.BFloat16)
+                            s8 = [s8[i] + v[i].to(fx.Float32) for i in range(8)]
                     g_st(bout, tk * H + col, vec([s_.to(fx.BFloat16) for s_ in s8], fx.BFloat16),
                          8, fx.BFloat16)
 
     @flyc.jit
     def launch(hq: fx.Tensor, hs: fx.Tensor, q2: fx.Tensor, d2: fx.Tensor, s2: fx.Tensor,
                sorted_ids: fx.Tensor, expert_ids: fx.Tensor, num_post: fx.Tensor,
-               topk_w: fx.Tensor, out_slots: fx.Tensor, ctr: fx.Tensor, out: fx.Tensor,
-               numel: fx.Int32, blocks: fx.Int32, g0: fx.Int32, grid: fx.Int32,
+               topk_w: fx.Tensor, out_slots: fx.Tensor, slot_scale: fx.Tensor, ctr: fx.Tensor,
+               out: fx.Tensor, numel: fx.Int32, blocks: fx.Int32, g0: fx.Int32, grid: fx.Int32,
                stream: fx.Stream = fx.Stream(None)):  # noqa: B008
         w4a8_down(hq, hs, q2, d2, s2, sorted_ids, expert_ids, num_post, topk_w, out_slots,
-                  ctr, out, numel, blocks, g0).launch(grid=(grid,), block=(THREADS,),
-                                                     stream=stream)
+                  slot_scale, ctr, out, numel, blocks, g0).launch(grid=(grid,), block=(THREADS,),
+                                                                stream=stream)
 
     return launch
 
@@ -957,7 +1048,7 @@ def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int, WCM: int = 
 
 @functools.cache
 def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = False,
-                     WCM: int = 0):
+                     WCM: int = 0, SLOT8: bool = False):
     """down for large blocks, one launch per column group of CG = 8*CW columns: the block's
     BM hq rows (all of K = I) go to LDS once; wave w owns CW columns (TW row tiles of W2) for all
     BM/16 token tiles.  Slot rows go to out_slots [numel, CG] (reused by every launch), then the
@@ -965,7 +1056,9 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = F
     DBUF: launch g uses half g % 2 of out_slots [2, numel, CG], so that two launches can run at
     once (one per stream): most top-k sums of a launch run in its last tenth, when a token's
     last slot row is written, and the other launch keeps the GPU busy then.
-    WCM: cache policy of the W2 code loads (g_ldc)."""
+    WCM: cache policy of the W2 code loads (g_ldc).
+    SLOT8: FP8 slot rows with one power-of-two scale per 64 columns, as in compile_down (with
+    CW = 32 the two waves of a 64-column segment combine their maxima in LDS)."""
     NW = 8
     TW = CW // 16
     CG = NW * CW
@@ -979,29 +1072,36 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = F
     PIECES = BM * (I // 16)   # 16-byte pieces of the block's hq rows
     PPT = PIECES // THREADS
     RP = THREADS // (CG // 8)
+    NSR = CG // SLOT_SEG      # FP8 slot scales per row
     assert PIECES % THREADS == 0 and I % 256 == 0 and BM % RP == 0
+    assert not SLOT8 or (CW % SLOT_SEG == 0 or SLOT_SEG % CW == 0)
 
     @fx.struct
     class Storage:
         xbuf: fx.Array[fx.Int32, BM * XPW]
         flag: fx.Array[fx.Int32, BM]
+        amx: fx.Array[fx.Float32, NW * BM if SLOT8 and CW < SLOT_SEG else 1]
 
     @flyc.kernel
     def w4a8_down_lds(hq: fx.Tensor, hs: fx.Tensor, q2: fx.Tensor, d2: fx.Tensor,
                       s2: fx.Tensor, sorted_ids: fx.Tensor, expert_ids: fx.Tensor,
                       num_post: fx.Tensor, topk_w: fx.Tensor, out_slots: fx.Tensor,
-                      ctr: fx.Tensor, out: fx.Tensor, numel: fx.Int32, g: fx.Int32):
+                      slot_scale: fx.Tensor, ctr: fx.Tensor, out: fx.Tensor, numel: fx.Int32,
+                      g: fx.Int32):
         tid = fx.thread_idx.x
         lane, wave = tid % 32, tid // 32
         l16, h = lane % 16, lane // 16
         b = fx.block_idx.x
-        bhq, bhs, bq, bd, bs, bsid, beid, bnp, btw, bo, bout = [
+        bhq, bhs, bq, bd, bs, bsid, beid, bnp, btw, bo, bsc, bout = [
             buf(t) for t in (hq, hs, q2, d2, s2, sorted_ids, expert_ids, num_post, topk_w,
-                             out_slots, out)
+                             out_slots, slot_scale, out)
         ]
         npost = g_ld(bnp, 0, 1, fx.Int32)[0]
         if b * BM < npost:
             sbase = ((g % 2) * (numel * CG)) if DBUF else fx.Int32(0)   # this launch's slots
+            if const_expr(SLOT8):
+                sbase = sbase // 4                                       # in int32 words
+                ssbase = ((g % 2) * (numel * NSR)) if DBUF else fx.Int32(0)
             e = g_ld(beid, b, 1, fx.Int32)[0]
             storage = fx.SharedAllocator().allocate(Storage).peek()
             px, pflag = storage.xbuf.ptr, storage.flag.ptr
@@ -1053,14 +1153,33 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = F
             out_ = [outv[i] for i in range(TW * MT * 8)]
             sid = [g_ld(bsid, b * BM + mt * 16 + l16, 1, fx.Int32)[0] for mt in range(MT)]
             valid = [s_ < numel for s_ in sid]
-            for mt in range_constexpr(MT):
-                if valid[mt]:
-                    f = g_ld(bhs, sid[mt], 1, fx.Float32)[0] * g_ld(btw, sid[mt], 1, fx.Float32)[0]
-                    for t in range_constexpr(TW):
-                        fsv = row_factors(bs, e * H + nblk[t] * 16 + h * 8)
-                        y = [(out_[(t * MT + mt) * 8 + i] * fsv[i] * f).to(fx.BFloat16) for i in range(8)]
-                        g_st(bo, sbase + sid[mt] * CG + wave * CW + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
-                             fx.BFloat16)
+            if const_expr(SLOT8):
+                srow = [v_.select(s_, fx.Int32(0)) for v_, s_ in zip(valid, sid)]
+                fs8 = [row_factors(bs, e * H + nblk[t] * 16 + h * 8) for t in range(TW)]
+                ys = []
+                for mt in range_constexpr(MT):
+                    f8 = g_ld(bhs, srow[mt], 1, fx.Float32)[0] * g_ld(btw, srow[mt], 1, fx.Float32)[0]
+                    ys.append([[round_bf16(out_[(t * MT + mt) * 8 + i] * fs8[t][i] * f8)
+                                for i in range(8)] for t in range(TW)])
+                pes = slot8_scales(ys, TW, MT, CW, wave, l16, storage.amx.ptr, BM)
+                sseg = (wave * CW) // SLOT_SEG
+                for mt in range_constexpr(MT):
+                    if valid[mt]:
+                        for t in range_constexpr(TW):
+                            g_st(bo, sbase + sid[mt] * (CG // 4) + wave * (CW // 4) + t * 4 + h * 2,
+                                 vec(slot8_words(ys[mt][t], pes[mt][t // 4]), fx.Int32), 2, fx.Int32)
+                        for s in range_constexpr(max(1, TW // 4)):
+                            g_st(bsc, ssbase + sid[mt] * NSR + sseg + s,
+                                 vec([f32_bits(pes[mt][s])]), 1, fx.Float32)
+            else:
+                for mt in range_constexpr(MT):
+                    if valid[mt]:
+                        f = g_ld(bhs, sid[mt], 1, fx.Float32)[0] * g_ld(btw, sid[mt], 1, fx.Float32)[0]
+                        for t in range_constexpr(TW):
+                            fsv = row_factors(bs, e * H + nblk[t] * 16 + h * 8)
+                            y = [(out_[(t * MT + mt) * 8 + i] * fsv[i] * f).to(fx.BFloat16) for i in range(8)]
+                            g_st(bo, sbase + sid[mt] * CG + wave * CW + t * 16 + h * 8, vec(y, fx.BFloat16), 8,
+                                 fx.BFloat16)
             agent = fx.rocdl.SyncScope.Agent
             fx.memory_fence(syncscope=agent, ordering=fx.AtomicOrdering.Release)
             gpu.barrier()
@@ -1087,19 +1206,27 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = F
                 if tk >= 0:
                     s8 = [fx.Float32(0.0)] * 8
                     for k in range_constexpr(TOPK):
-                        v = g_ld(bo, sbase + (tk * TOPK + k) * CG + cin, 8, fx.BFloat16)
-                        s8 = [s8[i] + v[i].to(fx.Float32) for i in range(8)]
+                        if const_expr(SLOT8):
+                            rk = tk * TOPK + k
+                            qv = g_ld(bo, sbase + rk * (CG // 4) + cin // 4, 2, fx.Int32)
+                            p = g_ld(bsc, ssbase + rk * NSR + cin // SLOT_SEG, 1, fx.Float32)[0]
+                            v = slot8_values([qv[0], qv[1]], p)
+                            s8 = [s8[i] + v[i] for i in range(8)]
+                        else:
+                            v = g_ld(bo, sbase + (tk * TOPK + k) * CG + cin, 8, fx.BFloat16)
+                            s8 = [s8[i] + v[i].to(fx.Float32) for i in range(8)]
                     g_st(bout, tk * H + g * CG + cin,
                          vec([s_.to(fx.BFloat16) for s_ in s8], fx.BFloat16), 8, fx.BFloat16)
 
     @flyc.jit
     def launch(hq: fx.Tensor, hs: fx.Tensor, q2: fx.Tensor, d2: fx.Tensor, s2: fx.Tensor,
                sorted_ids: fx.Tensor, expert_ids: fx.Tensor, num_post: fx.Tensor,
-               topk_w: fx.Tensor, out_slots: fx.Tensor, ctr: fx.Tensor, out: fx.Tensor,
-               numel: fx.Int32, g: fx.Int32, grid: fx.Int32,
+               topk_w: fx.Tensor, out_slots: fx.Tensor, slot_scale: fx.Tensor, ctr: fx.Tensor,
+               out: fx.Tensor, numel: fx.Int32, g: fx.Int32, grid: fx.Int32,
                stream: fx.Stream = fx.Stream(None)):  # noqa: B008
         w4a8_down_lds(hq, hs, q2, d2, s2, sorted_ids, expert_ids, num_post, topk_w, out_slots,
-                      ctr, out, numel, g).launch(grid=(grid,), block=(THREADS,), stream=stream)
+                      slot_scale, ctr, out, numel, g).launch(grid=(grid,), block=(THREADS,),
+                                                             stream=stream)
 
     return launch
 
@@ -1522,11 +1649,16 @@ def compile_small_fused(H: int, I: int, TOPK: int, KS: int, CWT: int):
 
 class W4A8MoE:
     """Prepared weights + launches.  w13: codes [E, 2I, H/2], scales [E, 2I, H/32];
-    w2: codes [E, H, I/2], scales [E, H, I/32] (checkpoint MXFP4 layout)."""
+    w2: codes [E, H, I/2], scales [E, H, I/32] (checkpoint MXFP4 layout).
+    slot_fp8: the down kernels store their slot rows as FP8 with one power-of-two scale per 64
+    columns instead of BF16 (half the slot traffic; the top-k sum then no longer has vLLM's
+    moe_sum numerics).  Applies above 128 slot rows (16 tokens at top-k 8); the small-M
+    kernels sum in LDS."""
 
-    def __init__(self, w13, w13_scale, w2, w2_scale, top_k: int):
+    def __init__(self, w13, w13_scale, w2, w2_scale, top_k: int, slot_fp8: bool = False):
         self.E, N, H2 = w13.shape
         self.H, self.I, self.top_k = H2 * 2, N // 2, top_k
+        self.slot_fp8 = slot_fp8
         self.w13 = prepare_weight(w13, w13_scale, gate_up_order=True)
         self.w2 = prepare_weight(w2, w2_scale)
         # arrival counters of the split-K gate_up; each slot's last workgroup resets its own
@@ -1538,37 +1670,54 @@ class W4A8MoE:
         self.sws = torch.zeros(32 * self.E + 64, dtype=torch.int32, device=w13.device)
 
     @staticmethod
-    def config(M, top_k):
+    def config(M, top_k, slot_fp8=False):
         """Kernel choices by token count: routing, row block, down columns per workgroup and
         whether the down kernel runs one launch per column group.  w13cm / w2cm: cache policy
         of the weight code loads (MALL_NT from 2048 tokens: 1-3% faster there; smaller M: no
-        gain or slower with 16 weight sets)."""
+        gain or slower with 16 weight sets).  slot8: FP8 slot rows (W4A8MoE(slot_fp8=True))."""
         rows = M * top_k
         if rows <= 64:
             return dict(small=True, KS=16, CWT=16, fused=True)
         if rows <= 128:
             return dict(small=True, KS=4, CWT=32, fused=True)
         if rows <= 4096:
-            return dict(direct=False, BM=16, CW=64, per_launch=False, lds=False)
-        if rows <= 8192:
-            return dict(direct=False, BM=32, CW=64, per_launch=False, lds=False)
-        if rows <= 16384:
-            return dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64,
-                        w13cm=MALL_NT, w2cm=MALL_NT)
-        return dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32,
-                    dbuf=rows <= 32768,   # two [rows, 256] BF16 slot buffers fit the cache
-                    w13cm=MALL_NT, w2cm=MALL_NT)
+            c = dict(direct=False, BM=16, CW=64, per_launch=False, lds=False)
+        elif rows <= 8192:
+            c = dict(direct=False, BM=32, CW=64, per_launch=False, lds=False)
+            if slot_fp8:   # half-size slot halves make the LDS down + dbuf pay off (-4% at 1024)
+                c.update(per_launch=True, ldsd=True, CWD=64, dbuf=True)
+        elif rows <= 16384:
+            c = dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64,
+                     dbuf=slot_fp8, w13cm=MALL_NT, w2cm=MALL_NT)
+        else:
+            # two [rows, 256] slot buffers fit the cache: 2 x 16.8 MB at 4096 tokens in BF16,
+            # 2 x 17.8 MB at 8192 tokens in FP8
+            c = dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32,
+                     dbuf=rows <= (65536 if slot_fp8 else 32768), w13cm=MALL_NT, w2cm=MALL_NT)
+        c["slot8"] = slot_fp8
+        return c
 
     @staticmethod
-    def path_name(M, top_k):
-        c = W4A8MoE.config(M, top_k)
+    def path_name(M, top_k, slot_fp8=False):
+        c = W4A8MoE.config(M, top_k, slot_fp8)
         if c.get("small"):
             return f"small-ks{c['KS']}-cwt{c['CWT']}" + ("-fused" if c.get("fused") else "")
         return (("direct" if c["direct"] else f"sorted-bm{c['BM']}") + f"-cw{c['CW']}"
                 + (f"-d{c.get('BMD', c['BM'])}x{8 * c.get('CWD', c['CW'])}")
                 + ("-perlaunch" if c["per_launch"] else "") + ("-lds" if c["lds"] else "")
                 + ("-ldsd" if c.get("ldsd", c["lds"]) else "") + ("-dbuf" if c.get("dbuf") else "")
-                + ("-wnt" if c.get("w2cm") else ""))
+                + ("-wnt" if c.get("w2cm") else "") + ("-s8" if c.get("slot8") else ""))
+
+    @staticmethod
+    def _slot_buffers(shape, slot8, dev):
+        """The down kernels' slot rows: (tensor, kernel argument, scales).  BF16, or FP8 bytes
+        passed as int32 words with fp32 scales per 64 columns (BF16: a 1-element dummy)."""
+        if not slot8:
+            s = torch.empty(shape, dtype=torch.bfloat16, device=dev)
+            return s, s.view(-1), torch.empty((1,), dtype=torch.float32, device=dev)
+        s = torch.empty(shape, dtype=torch.float8_e4m3fn, device=dev)
+        sc = torch.empty(shape[:-1] + (shape[-1] // SLOT_SEG,), dtype=torch.float32, device=dev)
+        return s, s.view(torch.int32).view(-1), sc
 
     def _small(self, x, topk_weights, topk_ids, out, cfg):
         M, H = x.shape
@@ -1607,9 +1756,10 @@ class W4A8MoE:
         M, H = x.shape
         TOPK, I, E = self.top_k, self.I, self.E
         numel = M * TOPK
-        cfg = self.config(M, TOPK)
+        cfg = self.config(M, TOPK, self.slot_fp8)
         if cfg.get("small"):
             return self._small(x, topk_weights, topk_ids, out, cfg)
+        slot8 = cfg.get("slot8", False)
         # down may use its own row block (BMD), columns per wave (CWD) and kernel (ldsd)
         BMD, CWD = cfg.get("BMD", cfg["BM"]), cfg.get("CWD", cfg["CW"])
         ldsd = cfg.get("ldsd", cfg["lds"])
@@ -1667,8 +1817,8 @@ class W4A8MoE:
             blocks = expert_ids.numel()
         if ldsd:
             dbuf = cfg.get("dbuf", False)
-            down = compile_down_lds(H, I, BMD, CWD, TOPK, dbuf, cfg.get("w2cm", 0))
-            slots = torch.empty((2 if dbuf else 1, numel, CG), dtype=torch.bfloat16, device=dev)
+            down = compile_down_lds(H, I, BMD, CWD, TOPK, dbuf, cfg.get("w2cm", 0), slot8)
+            slots, sarg, sscale = self._slot_buffers((2 if dbuf else 1, numel, CG), slot8, dev)
             if dbuf:
                 # launch g on stream g % 2 into slot half g % 2: two launches run at once and
                 # fill each other's tails
@@ -1679,27 +1829,30 @@ class W4A8MoE:
                 st = self.side2 if dbuf and g % 2 else stream
                 with torch.cuda.stream(st):
                     run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
-                        sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1),
+                        sorted_ids, expert_ids, num_post, tw, sarg, sscale, ctr, out.view(-1),
                         numel, g, blocks, st)
             if dbuf:
                 stream.wait_stream(self.side2)
-                for t in (hq, hs, tw, slots, ctr, out, sorted_ids, expert_ids, num_post):
+                for t in (hq, hs, tw, slots, sscale, ctr, out, sorted_ids, expert_ids, num_post):
                     t.record_stream(self.side2)
-            self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, sort=sort)
+            self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, slot_scale=sscale,
+                             slot8=slot8, sort=sort)
             return out
-        down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"], cfg.get("w2cm", 0))
+        down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"], cfg.get("w2cm", 0),
+                            slot8)
         if cfg["per_launch"]:
-            slots = torch.empty((numel, CG), dtype=torch.bfloat16, device=dev)
+            slots, sarg, sscale = self._slot_buffers((numel, CG), slot8, dev)
             for g in range(NG):
                 run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
-                    sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1),
+                    sorted_ids, expert_ids, num_post, tw, sarg, sscale, ctr, out.view(-1),
                     numel, blocks, g, blocks, stream)
         else:
-            slots = torch.empty((numel, H), dtype=torch.bfloat16, device=dev)
+            slots, sarg, sscale = self._slot_buffers((numel, H), slot8, dev)
             run(down, hq.view(torch.int32).view(-1), hs, w2["q"], w2["d"], w2["s"].view(-1),
-                sorted_ids, expert_ids, num_post, tw, slots.view(-1), ctr, out.view(-1), numel,
+                sorted_ids, expert_ids, num_post, tw, sarg, sscale, ctr, out.view(-1), numel,
                 blocks, 0, blocks * NG, stream)
-        self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, sort=sort)
+        self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, slot_scale=sscale, slot8=slot8,
+                         sort=sort)
         return out
 
 
@@ -1714,8 +1867,23 @@ def quant_rows(v):
     return (v / s).to(torch.float8_e4m3fn).float(), s.squeeze(-1)
 
 
-def emulate(x, topk_weights, topk_ids, w13, w13_scale, w2, w2_scale):
-    """Torch emulation of the kernels' numerics (fp32 sums in a different order)."""
+def slot8_round(v):
+    """FP8 slot rows as the down kernels store and read them (slot_fp8): per 64 columns a
+    power-of-two scale p, the smallest with amax / p <= 448 and at least 2^-126; values
+    RNE(v / p) in FP8 E4M3, times p."""
+    seg = v.unflatten(-1, (-1, SLOT_SEG))
+    ab = seg.abs().amax(-1).contiguous().view(torch.int32)
+    pe = (ab & 0x7F800000) - (8 << 23) + ((ab & 0x7FFFFF) > 0x600000).int() * (1 << 23)
+    pe = pe.clamp(min=1 << 23)
+    p = pe.view(torch.float32)
+    inv = (0x7F000000 - pe).view(torch.float32)
+    q = (seg * inv[..., None]).to(torch.float8_e4m3fn).float()
+    return (q * p[..., None]).flatten(-2)
+
+
+def emulate(x, topk_weights, topk_ids, w13, w13_scale, w2, w2_scale, slot_fp8=False):
+    """Torch emulation of the kernels' numerics (fp32 sums in a different order).  slot_fp8:
+    the slot rows go through slot8_round (what W4A8MoE(slot_fp8=True) does above 128 slot rows)."""
     M, H = x.shape
     TOPK = topk_ids.shape[1]
     W13 = dequant_prepared(w13, w13_scale)     # decoded * s, flushed groups 0
@@ -1732,6 +1900,8 @@ def emulate(x, topk_weights, topk_ids, w13, w13_scale, w2, w2_scale):
         hq, hsc = quant_rows(hh)
         y = (hq @ W2[e].T) * (hsc * topk_weights[tok, slot].float())[:, None]
         slots[tok, slot] = y.to(torch.bfloat16).float()
+    if slot_fp8:
+        slots = slot8_round(slots)
     out = slots[:, 0].clone()
     for k in range(1, TOPK):  # fp32 sum in slot order, as the kernel (and vLLM moe_sum) does
         out += slots[:, k]

@@ -41,8 +41,11 @@ p.add_argument("--trials", type=int, default=10)
 p.add_argument("--trial-ms", type=float, default=50.0)
 p.add_argument("--w-std", type=float, default=0.05)
 p.add_argument("--no-check", action="store_true", help="skip the checked call")
+p.add_argument("--slot-fp8", action="store_true",
+               help="FP8 slot rows with a power-of-two scale per 64 columns (not moe_sum numerics)")
 p.add_argument("--out", required=True, help="JSONL file; results are appended")
 args = p.parse_args()
+ARM = "flydsl-w4a8" + ("-s8" if args.slot_fp8 else "")
 
 E, N, K, TOPK, GROUP = args.E, args.N, args.K, args.topk, 32
 Ms = args.M or [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]
@@ -74,7 +77,8 @@ def make_weights(s):
     raw = {}
     raw["w13"], raw["w13_scale"] = random_mxfp4(g, 2 * N, K)
     raw["w2"], raw["w2_scale"] = random_mxfp4(g, K, N)
-    moe = w4a8.W4A8MoE(raw["w13"], raw["w13_scale"], raw["w2"], raw["w2_scale"], TOPK)
+    moe = w4a8.W4A8MoE(raw["w13"], raw["w13_scale"], raw["w2"], raw["w2_scale"], TOPK,
+                       slot_fp8=args.slot_fp8)
     return dict(raw=raw, moe=moe)
 
 
@@ -134,7 +138,7 @@ from importlib.metadata import version  # noqa: E402
 
 with torch.no_grad():
     weight_sets = [make_weights(s) for s in range(args.weight_sets)]
-    print(json.dumps({"arm": "flydsl-w4a8", "flydsl": version("flydsl"), "torch": torch.__version__,
+    print(json.dumps({"arm": ARM, "flydsl": version("flydsl"), "torch": torch.__version__,
                       "gpu": torch.cuda.get_device_name(), "E": E, "N": N, "K": K, "topk": TOPK}), flush=True)
     n_calls = max(args.routings, args.weight_sets)
     for M in Ms:
@@ -150,15 +154,16 @@ with torch.no_grad():
             out = w["moe"](x, tw, ids).clone()
             err = rel_err(out, reference(w["raw"], x, tw, ids))
             emu = w4a8.emulate(x, tw, ids, w["raw"]["w13"], w["raw"]["w13_scale"], w["raw"]["w2"],
-                               w["raw"]["w2_scale"])
+                               w["raw"]["w2_scale"], slot_fp8=w["moe"].last.get("slot8", False))
             err_emu = rel_err(out, emu)
         times = time_round([lambda w=w, a=a: w["moe"](*a) for w, a in plan])
         med = statistics.median(times)
-        row = {"arm": "flydsl-w4a8", "M": M, "median_us": med, "min_us": min(times), "max_us": max(times),
+        row = {"arm": ARM, "M": M, "median_us": med, "min_us": min(times), "max_us": max(times),
                "trials": len(times), "routings": args.routings, "weight_sets": args.weight_sets,
                "experts_per_call": experts, "roofline_us": roof_us, "roofline_frac": roof_us / med,
                "mem_us": mem_us, "compute_us": compute_us, "vs_mem_plus_compute": med / (mem_us + compute_us),
-               "path": w4a8.W4A8MoE.path_name(M, TOPK), "rel_err": err, "rel_err_vs_emulation": err_emu}
+               "path": w4a8.W4A8MoE.path_name(M, TOPK, args.slot_fp8), "rel_err": err,
+               "rel_err_vs_emulation": err_emu}
         with open(args.out, "a") as f:
             f.write(json.dumps(row) + "\n")
         print(json.dumps(row), flush=True)

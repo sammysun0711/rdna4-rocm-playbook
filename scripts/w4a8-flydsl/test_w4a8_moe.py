@@ -39,6 +39,7 @@ p.add_argument("--E", type=int, default=256)
 p.add_argument("--H", type=int, default=2048)
 p.add_argument("--I", type=int, default=256)
 p.add_argument("--topk", type=int, default=8)
+p.add_argument("--slot-fp8", action="store_true", help="FP8 slot rows (W4A8MoE(slot_fp8=True))")
 args = p.parse_args()
 Ms = args.M or [1, 4, 8, 64, 512, 4096]
 E, H, I, TOPK = args.E, args.H, args.I, args.topk
@@ -63,7 +64,7 @@ s2 = torch.empty((E, H, I // 32), dtype=torch.uint8, device="cuda")
 for e in range(0, E, 16):
     w13[e:e + 16], s13[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), 2 * I, H), device="cuda", generator=g) * 0.05)
     w2[e:e + 16], s2[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), H, I), device="cuda", generator=g) * 0.05)
-moe = m.W4A8MoE(w13, s13, w2, s2, TOPK)
+moe = m.W4A8MoE(w13, s13, w2, s2, TOPK, slot_fp8=args.slot_fp8)
 W13 = m.dequant_prepared(w13, s13)
 W2 = m.dequant_prepared(w2, s2)
 
@@ -76,7 +77,7 @@ for M in Ms:
     out = moe(x, tw, ids)
     torch.cuda.synchronize()
     t1 = time.time()
-    emu = m.emulate(x, tw, ids, w13, s13, w2, s2)
+    emu = m.emulate(x, tw, ids, w13, s13, w2, s2, slot_fp8=moe.last.get("slot8", False))
     ref = torch.zeros((M, H), device="cuda")
     for e in ids.unique().tolist():
         tok, slot = (ids == e).nonzero(as_tuple=True)
