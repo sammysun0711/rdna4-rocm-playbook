@@ -42,8 +42,8 @@ Kernels by slot rows M * top-k (W4A8MoE.config):
   larger     64-row blocks with X in LDS for gate_up and down, padding row tiles skipped, down
              one launch per 256 columns so the [rows, 256] slot buffer stays in the 64 MB
              Infinity Cache
-  From 2048 tokens the weight code loads are non-temporal in the Infinity Cache (MALL_NT), so
-  the cold weight stream evicts fewer of the slot rows and hq rows.
+  From 2048 tokens the weight code loads are non-temporal in the Infinity Cache (MALL_NT),
+  2-3% faster at 4096-8192 tokens.
 """
 
 import functools
@@ -1514,9 +1514,8 @@ class W4A8MoE:
     def config(M, top_k):
         """Kernel choices by token count: routing, row block, down columns per workgroup and
         whether the down kernel runs one launch per column group.  w13cm / w2cm: cache policy
-        of the weight code loads (MALL_NT from 2048 tokens: the cold weights evict fewer of the
-        slot rows and hq rows from the Infinity Cache; smaller M: no gain or slower with 16
-        weight sets)."""
+        of the weight code loads (MALL_NT from 2048 tokens: 1-3% faster there; smaller M: no
+        gain or slower with 16 weight sets)."""
         rows = M * top_k
         if rows <= 64:
             return dict(small=True, KS=16, CWT=16, fused=True)
