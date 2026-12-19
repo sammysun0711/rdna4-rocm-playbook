@@ -30,7 +30,7 @@
 
 roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofline 时间 / 实测延迟。字节只计被路由专家的权重和 BF16 输入输出，FP8 按它自己的权重字节算；599 GB/s 是实测拷贝带宽（第 7.2 节），250 TFLOPS 是本卡 317 W 下 FP8 GEMM 实测的可持续算力（[FP8 GEMM 报告](./fp8-gemm-gfx1201-investigation-1216.md)第 7 节）。M=8192 受算力限制，其余受带宽限制。自定义 W4A8 在加载时把权重转成每专家 816,128 B 的格式，比 MXFP4 少 2.3%，它的 roofline 仍按 MXFP4 字节算。
 
-- **自定义 W4A8（FlyDSL，第 11 节）在 14 个 M 上都最快**：按 aiter A8W4 的计算流程实现，对 W4A4 快 1.03–1.93×，对 PR 74379 快 1.16–4.38×，对最快 FP8 快 1.69–2.05×。M=4–64 达到 roofline 的 95–101%；M=64–2048 低于 mem-bound 与 compute-bound 之和（字节 / 599 GB/s + FLOPs / 250 TFLOPS），为其 0.95–0.97×；M=4096 为其 0.99×，M=8192 是 compute-bound 的 1.82×，差距主要在 down 的 slot 行往返。权重全冷（16 组）时 M=1–4 慢 9–12%，仍比 W4A4 快 1.15–1.34×，全程仍最快。它的 kernel 都短于 1 ms，不受第 7.4 节的空闲影响。可选的 FP8 slot 行（每 64 列一个 2 的幂缩放，默认关闭；开启后不再与 `moe_sum` 逐位一致）把 slot 往返的字节减半，M=1024–8192 快 3–8%（M=8192：1,507 → 1,429 µs，16 组权重成对测量），对 FP32 参考的误差从 0.045 增到 0.052（第 11.8 节）。
+- **自定义 W4A8（FlyDSL，第 11 节）在 14 个 M 上都最快**：按 aiter A8W4 的计算流程实现，对 W4A4 快 1.03–1.93×，对 PR 74379 快 1.16–4.38×，对最快 FP8 快 1.69–2.05×。M=4–64 达到 roofline 的 95–101%；M=64–2048 低于 mem-bound 与 compute-bound 之和（字节 / 599 GB/s + FLOPs / 250 TFLOPS），为其 0.95–0.97×；M=4096 为其 0.99×，M=8192 是 compute-bound 的 1.82×，差距主要在 down 的 slot 行往返。权重全冷（16 组）时 M=1–4 慢 9–12%，仍比 W4A4 快 1.15–1.34×，全程仍最快。它的 kernel 都短于 1 ms，不受第 7.4 节的空闲影响。可选的 FP8 slot 行（每 64 列一个 2 的幂缩放，默认关闭；开启后不再与 `moe_sum` 逐位一致）把 slot 往返的字节减半，M=1024–8192 快 4–9%（M=8192：1,502 → 1,396 µs，16 组权重成对测量），对 FP32 参考的误差从 0.045 增到 0.052（第 11.8 节）。收益远小于字节比例：M=8192 时 BF16 slot 经过 Infinity Cache 的往返大部分与其他 workgroup 的 GEMM 和 w2 读取重叠，每次 down launch 只暴露约 12 µs；FP8 的量化和反量化又要占用已经半忙的 SIMD。
 - **PR 实现中 W4A4 几乎全程最快**：在两个 PR arm 和最快 FP8 中，14 个 M 中 12 个最快（M=128 时 W4A8 快 5%，M=8192 时 FP8 最快）。M=8–64 达到 roofline 的 88–93%，加速接近 FP8 与 MXFP4 权重的字节比 1.88×。权重全冷时，M=1–4 的加速降到 1.36–1.59×（第 7.5 节）。
 - **W4A4 在 M=8192 输给 FP8 主要因为 GPU 空闲**：W4A4 融合了 SiLU、量化和 top-k sum，kernel 总时间比 FP8 少 3%，但两个超过 1 ms 的 GEMM 之后各有约 0.28 ms GPU 空闲（第 7.4 节）。
 - **精度与适用格式**：W4A4 的激活是 MXFP4，对 FP32 参考的相对 L2 误差为 0.20–0.22，是 W4A8 和 FP8（0.04）的 5 倍，输出与 vLLM 的 W4A4 仿真逐位一致。PR 74379 用于 weight-only MXFP4 checkpoint，需 `--moe-backend rdna4` 开启；PR 72613 + 72625 用于 W4A4 checkpoint，vLLM 默认选中。自定义 W4A8 与 PR 74379 数值语义相同（MXFP4 权重、FP8 激活），误差同为 0.040–0.046，输出与它自己的 torch 仿真逐位一致（仅 M=4096 有一行例外，源于仿真自身 GEMM 的 fp32 累加顺序，第 11.5 节）；目前是独立算子，未接入 vLLM。
@@ -39,7 +39,7 @@ roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofli
 
 **共性问题**
 
-1. **slot 结果在显存里往返（M≥2048）。** down GEMM 先把每个路由 slot（token × 专家）的 BF16 结果写回显存，再读出来做 top-k 求和。M=8192 时这些结果有 268 MB，往返一次按 599 GB/s 约 0.9 ms，已超过整层的 roofline（0.82 ms）。FP8 C（PR 75022）的 down（741 µs）和 top-k sum（553 µs）都接近满带宽，流量大部分就是这次往返；W4A8 的 top-k sum 也要 654 µs。W4A4 在 down kernel 内求和，但为了与 `moe_sum` 逐位一致，仍先写出再读回：按约 650 MB 流量估算需 1.09 ms，与实测 down 的 1.11 ms（62 TFLOPS）接近。方向：在寄存器或 LDS 内归约、FP32 原子累加（放弃逐位一致），或按 64 MB Infinity Cache 分块。自定义 W4A8 已按 Infinity Cache 分块（每次 down launch 256 列），M=8192 的 down 仍要 687 µs（第 11.4 节）；本卡 L2 原子加只有约 8.4 G 次/s，原子累加不现实（第 11.1 节）；可选的 FP8 slot 行（放弃逐位一致）把往返字节减半，M=8192 整层快 5%（第 11.8 节）。
+1. **slot 结果在显存里往返（M≥2048）。** down GEMM 先把每个路由 slot（token × 专家）的 BF16 结果写回显存，再读出来做 top-k 求和。M=8192 时这些结果有 268 MB，往返一次按 599 GB/s 约 0.9 ms，已超过整层的 roofline（0.82 ms）。FP8 C（PR 75022）的 down（741 µs）和 top-k sum（553 µs）都接近满带宽，流量大部分就是这次往返；W4A8 的 top-k sum 也要 654 µs。W4A4 在 down kernel 内求和，但为了与 `moe_sum` 逐位一致，仍先写出再读回：按约 650 MB 流量估算需 1.09 ms，与实测 down 的 1.11 ms（62 TFLOPS）接近。方向：在寄存器或 LDS 内归约、FP32 原子累加（放弃逐位一致），或按 64 MB Infinity Cache 分块。自定义 W4A8 已按 Infinity Cache 分块（每次 down launch 256 列），M=8192 的 down 仍要 687 µs（第 11.4 节）；本卡 L2 原子加只有约 8.4 G 次/s，原子累加不现实（第 11.1 节）；可选的 FP8 slot 行（放弃逐位一致）把往返字节减半，M=8192 整层快 7%（第 11.8 节）。
 2. **超过 1 ms 的 kernel 之后约 0.28 ms 空闲。** W4A4 在 M=8192 因此损失 0.56 ms（19%），扣除后约 2.35 ms，比 FP8 快约 1.08×；W4A8 在 M=4096 和 8192 分别损失约 0.28 和 0.55 ms。PyTorch 和纯 HIP 程序都能复现，原因未明（第 7.4 节）。方向：定位驱动或固件的根因，或验证把长 kernel 拆短能否规避。
 
 **W4A8（PR 74379）**
@@ -605,25 +605,33 @@ The runner prints the table of section 11.3 against `logs/pr74379-pr72625-mxfp4-
 
 `W4A8MoE(..., slot_fp8=True)` (`--slot-fp8` in `test_w4a8_moe.py` and `bench_w4a8_flydsl_moe.py`) makes the down kernels store their slot rows in FP8 E4M3 with one scale per slot row and 64 columns instead of BF16. It is off by default, since the top-k sum then no longer has the numerics of vLLM's `moe_sum`. Up to 128 slot rows (M≤16) the top-k sum stays in LDS and nothing changes.
 
-- **Format.** The slot values are rounded to BF16 as before (router weight applied). For each 64 columns, the scale p is the smallest power of two with amax / p ≤ 448 (at least 2⁻¹²⁶), taken from the bits of the BF16 amax; the bytes are y / p rounded to nearest even by `v_cvt_pk_fp8_f32`, the scales fp32. The sum multiplies each FP8 value by its p (exact) and adds the 8 slots in fp32 in slot order as before. In the 256-column launches a 64-column segment spans two waves, which exchange their row maxima through LDS. `emulate(..., slot_fp8=True)` applies the same rounding, and the kernel output equals it at every M tested (1–8192, all paths). In the benchmark's check at M=4096, 33 values of one row differ from the emulation run on the GPU (relative 4.3×10⁻⁵) and none from the emulation run on the CPU: the GPU fp32 GEMM case of section 11.5, where one changed BF16 value can now move a value by an FP8 step.
+- **Format.** The slot values are rounded to BF16 as before (router weight applied). For each 64 columns, the scale p is the smallest power of two with amax / p ≤ 448 (at least 2⁻¹²⁶), taken from the bits of the BF16 amax; the bytes are y / p rounded to nearest even by `v_cvt_pk_fp8_f32`, the scales fp32. The sum converts each FP8 byte with `v_cvt_f32_fp8` (byte select), multiplies it by its p (exact), and adds the 8 slots in fp32 in slot order as before. In the 256-column launches a 64-column segment spans two waves, which exchange their row maxima through LDS. `emulate(..., slot_fp8=True)` applies the same rounding, and the kernel output equals it at every M tested (1–8192, all paths). In the benchmark's check at M=4096, 33 values of one row differ from the emulation run on the GPU (relative 4.3×10⁻⁵) and none from the emulation run on the CPU: the GPU fp32 GEMM case of section 11.5, where one changed BF16 value can now move a value by an FP8 step.
 - **Error.** The relative L2 error against the FP32 reference grows from 0.040–0.046 to 0.052–0.053 for M≥32 (M≤16 unchanged). The FP8 rounding (3 mantissa bits) adds about 0.027 in quadrature.
 - **Bytes.** 64 + 4 bytes per row and segment instead of 128: at M=8192 the slot rows written and read back shrink from 268 MB to 143 MB.
-- **Kernel choice.** With half-size slot buffers, two buffers with the launches alternating between two streams (section 11.4) also fit at M=8192 (2 × 17.8 MB with 256-column launches), and from M=1024 the LDS down with 512-column launches and two buffers is faster (M=1024: 442 against 460 µs with the single-launch down; with BF16 slots it is slower there, 463 against 458). Up to M=512 the single-launch down stays: two buffers would be 0.6–2.1% faster, too little to put a second stream into the CUDA graphs of decode-size batches (section 11.4).
+- **Kernel choice.** With half-size slot buffers, two buffers with the launches alternating between two streams (section 11.4) also fit at M=8192 (2 × 17.8 MB with 256-column launches), and from M=1024 the LDS down with 512-column launches and two buffers is faster (M=1024: 442 against 460 µs with the single-launch down, before the byte-select conversion below; with BF16 slots it is slower there, 463 against 458). Up to M=512 the single-launch down stays: two buffers would be 0.6–2.1% faster, too little to put a second stream into the CUDA graphs of decode-size batches (section 11.4).
 
 Paired runs, three rounds alternating between BF16 and FP8 slots, 16 weight sets, medians in `µs` ([`logs/w4a8-flydsl-r9700/slot-fp8/`](../logs/w4a8-flydsl-r9700/slot-fp8/), which also holds a run of all M with the method of section 11.3):
 
 | M | BF16 slots | FP8 slots | Change | down with FP8 slots |
 |---:|---:|---:|---:|---|
-| 32 | 228.0 | 228.5 | +0.2% | single launch |
-| 128 | 353.4 | 352.2 | −0.3% | single launch |
-| 512 | 402.4 | 402.6 | +0.1% | single launch |
-| 1024 | 457.4 | 442.3 | −3.3% | LDS, 512-column launches, two buffers |
-| 2048 | 564.0 | 518.9 | −8.0% | LDS, 512-column launches, two buffers |
-| 3072 | 692.3 | 651.7 | −5.9% | LDS, 256-column launches, two buffers |
-| 4096 | 823.4 | 788.1 | −4.3% | LDS, 256-column launches, two buffers |
-| 8192 | 1,507.2 | 1,429.0 | −5.2% | LDS, 256-column launches, two buffers (BF16: one) |
+| 32 | 227.9 | 228.2 | +0.1% | single launch |
+| 128 | 353.3 | 351.6 | −0.5% | single launch |
+| 512 | 402.5 | 401.6 | −0.2% | single launch |
+| 1024 | 457.0 | 439.2 | −3.9% | LDS, 512-column launches, two buffers |
+| 2048 | 562.9 | 514.2 | −8.6% | LDS, 512-column launches, two buffers |
+| 3072 | 690.1 | 643.4 | −6.8% | LDS, 256-column launches, two buffers |
+| 4096 | 820.3 | 772.1 | −5.9% | LDS, 256-column launches, two buffers |
+| 8192 | 1,501.9 | 1,395.9 | −7.1% | LDS, 256-column launches, two buffers (BF16: one) |
 
 - Up to M=512 the down is bound by the `w2` stream; the slot rows (at most 17 MB in BF16) stay in the Infinity Cache either way.
-- At M=2048 two buffers account for 2 of the 8 points: with BF16 slots they take the call from 563.5 to 552.9 µs (2 × 16.8 MB). Not adopted in the default configuration yet.
-- Other configurations with FP8 slots (three rounds each): M=8192 with one buffer 1,472 µs (two: 1,425), with 512-column launches 1,503 (one buffer) and 1,525 (two); M=3072 and 4096 with one buffer 721 and 849 (two: 651 and 785), with 512-column launches 669 and 816 (two buffers), 708 and 845 (one); M=2048 with 256-column launches 527 (32-row blocks) and 534 (the large-M configuration), against 519.
-- In the run of all M (two weight sets): M=2048 518.6 µs (0.88× mem + compute), M=4096 784.9 µs (0.95×), M=8192 1,424.9 µs (1.10×, 1.73× the compute bound).
+- **The gain is far below the bytes.** At M=8192, 268 → 143 MB of slot traffic at Infinity Cache bandwidth (about 2.1 TB/s write, 1.4 TB/s read) would be about 150 µs per call. With one slot buffer, as BF16 uses there, FP8 saves 68 µs (1,501.9 → 1,434.1 µs), and the second buffer that now fits another 35 (1,399.2). Traced per 256-column down launch (one buffer):
+
+  | down launch at M=8192 (`µs`) | BF16 slots | FP8, generic FP8 → f32 conversion | FP8, byte-select conversion |
+  |---|---:|---:|---:|
+  | as is | 84.4 | 80.0 | 75.0 |
+  | slot rows folded onto 1,024 rows (same instructions, footprint in L2) | 72.6 | 81.2 | 75.0 |
+
+  Only 11.8 µs of a BF16 launch depend on the slot rows' 67 MB passing through the Infinity Cache, not the 40 µs their bandwidth would take: the stores and the sums' loads mostly overlap the GEMMs and the `w2` stream of other workgroups. FP8 removes that part (folding its rows changes nothing), but its instructions cost time: the down's SIMDs are about half busy with WMMAs and decode (9.65 GFLOP per launch, 27–39 µs at 358–250 TFLOPS). The first version converted FP8 to f32 as the compiler lowers `.to(Float32)`: each byte extracted, shifted, and converted by a two-value `v_cvt_pk_f32_fp8` with one result unused, 3,192 instructions in the sum part instead of 1,324 for BF16, 6.2 µs per launch. One `v_cvt_f32_fp8` with a byte select per value removes it (`v_cvt_pk_f32_fp8` called directly is emitted in a VOP1 form that does not assemble for gfx1201); the remaining 2.4 µs are the epilogue's amax, scale, and packing and the scale loads. Per workgroup (wave 0's clock, first version), the store phase (epilogue, stores, fence, barrier) went from 2.8 to 2.0 µs and the GEMM phase from 3.9 to 4.4 µs, as more workgroups then share the SIMDs and the `w2` stream.
+- At M=2048 two buffers also help BF16 slots: 563.5 → 552.9 µs (2 × 16.8 MB). Not adopted in the default configuration yet.
+- Other configurations with FP8 slots (three rounds each, generic conversion): M=8192 with one buffer 1,472 µs (two: 1,425), with 512-column launches 1,503 (one buffer) and 1,525 (two); M=3072 and 4096 with one buffer 721 and 849 (two: 651 and 785), with 512-column launches 669 and 816 (two buffers), 708 and 845 (one); M=2048 with 256-column launches 527 (32-row blocks) and 534 (the large-M configuration), against 519; M=1024 with the single-launch down 460, with the LDS down and 512-column launches 469 (one buffer) and 442 (two).
+- In the run of all M (two weight sets): M=2048 513.6 µs (0.87× mem + compute), M=4096 771.5 µs (0.93×), M=8192 1,397.7 µs (1.08×, 1.69× the compute bound).

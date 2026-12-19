@@ -282,9 +282,13 @@ def slot8_words(y8, pe):
 
 
 def slot8_values(words, p):
-    """2 dwords of FP8 slot values and their scale p (fp32) -> 8 fp32 values (exact)."""
-    q8 = vec(words, fx.Int32).bitcast(fx.Float8E4M3FN)
-    return [q8[i].to(fx.Float32) * p for i in range(8)]
+    """2 dwords of FP8 slot values and their scale p (fp32) -> 8 fp32 values (exact).
+    One v_cvt_f32_fp8 with a byte select per value: the generic FP8 -> f32 conversion extracts
+    each byte and converts it with a two-value v_cvt_pk_f32_fp8 (about 3 instructions per
+    value, 5 us per 256-column down launch at 8192 tokens), and v_cvt_pk_f32_fp8 called
+    directly is emitted in a VOP1 form that does not assemble for gfx1201."""
+    return [fx.Float32(fx.rocdl.cvt_f32_fp8(fx.Float32.ir_type, as_ir_value(w_), i)) * p
+            for w_ in words for i in range(4)]
 
 
 def run(launcher, *args):
