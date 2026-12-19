@@ -42,6 +42,8 @@ Kernels by slot rows M * top-k (W4A8MoE.config):
   larger     64-row blocks with X in LDS for gate_up and down, padding row tiles skipped, down
              one launch per 256 columns so the [rows, 256] slot buffer stays in the 64 MB
              Infinity Cache
+  From 2048 tokens the weight code loads are non-temporal in the Infinity Cache (MALL_NT), so
+  the cold weight stream evicts fewer of the slot rows and hq rows.
 """
 
 import functools
@@ -57,6 +59,7 @@ MAX_DELTA = 11
 TOPK_MAX = 8
 SORT_SLOTS = 2048   # routing-sort slots per workgroup (8 per thread)
 SORT_WG_MAX = 128   # sort workgroups that must be resident together
+MALL_NT = 5         # gfx12 load TH_LOAD_RT_NT: regular in L0 / L2, non-temporal in the MALL
 
 # ----------------------------------------------------------------------------- helpers
 
@@ -78,6 +81,12 @@ def _st(ptr, off, vec, n, dt, atom):
 def g_ld(it, off, n, dt):
     """Global (buffer) load of n elements of dt at element offset off (<= 128 bits)."""
     return _ld(it, off, n, dt, fx.rocdl.BufferCopy(n * dt.width))
+
+
+def g_ldc(it, off, n, dt, cm):
+    """g_ld with cache policy cm (gfx12: temporal hint in bits 0-2, scope in bits 3-4; e.g. 5 =
+    regular in L0/L2, non-temporal in the Infinity Cache)."""
+    return _ld(it, off, n, dt, fx.rocdl.BufferCopy(n * dt.width, cm))
 
 
 def g_st(it, off, vec, n, dt):
@@ -434,7 +443,7 @@ def compile_quant(H: int, NG: int, E: int = 256, BM: int = 16):
 
 
 @functools.cache
-def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool):
+def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, WCM: int = 0):
     """gate_up over one row block (BM slot rows of one expert) x all 2I rows of w13.
 
     8 waves for I = 256: wave w owns gate rows 32w..32w+31 and the matching up rows (4 WMMA
@@ -490,7 +499,7 @@ def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool):
             def load(kc):
                 w = []
                 for t in range_constexpr(4):
-                    v = g_ld(bq, wbase[t] + kc * (NB16 * 128), 4, fx.Int32)
+                    v = g_ldc(bq, wbase[t] + kc * (NB16 * 128), 4, fx.Int32, WCM)
                     w.extend(v[i] for i in range(4))
                 for t in range_constexpr(4):
                     w.append(g_ld(bd, dbase[t] + (kc // 8) * 16, 1, fx.Int32)[0])
@@ -585,7 +594,7 @@ def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool):
 
 @functools.cache
 def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
-                 PER_LAUNCH: bool = False):
+                 PER_LAUNCH: bool = False, WCM: int = 0):
     """down over one row block x CG = 8 * CW output channels and the top-k sum.
 
     Slot rows y[sid] = bf16(acc * s2 * hs[sid] * w[sid]) go to out_slots; the workgroups run
@@ -650,7 +659,8 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
             w = []
             for kc in range_constexpr(NKC):
                 for t in range_constexpr(TW):
-                    v = g_ld(bq, (e * NB16 + nblk[t]) * QB + kc * 128 + h * 64 + l16 * 4, 4, fx.Int32)
+                    v = g_ldc(bq, (e * NB16 + nblk[t]) * QB + kc * 128 + h * 64 + l16 * 4, 4,
+                              fx.Int32, WCM)
                     w.append([v[i] for i in range(4)])
             dd = [delta_words(bd, e * NB16 + nblk[t], h, l16, NKC) for t in range(TW)]
             acc = [[fx.Vector.filled(8, 0.0, fx.Float32) for _ in range(MT)] for _ in range(TW)]
@@ -750,7 +760,7 @@ def _gemm_tile_compute(out, wst, bufw, nib, TW, MT, l16, h, px, XPW):
 
 
 @functools.cache
-def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
+def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int, WCM: int = 0):
     """gate_up for large blocks: BM slot rows x all 2I rows of w13; the block's X rows go
     through LDS (double-buffered 64-K chunks) and wave w owns CW/2 gate + CW/2 up rows (TW = CW/16
     row tiles) for all BM/16 token tiles, so each decoded weight fragment feeds BM/16 WMMAs.
@@ -805,7 +815,7 @@ def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
             def wload(kc):
                 w = []
                 for t in range_constexpr(TW):
-                    v = g_ld(bq, wbase[t] + kc * (NB16 * 128), 4, fx.Int32)
+                    v = g_ldc(bq, wbase[t] + kc * (NB16 * 128), 4, fx.Int32, WCM)
                     w.extend(v[i] for i in range(4))
                 for t in range_constexpr(TW):
                     w.append(g_ld(bd, dbase[t] + (kc // 8) * 16, 1, fx.Int32)[0])
@@ -919,14 +929,16 @@ def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int):
 
 
 @functools.cache
-def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = False):
+def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = False,
+                     WCM: int = 0):
     """down for large blocks, one launch per column group of CG = 8*CW columns: the block's
     BM hq rows (all of K = I) go to LDS once; wave w owns CW columns (TW row tiles of W2) for all
     BM/16 token tiles.  Slot rows go to out_slots [numel, CG] (reused by every launch), then the
     fused top-k sum as in compile_down.
     DBUF: launch g uses half g % 2 of out_slots [2, numel, CG], so that two launches can run at
     once (one per stream): most top-k sums of a launch run in its last tenth, when a token's
-    last slot row is written, and the other launch keeps the GPU busy then."""
+    last slot row is written, and the other launch keeps the GPU busy then.
+    WCM: cache policy of the W2 code loads (g_ldc)."""
     NW = 8
     TW = CW // 16
     CG = NW * CW
@@ -971,7 +983,8 @@ def compile_down_lds(H: int, I: int, BM: int, CW: int, TOPK: int, DBUF: bool = F
             w = []
             for kc in range_constexpr(NKC):
                 for t in range_constexpr(TW):
-                    v = g_ld(bq, (e * NB16 + nblk[t]) * QB + kc * 128 + h * 64 + l16 * 4, 4, fx.Int32)
+                    v = g_ldc(bq, (e * NB16 + nblk[t]) * QB + kc * 128 + h * 64 + l16 * 4, 4,
+                              fx.Int32, WCM)
                     w.extend(v[i] for i in range(4))
             dd = [delta_words(bd, e * NB16 + nblk[t], h, l16, NKC) for t in range(TW)]
             # the block's hq rows -> LDS (piece p of thread: row (p*THREADS+tid) // (I/16))
@@ -1500,7 +1513,10 @@ class W4A8MoE:
     @staticmethod
     def config(M, top_k):
         """Kernel choices by token count: routing, row block, down columns per workgroup and
-        whether the down kernel runs one launch per column group."""
+        whether the down kernel runs one launch per column group.  w13cm / w2cm: cache policy
+        of the weight code loads (MALL_NT from 2048 tokens: the cold weights evict fewer of the
+        slot rows and hq rows from the Infinity Cache; smaller M: no gain or slower with 16
+        weight sets)."""
         rows = M * top_k
         if rows <= 64:
             return dict(small=True, KS=16, CWT=16, fused=True)
@@ -1511,9 +1527,11 @@ class W4A8MoE:
         if rows <= 8192:
             return dict(direct=False, BM=32, CW=64, per_launch=False, lds=False)
         if rows <= 16384:
-            return dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64)
+            return dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64,
+                        w13cm=MALL_NT, w2cm=MALL_NT)
         return dict(direct=False, BM=64, CW=64, per_launch=True, lds=True, BMD=64, CWD=32,
-                    dbuf=rows <= 32768)   # two [rows, 256] BF16 slot buffers fit the cache
+                    dbuf=rows <= 32768,   # two [rows, 256] BF16 slot buffers fit the cache
+                    w13cm=MALL_NT, w2cm=MALL_NT)
 
     @staticmethod
     def path_name(M, top_k):
@@ -1523,7 +1541,8 @@ class W4A8MoE:
         return (("direct" if c["direct"] else f"sorted-bm{c['BM']}") + f"-cw{c['CW']}"
                 + (f"-d{c.get('BMD', c['BM'])}x{8 * c.get('CWD', c['CW'])}")
                 + ("-perlaunch" if c["per_launch"] else "") + ("-lds" if c["lds"] else "")
-                + ("-ldsd" if c.get("ldsd", c["lds"]) else "") + ("-dbuf" if c.get("dbuf") else ""))
+                + ("-ldsd" if c.get("ldsd", c["lds"]) else "") + ("-dbuf" if c.get("dbuf") else "")
+                + ("-wnt" if c.get("w2cm") else ""))
 
     def _small(self, x, topk_weights, topk_ids, out, cfg):
         M, H = x.shape
@@ -1609,8 +1628,8 @@ class W4A8MoE:
         hq = torch.empty((numel, I), dtype=torch.float8_e4m3fn, device=dev)
         hs = torch.empty((numel,), dtype=torch.float32, device=dev)
         w13, w2 = self.w13, self.w2
-        gate_up = (compile_gate_up_lds(H, I, BM, cfg["CW"], TOPK) if cfg["lds"]
-                   else compile_gate_up(H, I, BM, TOPK, direct))
+        gate_up = (compile_gate_up_lds(H, I, BM, cfg["CW"], TOPK, cfg.get("w13cm", 0)) if cfg["lds"]
+                   else compile_gate_up(H, I, BM, TOPK, direct, cfg.get("w13cm", 0)))
         run(gate_up, xq.view(torch.int32).view(-1), xs, w13["q"],
             w13["d"], w13["s"].view(-1), sorted_ids, expert_ids, num_post,
             hq.view(torch.int32).view(-1), hs, numel, blocks, stream)
@@ -1622,7 +1641,7 @@ class W4A8MoE:
             blocks = expert_ids.numel()
         if ldsd:
             dbuf = cfg.get("dbuf", False)
-            down = compile_down_lds(H, I, BMD, CWD, TOPK, dbuf)
+            down = compile_down_lds(H, I, BMD, CWD, TOPK, dbuf, cfg.get("w2cm", 0))
             slots = torch.empty((2 if dbuf else 1, numel, CG), dtype=torch.bfloat16, device=dev)
             if dbuf:
                 # launch g on stream g % 2 into slot half g % 2: two launches run at once and
@@ -1642,7 +1661,7 @@ class W4A8MoE:
                     t.record_stream(self.side2)
             self.last = dict(xq=xq, xs=xs, hq=hq, hs=hs, slots=slots, sort=sort)
             return out
-        down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"])
+        down = compile_down(H, I, BMD, TOPK, direct, CWD, cfg["per_launch"], cfg.get("w2cm", 0))
         if cfg["per_launch"]:
             slots = torch.empty((numel, CG), dtype=torch.bfloat16, device=dev)
             for g in range(NG):
