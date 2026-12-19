@@ -3,10 +3,35 @@ import argparse
 import sys
 import time
 
+import flydsl.compiler as flyc
+import flydsl.expr as fx
 import torch
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import w4a8_moe_rdna4 as m  # noqa: E402
+
+
+@flyc.kernel
+def silu_all(gin: fx.Tensor, out: fx.Tensor):
+    i = fx.block_idx.x * 256 + fx.thread_idx.x
+    g_ = m.g_ld(m.buf(gin), i, 1, fx.Float32)[0]
+    m.g_st(m.buf(out), i, m.vec([m.silu_mul(g_, fx.Float32(1.0))]), 1, fx.Float32)
+
+
+@flyc.jit
+def silu_launch(gin: fx.Tensor, out: fx.Tensor, stream: fx.Stream = fx.Stream(None)):  # noqa: B008
+    silu_all(gin, out).launch(grid=(256,), block=(256,), stream=stream)
+
+
+# the kernels' SiLU (silu_mul with u = 1) vs torch's, rounded to bf16, for every finite bf16 g
+g_all = torch.arange(65536, dtype=torch.int32, device="cuda").to(torch.int16).view(torch.bfloat16).float()
+s_k = torch.empty_like(g_all)
+m.run(silu_launch, g_all, s_k, torch.cuda.current_stream())
+torch.cuda.synchronize()
+fin = torch.isfinite(g_all)
+s_t = torch.nn.functional.silu(g_all).to(torch.bfloat16).float()
+print(f"silu_mul vs torch silu over all {int(fin.sum())} finite bf16 inputs: "
+      f"{int(((s_k != s_t) & fin).sum())} mismatches", flush=True)
 
 p = argparse.ArgumentParser()
 p.add_argument("--M", type=int, action="append", default=[])

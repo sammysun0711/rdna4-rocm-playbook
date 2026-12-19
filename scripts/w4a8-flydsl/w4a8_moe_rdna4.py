@@ -53,6 +53,7 @@ import flydsl.compiler as flyc
 import flydsl.expr as fx
 import torch
 from flydsl.expr import const_expr, gpu, range_constexpr
+from flydsl.expr.math import as_ir_value
 
 FP8_MAX = 448.0
 MAX_DELTA = 11
@@ -60,6 +61,7 @@ TOPK_MAX = 8
 SORT_SLOTS = 2048   # routing-sort slots per workgroup (8 per thread)
 SORT_WG_MAX = 128   # sort workgroups that must be resident together
 MALL_NT = 5         # gfx12 load TH_LOAD_RT_NT: regular in L0 / L2, non-temporal in the MALL
+LOG2E = 1.4426950408889634
 
 # ----------------------------------------------------------------------------- helpers
 
@@ -171,7 +173,22 @@ def row_factors(bs, base):
 
 
 def round_bf16(v):
-    return v.to(fx.BFloat16).to(fx.Float32)
+    """fp32 v rounded to bf16 (RNE), as fp32; v must not be NaN (three integer ops, where
+    the compiler's conversion adds a NaN check)."""
+    b = vec([v]).bitcast(fx.Int32)[0]
+    r = (b + ((b >> 16) & fx.Int32(1)) + fx.Int32(0x7FFF)) & fx.Int32(-65536)
+    return vec([r], fx.Int32).bitcast(fx.Float32)[0]
+
+
+def rcp(x):
+    """v_rcp_f32: 1/x within 1 ulp, denormal results flushed."""
+    return fx.Float32(fx.rocdl.rcp(fx.Float32.ir_type, as_ir_value(x)))
+
+
+def pack_fp8(v):
+    """4 fp32 -> one dword of 4 FP8 E4M3 bytes (RNE), two v_cvt_pk_fp8_f32."""
+    lo = fx.rocdl.cvt_pk_fp8_f32(fx.Int32.ir_type, v[0], v[1], fx.Int32(0), False)
+    return fx.Int32(fx.rocdl.cvt_pk_fp8_f32(fx.Int32.ir_type, v[2], v[3], lo, True))
 
 
 def recip(s):
@@ -196,8 +213,16 @@ def row_scale(amax):
 
 
 def silu_mul(g, u):
-    """bf16(bf16(silu(g)) * u) for bf16 values g, u held in fp32 (vLLM silu_and_mul)."""
-    s = round_bf16(g / (fx.Float32(1.0) + fx.math.exp(-g)))
+    """bf16(bf16(silu(g)) * u) for finite bf16 values g, u held in fp32 (vLLM silu_and_mul).
+    silu(g) = g / (1 + exp(-g)) is computed as (g/4) / (d/4): d/4 = 2^(-g log2(e) - 2) + 1/4 by
+    v_exp_f32 (exponent clamped at 127 so d/4 stays finite), the quotient by v_rcp_f32 and one
+    FMA residual correction; with d/4 the reciprocal stays normal while d < 2^128.  Equal to
+    torch's silu rounded to bf16 for every finite bf16 g (test_w4a8_moe.py checks all of them),
+    at about half the instructions of exp() and an IEEE division."""
+    g4 = g * fx.Float32(0.25)
+    t = fx.fma(g, fx.Float32(-LOG2E), fx.Float32(-2.0)).minimumf(fx.Float32(127.0))
+    d4 = fx.Float32(fx.rocdl.exp2(fx.Float32.ir_type, as_ir_value(t))) + fx.Float32(0.25)
+    s = round_bf16(div_exact(g4, d4, rcp(d4)))
     return round_bf16(s * u)
 
 
@@ -574,10 +599,9 @@ def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, WCM: int =
                 rcl = recip(scl)
                 if valid[mt]:
                     for t in range_constexpr(2):
-                        q = [div_exact(hv[mt][t * 8 + i], scl, rcl).to(fx.Float8E4M3FN) for i in range(8)]
-                        qv = vec(q, fx.Float8E4M3FN).bitcast(fx.Int32)
+                        q = [div_exact(hv[mt][t * 8 + i], scl, rcl) for i in range(8)]
                         g_st(bhq, sid[mt] * IW + (32 * wave + 16 * t + 8 * h) // 4,
-                             vec([qv[0], qv[1]], fx.Int32), 2, fx.Int32)
+                             vec([pack_fp8(q[0:4]), pack_fp8(q[4:8])], fx.Int32), 2, fx.Int32)
                     if (wave == 0) & (h == 0):
                         g_st(bhs, sid[mt], vec([scl]), 1, fx.Float32)
 
@@ -910,10 +934,9 @@ def compile_gate_up_lds(H: int, I: int, BM: int, CW: int, TOPK: int, WCM: int = 
                 rcl = recip(scl)
                 if valid[mt]:
                     for t in range_constexpr(TG):
-                        q = [div_exact(hv[mt][t * 8 + i], scl, rcl).to(fx.Float8E4M3FN) for i in range(8)]
-                        qv = vec(q, fx.Float8E4M3FN).bitcast(fx.Int32)
+                        q = [div_exact(hv[mt][t * 8 + i], scl, rcl) for i in range(8)]
                         g_st(bhq, sid[mt] * IW + (nblk[t] * 16 + 8 * h) // 4,
-                             vec([qv[0], qv[1]], fx.Int32), 2, fx.Int32)
+                             vec([pack_fp8(q[0:4]), pack_fp8(q[4:8])], fx.Int32), 2, fx.Int32)
                     if (wave == 0) & (h == 0):
                         g_st(bhs, sid[mt], vec([scl]), 1, fx.Float32)
 
