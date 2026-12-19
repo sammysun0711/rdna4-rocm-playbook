@@ -20,17 +20,17 @@
 |---|---|---|---|---|
 | W4A4 对 FP8 加速 | 1.46–1.71× | 1.80–1.93× | 1.61–1.65× | 0.87–1.48× |
 | W4A8 对 FP8 加速 | 0.71–1.19× | 1.48–1.74× | 1.12–1.69× | 0.39–0.73× |
-| 自定义 W4A8 对 FP8 加速 | 1.97–2.00× | 1.94–2.04× | 1.89–2.02× | 1.67–1.88× |
+| 自定义 W4A8 对 FP8 加速 | 1.97–2.00× | 1.93–2.05× | 1.90–2.02× | 1.69–1.89× |
 | 达到 roofline：W4A4 | 52–83% | 88–93% | 70–79% | 28–53% |
 | 达到 roofline：W4A8 | 25–57% | 72–86% | 48–83% | 13–26% |
-| 达到 roofline：自定义 W4A8 | 72–97% | 95–100% | 81–100% | 50–68% |
+| 达到 roofline：自定义 W4A8 | 72–97% | 95–101% | 81–100% | 50–68% |
 | 达到 roofline：最快 FP8 | 68–91% | 90–92% | 79–93% | 33–66% |
 | 主要限制：PR 与 FP8 | 小 kernel 延迟与 launch 间隔 | 权重读带宽，已接近上限 | 权重读带宽 | slot 结果往返显存、长 kernel 后空闲、GEMM 效率 |
-| 主要限制：自定义 W4A8 | 单个 kernel 的固定延迟（M=1） | 权重读带宽，已到上限的 95–100% | 权重读带宽加算力，不超过两者之和 | down 的 slot 行往返与冷 w2 读取 |
+| 主要限制：自定义 W4A8 | 单个 kernel 的固定延迟（M=1） | 权重读带宽，已到上限（95–101%） | 权重读带宽加算力，不超过两者之和 | down 的 slot 行往返与冷 w2 读取 |
 
 roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofline 时间 / 实测延迟。字节只计被路由专家的权重和 BF16 输入输出，FP8 按它自己的权重字节算；599 GB/s 是实测拷贝带宽（第 7.2 节），250 TFLOPS 是本卡 317 W 下 FP8 GEMM 实测的可持续算力（[FP8 GEMM 报告](./fp8-gemm-gfx1201-investigation-1216.md)第 7 节）。M=8192 受算力限制，其余受带宽限制。自定义 W4A8 在加载时把权重转成每专家 816,128 B 的格式，比 MXFP4 少 2.3%，它的 roofline 仍按 MXFP4 字节算。
 
-- **自定义 W4A8（FlyDSL，第 11 节）在 14 个 M 上都最快**：按 aiter A8W4 的计算流程实现，对 W4A4 快 1.04–1.91×，对 PR 74379 快 1.16–4.33×，对最快 FP8 快 1.67–2.04×。M=4–64 达到 roofline 的 95–100%；M=64–2048 低于 mem-bound 与 compute-bound 之和（字节 / 599 GB/s + FLOPs / 250 TFLOPS），为其 0.96–0.98×；M=4096 与之持平，M=8192 是 compute-bound 的 1.84×，差距主要在 down 的 slot 行往返。权重全冷（16 组）时 M=1–4 慢 10–12%，仍比 W4A4 快 1.15–1.34×，全程仍最快。它的 kernel 都短于 1 ms，不受第 7.4 节的空闲影响。
+- **自定义 W4A8（FlyDSL，第 11 节）在 14 个 M 上都最快**：按 aiter A8W4 的计算流程实现，对 W4A4 快 1.03–1.93×，对 PR 74379 快 1.16–4.38×，对最快 FP8 快 1.69–2.05×。M=4–64 达到 roofline 的 95–101%；M=64–2048 低于 mem-bound 与 compute-bound 之和（字节 / 599 GB/s + FLOPs / 250 TFLOPS），为其 0.95–0.97×；M=4096 为其 0.99×，M=8192 是 compute-bound 的 1.82×，差距主要在 down 的 slot 行往返。权重全冷（16 组）时 M=1–4 慢 9–12%，仍比 W4A4 快 1.15–1.34×，全程仍最快。它的 kernel 都短于 1 ms，不受第 7.4 节的空闲影响。
 - **PR 实现中 W4A4 几乎全程最快**：在两个 PR arm 和最快 FP8 中，14 个 M 中 12 个最快（M=128 时 W4A8 快 5%，M=8192 时 FP8 最快）。M=8–64 达到 roofline 的 88–93%，加速接近 FP8 与 MXFP4 权重的字节比 1.88×。权重全冷时，M=1–4 的加速降到 1.36–1.59×（第 7.5 节）。
 - **W4A4 在 M=8192 输给 FP8 主要因为 GPU 空闲**：W4A4 融合了 SiLU、量化和 top-k sum，kernel 总时间比 FP8 少 3%，但两个超过 1 ms 的 GEMM 之后各有约 0.28 ms GPU 空闲（第 7.4 节）。
 - **精度与适用格式**：W4A4 的激活是 MXFP4，对 FP32 参考的相对 L2 误差为 0.20–0.22，是 W4A8 和 FP8（0.04）的 5 倍，输出与 vLLM 的 W4A4 仿真逐位一致。PR 74379 用于 weight-only MXFP4 checkpoint，需 `--moe-backend rdna4` 开启；PR 72613 + 72625 用于 W4A4 checkpoint，vLLM 默认选中。自定义 W4A8 与 PR 74379 数值语义相同（MXFP4 权重、FP8 激活），误差同为 0.040–0.046，输出与它自己的 torch 仿真逐位一致（仅 M=4096 有一行例外，源于仿真自身 GEMM 的 fp32 累加顺序，第 11.5 节）；目前是独立算子，未接入 vLLM。
@@ -39,7 +39,7 @@ roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofli
 
 **共性问题**
 
-1. **slot 结果在显存里往返（M≥2048）。** down GEMM 先把每个路由 slot（token × 专家）的 BF16 结果写回显存，再读出来做 top-k 求和。M=8192 时这些结果有 268 MB，往返一次按 599 GB/s 约 0.9 ms，已超过整层的 roofline（0.82 ms）。FP8 C（PR 75022）的 down（741 µs）和 top-k sum（553 µs）都接近满带宽，流量大部分就是这次往返；W4A8 的 top-k sum 也要 654 µs。W4A4 在 down kernel 内求和，但为了与 `moe_sum` 逐位一致，仍先写出再读回：按约 650 MB 流量估算需 1.09 ms，与实测 down 的 1.11 ms（62 TFLOPS）接近。方向：在寄存器或 LDS 内归约、FP32 原子累加（放弃逐位一致），或按 64 MB Infinity Cache 分块。自定义 W4A8 已按 Infinity Cache 分块（每次 down launch 256 列），M=8192 的 down 仍要 689 µs（第 11.4 节）；本卡 L2 原子加只有约 8.4 G 次/s，原子累加不现实（第 11.1 节）。
+1. **slot 结果在显存里往返（M≥2048）。** down GEMM 先把每个路由 slot（token × 专家）的 BF16 结果写回显存，再读出来做 top-k 求和。M=8192 时这些结果有 268 MB，往返一次按 599 GB/s 约 0.9 ms，已超过整层的 roofline（0.82 ms）。FP8 C（PR 75022）的 down（741 µs）和 top-k sum（553 µs）都接近满带宽，流量大部分就是这次往返；W4A8 的 top-k sum 也要 654 µs。W4A4 在 down kernel 内求和，但为了与 `moe_sum` 逐位一致，仍先写出再读回：按约 650 MB 流量估算需 1.09 ms，与实测 down 的 1.11 ms（62 TFLOPS）接近。方向：在寄存器或 LDS 内归约、FP32 原子累加（放弃逐位一致），或按 64 MB Infinity Cache 分块。自定义 W4A8 已按 Infinity Cache 分块（每次 down launch 256 列），M=8192 的 down 仍要 687 µs（第 11.4 节）；本卡 L2 原子加只有约 8.4 G 次/s，原子累加不现实（第 11.1 节）。
 2. **超过 1 ms 的 kernel 之后约 0.28 ms 空闲。** W4A4 在 M=8192 因此损失 0.56 ms（19%），扣除后约 2.35 ms，比 FP8 快约 1.08×；W4A8 在 M=4096 和 8192 分别损失约 0.28 和 0.55 ms。PyTorch 和纯 HIP 程序都能复现，原因未明（第 7.4 节）。方向：定位驱动或固件的根因，或验证把长 kernel 拆短能否规避。
 
 **W4A8（PR 74379）**
@@ -50,13 +50,13 @@ roofline = max(字节 / 599 GB/s, FLOPs / 250 TFLOPS)，达到 roofline = roofli
 
 **W4A4（PR 72613 + 72625）**
 
-6. **FlyDSL 路径（M>64）效率偏低。** M 从 64 到 128 时由 HIP decode 切到 FlyDSL，达到 roofline 的比例从 88% 降到 79%（同区间 W4A8 为 86%→83%，FP8 为 92%→93%）；M=128–1024 只有 70–79%（FP8 为 79–93%）。若像 FP8 一样达到 85%，M=512 的加速可从 1.61× 提到约 1.87×。M≥1536 时 gate_up 停在 120–135 TFLOPS，约为 250 TFLOPS 的一半（FP8 C 的 Triton kernel 为 164 TFLOPS）。同一专家多个行块的权重重复读取命中 L2 或 Infinity Cache，不占显存带宽；限制在 W 解码的 VALU，每条 WMMA 约配 10 条 VALU（第 7.3 节）。FlyDSL 的行块固定为 32 行，而 M≥2048 时每个专家平均有 64 行以上：更大的行块能把解码摊到更多行上，但 gate_up 已用 255 个 VGPR，需要重新划分 tile（第 11 节的 64 行块 gate_up 在 M=4096–8192 达到 184–197 TFLOPS）。
+6. **FlyDSL 路径（M>64）效率偏低。** M 从 64 到 128 时由 HIP decode 切到 FlyDSL，达到 roofline 的比例从 88% 降到 79%（同区间 W4A8 为 86%→83%，FP8 为 92%→93%）；M=128–1024 只有 70–79%（FP8 为 79–93%）。若像 FP8 一样达到 85%，M=512 的加速可从 1.61× 提到约 1.87×。M≥1536 时 gate_up 停在 120–135 TFLOPS，约为 250 TFLOPS 的一半（FP8 C 的 Triton kernel 为 164 TFLOPS）。同一专家多个行块的权重重复读取命中 L2 或 Infinity Cache，不占显存带宽；限制在 W 解码的 VALU，每条 WMMA 约配 10 条 VALU（第 7.3 节）。FlyDSL 的行块固定为 32 行，而 M≥2048 时每个专家平均有 64 行以上：更大的行块能把解码摊到更多行上，但 gate_up 已用 255 个 VGPR，需要重新划分 tile（第 11 节的 64 行块 gate_up 在 M=4096–8192 达到 186–199 TFLOPS）。
 7. **M=1 只达到 roofline 的 52%。** 3 个 kernel 共 17.3 µs（roofline 11.2 µs），其中 down kernel 只读 2.2 MB 权重，带宽只有 328 GB/s（第 7.3 节）。方向：gate_up 运行时预取 down 的权重，或把两步合进一个 kernel。
 
 **自定义 W4A8（第 11 节）**
 
-8. **大 M 的 down 受 slot 行搬运和冷权重流限制。** M=4096 已等于 mem-bound 与 compute-bound 之和，M=8192 是 compute-bound 的 1.84×。gate_up 用 64 行块已到 184–197 TFLOPS，down 只有 90–100 TFLOPS。M=8192 时每次 256 列的 down launch 写出并读回 33.5 MB 的 BF16 slot 行，再 gather 16.8 MB 的 hq 行；去掉 GEMM 计算后时间几乎不变。每次调用还要从显存读 67 MB 冷的 w2：让 down 只读 4 个专家的 w2（结果错误，仅测时间），整层快 80–88 µs。给权重读取加 gfx12 的 `TH_LOAD_RT_NT` 提示（L2 照常缓存，Infinity Cache 不保留）后，M=4096 和 8192 快 2–3%，已默认用于 M≥2048。剩下的 53–72 µs 用向量或标量预取、其他缓存提示都收不回来；骨架里让 w2 绕过全部缓存也一样慢，代价来自从显存取 w2 本身，不是缓存污染，也不是功耗墙下的降频，具体原因未明。按 aiter MegaMoEGfx942 做的 persistent down（一个 launch 跑完所有列组，down GEMM 与 top-k 求和作为 task 交替、两份环形 slot 缓冲）只访存不算 GEMM 就要 398 µs（M=4096）和 758 µs（M=8192），与现在带 GEMM 的 down 一样慢，因此放弃；w2 常驻 L2 时同一骨架只要 207 和 528 µs，说明限制在冷 w2，而不是 launch 尾巴和 fence（第 11.4 节）。M=4096 已让两个 down launch 同时运行（两份 slot 缓冲、两个 stream），整层快 2%；把 token 分成两块、在两个 stream 上让一块的 gate_up 与另一块的 down 重叠，反而慢 23–76%；hq 按行块连续存放也更慢。gate_up 在 316 W 功耗墙下运行：去掉解码（结果错误）快 16%，去掉 epilogue 快 14%，两者都去掉达到 246 TFLOPS，与本卡最好的 FP8 GEMM 相当。epilogue 里编译器生成的 `exp`、IEEE 除法和带 NaN 检查的 BF16 转换占了大头；改用 `v_exp_f32`、`v_rcp_f32` 加一次 FMA 余数修正算 SiLU（对全部有限 BF16 输入与 torch 逐位一致）、三条整数指令做 BF16 舍入后，gate_up 快 8%，整层在 M=4096–8192 快 3.8%。K 循环里少 9% 的 VALU、或 128 行块让每条 WMMA 只配 1.5 条 VALU，都不更快（第 11.4 节）。方向：同共性问题 1；冷 w2 的代价需要先弄清原因（本卡 rocprofv3 的 GL2C 等缓存计数器读数为 0）；Infinity Cache 的 no-alloc 页属性只在 DRM 接口里，KFD 没有开放。
-9. **M=1–2 只达到 roofline 的 72–87%。** M=1 时唯一的融合 kernel 用 14.3 µs 读 6.5 MB 权重（按 599 GB/s 约 11 µs），多出的是 DRAM 延迟、split-K 汇合和 down workgroup 的等待；加上 CUDA graph 的 launch 间隔，单次调用 15.57 µs。
+8. **大 M 的 down 受 slot 行搬运和冷权重流限制。** M=4096 为 mem-bound 与 compute-bound 之和的 0.99×，M=8192 是 compute-bound 的 1.82×。gate_up 用 64 行块已到 186–199 TFLOPS，down 只有 90–100 TFLOPS。M=8192 时每次 256 列的 down launch 写出并读回 33.5 MB 的 BF16 slot 行，再 gather 16.8 MB 的 hq 行；去掉 GEMM 计算后时间几乎不变。每次调用还要从显存读 67 MB 冷的 w2：让 down 只读 4 个专家的 w2（结果错误，仅测时间），整层快 80–88 µs。给权重读取加 gfx12 的 `TH_LOAD_RT_NT` 提示（L2 照常缓存，Infinity Cache 不保留）后，M=4096 和 8192 快 2–3%，已默认用于 M≥2048。剩下的 53–72 µs 用向量或标量预取、其他缓存提示都收不回来；骨架里让 w2 绕过全部缓存也一样慢，代价来自从显存取 w2 本身，不是缓存污染，也不是功耗墙下的降频，具体原因未明。按 aiter MegaMoEGfx942 做的 persistent down（一个 launch 跑完所有列组，down GEMM 与 top-k 求和作为 task 交替、两份环形 slot 缓冲）只访存不算 GEMM 就要 398 µs（M=4096）和 758 µs（M=8192），与现在带 GEMM 的 down 一样慢，因此放弃；w2 常驻 L2 时同一骨架只要 207 和 528 µs，说明限制在冷 w2，而不是 launch 尾巴和 fence（第 11.4 节）。M=4096 已让两个 down launch 同时运行（两份 slot 缓冲、两个 stream），整层快 2%；把 token 分成两块、在两个 stream 上让一块的 gate_up 与另一块的 down 重叠，反而慢 23–76%；hq 按行块连续存放也更慢。gate_up 在 316 W 功耗墙下运行：去掉解码（结果错误）快 16%，去掉 epilogue 快 14%，两者都去掉达到 246 TFLOPS，与本卡最好的 FP8 GEMM 相当。epilogue 里编译器生成的 `exp`、IEEE 除法和带 NaN 检查的 BF16 转换占了大头；改用 `v_exp_f32`、`v_rcp_f32` 加一次 FMA 余数修正算 SiLU（对全部有限 BF16 输入与 torch 逐位一致）、三条整数指令做 BF16 舍入后，gate_up 快 8%，整层在 M=4096–8192 快 3.8%。剩下的大头是解码，约占 gate_up 的五分之一：每 8 个码 7 条 VALU，已是 4 位码加每组 `v_perm` 查表这种布局的下限（`v_perm` 只能用干净的 3 位索引查 8 个字节，带符号的表要 16 项）。把解码摊到更多 token 需要更多累加寄存器：128 行块（每个 wave 2 个行 tile）每条 WMMA 的解码减半，但 X 读取翻倍、WMMA 依赖更近，只快 2.4%，且要 down 配合，未采用；让每个 K block 的 WMMA 排在下一个之前（`sched_barrier`）后，整层在 M=4096–8192 又快 0.8–1.0%（第 11.4 节）。方向：同共性问题 1；冷 w2 的代价需要先弄清原因（本卡 rocprofv3 的 GL2C 等缓存计数器读数为 0）；Infinity Cache 的 no-alloc 页属性只在 DRM 接口里，KFD 没有开放。
+9. **M=1–2 只达到 roofline 的 72–87%。** M=1 时唯一的融合 kernel 用 14.3 µs 读 6.5 MB 权重（按 599 GB/s 约 11 µs），多出的是 DRAM 延迟、split-K 汇合和 down workgroup 的等待；加上 CUDA graph 的 launch 间隔，单次调用 15.58 µs。
 
 ## 1. Benchmark Arms
 
@@ -506,25 +506,25 @@ One process run with 10 trials per M, otherwise the method of section 2: the sam
 
 | M | Roofline (`µs`) | Mem + compute (`µs`) | FlyDSL W4A8 (`µs`) | Of roofline | / (mem + compute) | vs. W4A8 PR 74379 | vs. W4A4 | vs. fastest FP8 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 11.2 | 11.3 | 15.57 | 72% | 1.38 | 2.82× | 1.37× | 2.00× |
-| 2 | 22.1 | 22.3 | 25.52 | 87% | 1.14 | 2.04× | 1.19× | 1.97× |
-| 4 | 42.8 | 43.2 | 44.06 | 97% | 1.02 | 1.69× | 1.17× | 2.00× |
-| 8 | 80.5 | 81.3 | 84.89 | 95% | 1.04 | 1.31× | 1.07× | 1.94× |
-| 16 | 143.9 | 145.5 | 149.87 | 96% | 1.03 | 1.16× | 1.04× | 2.00× |
-| 32 | 228.3 | 231.5 | 231.88 | 98% | 1.00 | 1.17× | 1.06× | 2.01× |
-| 64 | 311.1 | 317.5 | 311.65 | 100% | 0.98 | 1.17× | 1.13× | 2.04× |
-| 128 | 353.0 | 365.9 | 353.94 | 100% | 0.97 | 1.20× | 1.25× | 2.02× |
-| 256 | 360.5 | 386.3 | 374.28 | 96% | 0.97 | 1.27× | 1.24× | 2.01× |
-| 512 | 364.1 | 415.7 | 402.01 | 91% | 0.97 | 1.27× | 1.23× | 1.99× |
-| 1024 | 371.1 | 474.2 | 460.68 | 81% | 0.97 | 1.68× | 1.15× | 1.89× |
-| 2048 | 385.1 | 591.3 | 565.94 | 68% | 0.96 | 2.58× | 1.27× | 1.88× |
-| 4096 | 413.1 | 825.4 | 827.14 | 50% | 1.00 | 3.95× | 1.57× | 1.81× |
-| 8192 | 824.6 | 1,293.8 | 1,517.71 | 54% | 1.17 | 4.33× | 1.91× | 1.67× |
+| 1 | 11.2 | 11.3 | 15.58 | 72% | 1.38 | 2.82× | 1.37× | 2.00× |
+| 2 | 22.1 | 22.3 | 25.54 | 87% | 1.14 | 2.04× | 1.19× | 1.97× |
+| 4 | 42.8 | 43.2 | 44.07 | 97% | 1.02 | 1.69× | 1.17× | 2.00× |
+| 8 | 80.5 | 81.3 | 84.96 | 95% | 1.05 | 1.31× | 1.07× | 1.93× |
+| 16 | 143.9 | 145.5 | 150.02 | 96% | 1.03 | 1.16× | 1.03× | 2.00× |
+| 32 | 228.3 | 231.5 | 228.02 | 100% | 0.98 | 1.19× | 1.08× | 2.05× |
+| 64 | 311.1 | 317.5 | 308.78 | 101% | 0.97 | 1.18× | 1.14× | 2.05× |
+| 128 | 353.0 | 365.9 | 353.18 | 100% | 0.97 | 1.20× | 1.26× | 2.02× |
+| 256 | 360.5 | 386.3 | 373.62 | 96% | 0.97 | 1.27× | 1.24× | 2.02× |
+| 512 | 364.1 | 415.7 | 402.16 | 91% | 0.97 | 1.27× | 1.23× | 1.99× |
+| 1024 | 371.1 | 474.2 | 458.24 | 81% | 0.97 | 1.69× | 1.15× | 1.90× |
+| 2048 | 385.1 | 591.3 | 564.20 | 68% | 0.95 | 2.59× | 1.28× | 1.89× |
+| 4096 | 413.1 | 825.4 | 820.70 | 50% | 0.99 | 3.99× | 1.59× | 1.83× |
+| 8192 | 824.6 | 1,293.8 | 1,502.09 | 55% | 1.16 | 4.38× | 1.93× | 1.69× |
 
-- **M=4–64: 95–100% of the roofline.** M=1 reaches 72%: one 14.3 µs kernel for 6.5 MB of weights (11 µs at 599 GB/s), plus DRAM latency, the split-K arrival, the down workgroups' wait, and the graph's launch gap.
-- **M=64–2048: 2–4% below mem + compute (0.96–0.98×).** At M=128, gate_up reads `w13` at 610 GB/s and down reads `w2` at 548 GB/s.
-- **M=4096: equal to mem + compute. M=8192: 1.84× the compute bound.** gate_up reaches 184–197 TFLOPS with 64-row blocks (2.6 VALU instructions per WMMA in its K loop, against about 10 in W4A4's, section 7.3), down only 90–100 TFLOPS.
-- **Cold weights.** With 16 weight sets ([`logs/w4a8-flydsl-r9700/ws16/`](../logs/w4a8-flydsl-r9700/ws16/)), M=1–4 take 10–12% longer (17.08, 28.49, and 48.29 µs), M=8 2% longer, and M≥16 within 0.1% of the two-set times. Against the 16-set runs of section 7.5 it stays the fastest at every M: 1.04–1.92× over W4A4 and 1.69–2.03× over the fastest FP8.
+- **M=4–64: 95–101% of the roofline.** The roofline's 599 GB/s is the measured copy bandwidth (read and write); M=32–64, which mostly read, reach it. M=1 reaches 72%: one 14.3 µs kernel for 6.5 MB of weights (11 µs at 599 GB/s), plus DRAM latency, the split-K arrival, the down workgroups' wait, and the graph's launch gap.
+- **M=64–2048: 3–5% below mem + compute (0.95–0.97×).** At M=128, gate_up reads `w13` at 610 GB/s and down reads `w2` at 548 GB/s.
+- **M=4096: 1% below mem + compute. M=8192: 1.82× the compute bound.** gate_up reaches 186–199 TFLOPS with 64-row blocks (2.6 VALU instructions per WMMA in its K loop, against about 10 in W4A4's, section 7.3), down only 90–100 TFLOPS.
+- **Cold weights.** With 16 weight sets ([`logs/w4a8-flydsl-r9700/ws16/`](../logs/w4a8-flydsl-r9700/ws16/)), M=1–4 take 9–12% longer (17.02, 28.50, and 48.30 µs), M=8 2% longer, and M≥16 within 0.3% of the two-set times. Against the 16-set runs of section 7.5 it stays the fastest at every M: 1.04–1.93× over W4A4 and 1.70–2.05× over the fastest FP8.
 
 ### 11.4 Where the time goes
 
@@ -532,10 +532,10 @@ Traced as in section 7.3 with `bench_w4a8_flydsl_moe.py` (marker kernel `w4a8_sm
 
 | Per call | M=1 | M=128 | M=2048 | M=4096 | M=8192 |
 |---|---:|---:|---:|---:|---:|
-| Quant with the routing sort | in the fused kernel | 2.2 | 20.4 | 43.1 | 89.0 |
-| gate_up | 14.3 (fused kernel) | 222.4 | 274.3 (125) | 373.6 (184) | 699.0 (197) |
-| down | in the fused kernel | 125.9 | 4 × 64 = 255 (67) | 8 launches, two at a time: 381 (90) | 8 × 86.1 = 689 (100) |
-| Benchmark latency (no tracer) | 15.57 | 353.9 | 565.9 | 827.1 | 1,517.7 |
+| Quant with the routing sort | in the fused kernel | 2.2 | 20.4 | 43.0 | 89.2 |
+| gate_up | 14.3 (fused kernel) | 221.5 | 272.5 (126) | 369.8 (186) | 690.6 (199) |
+| down | in the fused kernel | 125.9 | 4 × 64 = 255 (67) | 8 launches, two at a time: 381 (90) | 8 × 85.8 = 687 (100) |
+| Benchmark latency (no tracer) | 15.58 | 353.2 | 564.2 | 820.7 | 1,502.1 |
 
 The M=2048–8192 columns are traced with the Infinity Cache hint of section 11.2. The M=8192 gate_up varies between traced runs without code changes (710, 745, 751, and 752 µs in four runs with the old epilogue before the hint, 758 µs in one after it).
 
@@ -545,8 +545,8 @@ The M=2048–8192 columns are traced with the Infinity Cache hint of section 11.
 - **The rest of the `w2` cost resists everything tried.** With the hint, the e mod 4 build is still 67, 72, and 53 µs faster at M=2048, 4096, and 8192 (the same for `w13` in gate_up: 28, 20, and 8 µs). Fetching the slices earlier does not help: vector loads of later blocks' or of the next launch's slices are slower (the release fence then waits for them), and scalar prefetches (`s_prefetch_data`, which nothing waits for) 16–256 blocks ahead change nothing (table below). In the memory-only skeleton below, loading each slice once per expert instead of once per block costs the same whatever the hint, even with `TH_LOAD_BYPASS` at system scope (735–736 µs, against 528 with `w2` in L2), so the cost comes with fetching `w2` from DRAM, not with polluting the caches. It is not a clock effect either: the layer runs at the 316 W power cap with or without the stream (sclk 2.52–2.54 GHz with it, 2.48–2.49 GHz without). The driver has a no-allocate page flag for the Infinity Cache (`AMDGPU_VM_PAGE_NOALLOC`) only in the DRM GEM VA interface; KFD's allocation flags have none, so HIP allocations cannot use it.
 - **A persistent down does not pay off (memory-only skeleton).** One launch over all column groups with dynamic tickets, `G(0) | G(1) + S(0) | … | S(NG−1)` as in aiter's MegaMoEGfx942: G(g, b) writes block b's slot rows of column group g into one of two ring buffers and counts `done[g]`; S(g, j) waits for `done[g]`, sums 64 tokens in slot order, and counts `sumdone[g]`, which G(g + 2) waits for before reusing the buffer. Without the GEMM math (W2 and hq loads kept, slot stores, sums), with ring buffers that fit the Infinity Cache (BN = 256 columns at M=4096, 128 at M=8192), it takes 398 µs at M=4096 and 758 µs at M=8192, as long as the real down launches with their GEMMs (405 and 740 µs before the cache hint); 64–512 workgroups, cached waits, prefetched tickets, and batched sum loads all stay within 3%. With `w2` kept in L2 (experts e mod 4) the skeleton takes 207 and 528 µs: the tails and fences that the persistent kernel removes are not what limits the down; fetching `w2` from DRAM is (previous bullet). At M=8192 the 128-column groups also read hq 16 times instead of 8. A first version hung: with `if tid == 0:` around the ticket atomic, LLVM merged the ticket takes before the loop and in its latch into an irreducible loop whose fix-up ran lane 0's atomic after an inner loop holding the barriers, so lanes 1–31 looped on a stale ticket; only wave-uniform branches (`readfirstlane`) may surround barriers in such a loop.
 - **M=4096 runs two down launches at a time.** A token's top-k sum runs when the last of its 8 slot rows is written; with the 8 rows in random blocks, more than half of a launch's sums come in its last tenth, when fewer and fewer workgroups are left. At M=4096 two `[rows, 256]` slot buffers (2 × 16.8 MB) fit in the Infinity Cache, so even launches write buffer 0 on the main stream, odd launches buffer 1 on a second stream, and two launches share the GPU. The 8 launches span 405 µs (first start to last end; before the cache hint) against 416 µs back to back, and the call takes about 20 µs less. At M=8192 the two buffers (67 MB) do not fit, and the call takes 1,930 µs instead of 1,634 µs.
-- **gate_up runs at the power cap; its epilogue cost a seventh of it.** gate_up holds the 316 W cap (sclk about 2.45 GHz at M=8192). Debug builds of the standalone kernel with the old epilogue (M=8192, two weight sets, wrong results): without the decode (the raw code dwords as WMMA operands) 666 instead of 790 µs, without the epilogue 678, without both 559 (246 TFLOPS, as fast as the best FP8 GEMM on this card, 249–258 TFLOPS). The old epilogue took about 4,900 instructions per wave and block for its 64 values per lane, most of them in `exp`, IEEE division, and the BF16 conversion's NaN check. With the epilogue of section 11.1 (about 2,600 instructions) the standalone kernel takes 723 instead of 789 µs at M=8192 (174 → 190 TFLOPS) and 371 instead of 397 µs at M=4096. In the benchmark runs of section 11.3 the call is 3.8% faster at M=4096–8192 and 2% at M=2048 with both weight-set counts (3.3% and 1.5% in paired runs), and 0.2–1% faster at M≤1024. The outputs are bit-identical to the old ones.
-- **Fewer VALU instructions in the K loop do not make gate_up faster.** A 5-instead-of-7-instruction decode table cuts the loop's VALU by 9% (330 → 300 per two chunks) without changing the time; four chunks per iteration remove the 40 register copies per two chunks that carry the prefetched weights into the next iteration, but need 256 VGPRs with spills and are slower; 128-row blocks halve the decode instructions per WMMA and are not faster either (table below). At the power cap the clock follows the work: with the new epilogue gate_up runs at 2.43 instead of 2.48 GHz.
+- **gate_up runs at the power cap; its epilogue cost a seventh of it.** gate_up holds the 316 W cap (sclk about 2.45 GHz at M=8192). Debug builds of the standalone kernel with the old epilogue (M=8192, two weight sets, wrong results): without the decode (the raw code dwords as WMMA operands) 666 instead of 790 µs, without the epilogue 678, without both 559 (246 TFLOPS, as fast as the best FP8 GEMM on this card, 249–258 TFLOPS). The old epilogue took about 4,900 instructions per wave and block for its 64 values per lane, most of them in `exp`, IEEE division, and the BF16 conversion's NaN check. With the epilogue of section 11.1 (about 2,600 instructions) the standalone kernel takes 723 instead of 789 µs at M=8192 (174 → 190 TFLOPS) and 371 instead of 397 µs at M=4096. In full benchmark runs (before the per-block `sched_barrier` of the next bullet) the call got 3.8% faster at M=4096–8192 and 2% at M=2048 with both weight-set counts (3.3% and 1.5% in paired runs), and 0.2–1% faster at M≤1024. The outputs are bit-identical to the old ones.
+- **The decode is a fifth of gate_up, and its 7 instructions per 8 codes are the floor of this layout.** Debug builds of the standalone gate_up (M=8192, 736 µs, wrong results): decoding a dword with 5 instead of 7 instructions (no sign merge) 683 µs, with 3 (one mask, two table lookups) 650 µs; decoding half (a quarter) of the row tiles and reusing their values for the others 660 (597) µs, so the whole decode costs about 150–180 µs; a constant table instead of the per-group one 710 µs; half the X LDS reads 719 µs. `v_perm` looks up 8 bytes with a clean 3-bit selector (any higher selector bit gives 0x00, 0xFF, or a sign byte), and a table with signs would need 16 entries, so each half of a dword needs a mask, the odd half a shift (the rotation also aligns its signs), and each output dword its signs merged: 7 instructions, at 18–20 µs each here. What is left is amortizing the decode over more token tiles, which needs more accumulators per wave. 128-row blocks with two row tiles per wave (16 waves, `waves_per_eu` 8 for 192 VGPRs) halve the decode per WMMA and double the X reads; with the K blocks decoded in pairs and X read 16 bytes per token tile they are 2.4% faster than 64-row blocks (720 against 737 µs), and in that build halving the decode again still saves 62 µs: each decode instruction costs about twice as much there, as the scheduler packs WMMAs that depend on a just-decoded operand or on each other only 2 apart. Not adopted, since down's 64-row blocks would then need a second sort or a down that reads 128-row blocks. Adopted instead: a `sched_barrier` after each K block of the tile loops, so that a block's WMMAs all come before the next block's (the scheduler had put WMMAs on the same accumulator 4 apart): standalone −1.5%, per call −1.0% at M=8192, −0.8% at M=4096, −1.7% at M=32, −0.9% at M=64, −0.5% at M=1024, and within 0.4% elsewhere (section 11.3 against the runs before, both weight-set counts). The table and loop variants below did not help; at the power cap the clock follows the work (with the new epilogue gate_up runs at 2.43 instead of 2.48 GHz).
 
 Tried and rejected (`µs` per call; the baseline at the time was 880–899 at M=4096 and 1,631–1,634 at M=8192):
 
@@ -569,6 +569,10 @@ Tried and rejected (`µs` per call; the baseline at the time was 880–899 at M=
 | down prologue: all row ids loaded together, hq gather issued before the `w2` loads | −1 | −5 | within run-to-run noise |
 | Decode table in 5 instead of 7 instructions (magnitudes stored as table index (m − 1) mod 8, so the zero entry needs no byte mask), new epilogue | gate_up 372 instead of 371 | gate_up 726 instead of 723 | standalone gate_up; the K loop's VALU −9% |
 | Four 64-K chunks per K-loop iteration, each chunk's loads into the registers freed two chunks earlier (no copies of the prefetched weights), new epilogue | gate_up 376 instead of 373 | gate_up 747 instead of 728 | standalone gate_up; 256 VGPRs, 9 spilled |
+| gate_up with 128-row blocks re-checked with the new epilogue: as before; X read 16 bytes per token tile; K blocks decoded in pairs and X read per pair of token tiles | | gate_up 738; 719; 720 instead of 737 | standalone, `waves_per_eu` 8; the scheduler keeps WMMAs on one accumulator only 2 apart |
+| `sched_group_barrier` interleaves in the tile loop: [1 WMMA, 2 VALU] × 64; [14 VALU, 8 WMMA] × 8; LDS reads first, then [2 WMMA, 4 VALU] × 32 | | gate_up 794; 782; 798 instead of 737 | standalone |
+| Both chunks' decode tables built at the start of the loop iteration | | gate_up 756 instead of 737 (730 instead of 726 with the per-block `sched_barrier`) | standalone |
+| W loads of chunk k+2 issued after chunk k, into its registers (one chunk of lookahead, to free registers for more token tiles) | | gate_up 736 instead of 736 | standalone; 234 instead of 239 VGPRs, the copies stay |
 
 ### 11.5 Checks
 

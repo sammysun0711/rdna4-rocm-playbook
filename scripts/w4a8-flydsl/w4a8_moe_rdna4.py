@@ -545,6 +545,7 @@ def compile_gate_up(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, WCM: int =
                             o = (t * MT + mt) * 8
                             r = wmma(a[t], bop, vec(out[o:o + 8]))
                             out[o:o + 8] = [r[i] for i in range(8)]
+                    fx.rocdl.sched_barrier(0)  # K block j+1's WMMAs stay after j's
                 return out
 
             # Two chunks per iteration; the loads of chunk k+2 are issued before chunk k is
@@ -769,7 +770,9 @@ def compile_down(H: int, I: int, BM: int, TOPK: int, DIRECT: bool, CW: int = 64,
 def _gemm_tile_compute(out, wst, bufw, nib, TW, MT, l16, h, px, XPW):
     """One 64-K chunk: TW weight row tiles (dwords wst[4t + j], delta words wst[4TW + t], the
     chunk's delta in nibble nib) times MT token tiles read from the LDS X buffer at dword
-    offset bufw."""
+    offset bufw.  The WMMAs of K block j all come before those of j+1 (sched_barrier): left
+    alone, the scheduler interleaves blocks j and j+1 so that WMMAs on the same accumulator
+    are only TW apart."""
     luts = [lut(wst[TW * 4 + t], nib) for t in range(TW)]
     for j in range_constexpr(4):
         a = [decode(wst[4 * t + j], *luts[t]) for t in range(TW)]
@@ -780,6 +783,7 @@ def _gemm_tile_compute(out, wst, bufw, nib, TW, MT, l16, h, px, XPW):
                 o = (t * MT + mt) * 8
                 r = wmma(a[t], bop, vec(out[o:o + 8]))
                 out[o:o + 8] = [r[i] for i in range(8)]
+        fx.rocdl.sched_barrier(0)
     return out
 
 
