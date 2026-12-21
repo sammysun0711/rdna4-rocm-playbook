@@ -5,7 +5,7 @@
 **Environment:** ROCm 10.2.0 (`rocm/vllm:rocm10.2.0_ubuntu24.04_py3.14-pytorch_2.14.0_vllm-0.32.0`), `hipBLASLt 100500` (`git 8faffed0f`), `flydsl 0.3.4.1`, `triton 3.8.0`, local `aiter` at `v0.1.24.post2` (`aedd90a58`)  
 **Playbook Reference:** [`amd-radeon-9070xt-rocm-setup-validation-1215.md`](amd-radeon-9070xt-rocm-setup-validation-1215.md)
 
-> **Live GPU Validation Update (2026-12-16):** All benchmarks, pure-WMMA hardware ceiling tests, clock/power telemetry (`amd-smi`), `ROCm/FlyDSL`, `ROCm/aiter` Triton sweeps, and custom `gfx1201` HIP WMMA kernels have now been **executed live on the AMD Radeon RX 9070 XT (`gfx1201`, 317 W TBP)**. See Section 7 for the complete live findings and the winning **271.9 TFLOPS** (`4096³`) / **261.1 TFLOPS** (`16384×16384×8192`) / **322.8 TFLOPS** (low-switching-power) kernel in [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip).
+> **Live GPU Validation Update (2026-12-16 / 2026-12-21):** All benchmarks, pure-WMMA hardware ceiling tests, clock/power telemetry (`amd-smi`), `ROCm/FlyDSL`, `ROCm/aiter` Triton sweeps, custom `gfx1201` HIP WMMA kernels, and a direct **FlyDSL (`0.5.5`) port** have been **executed live on the AMD Radeon RX 9070 XT (`gfx1201`, 317 W TBP)**. See Section 7 for the complete live findings: [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) achieves **249.0–258.5 TFLOPS** rotating (**322.8 TFLOPS** const `1.0`), and its direct FlyDSL port [`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py) pushes sustained rotating-buffer throughput to **263.0–273.4 TFLOPS** (**341.2 TFLOPS** const `1.0`, `+4.6%` to `+11.1%` over HIP).
 
 ### Contents
 - **[1. Executive Summary](#1-executive-summary):** Side-by-side comparison of all 8 FP8 GEMM backends/variants tested on `gfx1201`.
@@ -28,7 +28,8 @@
 | **ROCm/aiter (CK / ASM)** | `main` (`89db5a6`) | **No** | [§5.2](#52-rocmaiter-main--89db5a6-vs-installed-v0124post2--aedd90a58) | Prebuilt CK/ASM `a8w8` modules only ship for `gfx94x`/`gfx950`/`gfx1250`; `gemm_op_a8w8.py` explicitly gates `gfx1201` to avoid uncatchable launch SIGSEGV and falls back to Triton. |
 | **ROCm/aiter (FlyDSL)** | `main` (`89db5a6`) | **No** (Attention/Quant only) | [§5.2](#52-rocmaiter-main--89db5a6-vs-installed-v0124post2--aedd90a58) | `aiter/ops/flydsl/` uses FlyDSL on `gfx1201` for FP8 Flash Attention (`fmha_gfx1201`) and FP8 quant (`fp8_quant_gfx1201`). All FlyDSL GEMMs in `aiter` (`bpreshuffle_gemm_gfx1250.py`, etc.) target **`gfx1250` (CDNA5 / MI450)**, not `gfx1201`. |
 | **PyTorch `torch._scaled_mm`** | PyTorch 2.14 / ROCm 10.2 | **Yes** (`hipBLASLt` backend) | [§7.2](#72-head-to-head-live-benchmark-comparison-random-fp8--bf16-fp32-accum) | Live random FP8 (`T,N`, `bf16_r` out): **131.1 TFLOPS** (`4096³`), **193.1 TFLOPS** (`8192³`), **218.9 TFLOPS** (`16384²×8192`). |
-| **Custom HIP Hybrid `B-Preshuffle`** ([`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip)) | Local (`gfx1201` WMMA) | **Yes** (Winner, `bf16_r` + scales) | [§7.3](#73-winning-kernel-design-fp8_gemm_gfx1201hip) · [§7.4](#74-synchronized-power-frequency--thermal-telemetry-analysis-951s-rotating-buffer-run) | **Highest sustained rotating-buffer throughput: 249.0–258.5 TFLOPS** (`4096³`–`16384²×16384`, `--rotating 512 --cold_iters 80`, `2218–2300 MHz @ 316–324 W`, **82.6–88.9% WMMA eff.**, `0.79–0.82 TFLOPS/W`) and **236.8 TFLOPS** at `K=32768` (**3.5×** `hipBLASLt` `T,N`). Reaches **315.4–322.8 TFLOPS** on low-switching-power (`const 1.0`) data. Double-buffered LDS for `A` (`PAD=2`, 0 bank conflicts) + direct 2 KB `global_load_b128` streaming for preshuffled `B` (0 LDS for `B`, 0 VGPR spills). |
+| **Custom HIP Hybrid `B-Preshuffle`** ([`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip)) | Local (`gfx1201` WMMA) | **Yes** (HIP ref, `bf16_r` + scales) | [§7.3](#73-winning-kernel-design-fp8_gemm_gfx1201hip) · [§7.4](#74-synchronized-power-frequency--thermal-telemetry-analysis-951s-rotating-buffer-run) | **249.0–258.5 TFLOPS** (`4096³`–`16384²×16384`, `--rotating 512 --cold_iters 80`, `2218–2300 MHz @ 316–324 W`, **82.6–88.9% WMMA eff.**, `0.79–0.82 TFLOPS/W`) and **236.8 TFLOPS** at `K=32768` (**3.5×** `hipBLASLt` `T,N`). Reaches **315.4–322.8 TFLOPS** on low-switching-power (`const 1.0`) data. Double-buffered LDS for `A` (`PAD=2`, 0 bank conflicts) + direct 2 KB `global_load_b128` streaming for preshuffled `B` (0 LDS for `B`, 0 VGPR spills). |
+| **Custom FlyDSL Hybrid `B-Preshuffle`** ([`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py)) | Local (`flydsl 0.5.5`, `gfx1201`) | **Yes** (Winner, `bf16_r` + scales) | [§7.2](#72-head-to-head-live-benchmark-comparison-random-fp8--bf16-fp32-accum) · [§7.3.1](#731-flydsl-port-flydsl_fp8_gemm_gfx1201py-511-over-hip) | **Highest sustained rotating-buffer throughput: 263.0–273.4 TFLOPS** (`8192³`–`16384²×32768`, `--rotating 512 --cold_iters 80`, **92.6–94.0% WMMA eff.** at `2168–2216 MHz @ 309–314 W`), **260.6 TFLOPS** (`4096³`), and **230.9 TFLOPS** (`8192×1024×2048`). Reaches **341.2 TFLOPS** on `const 1.0` (`8192³`). Beats the HIP reference by **`+4.6%` to `+11.1%`** via `buffer_load_b128` SGPR descriptors, LDS-only barriers, and per-`k32` `sched_barrier(0)`. |
 | **AMD ROCm Blog `rdna-fp8-gemm`** ([`ROCm/rocm-blogs`](https://github.com/ROCm/rocm-blogs/tree/release/blogs/software-tools-optimization/rdna-fp8-gemm/src)) | `release` (`kernel.hip`) | **Yes** (`f32_r` out, no preshuf) | [§7.5](#75-reference-comparison-amd-rocm-blog-rdna4-fp8-gemm-rocm-blogs) | **Best non-preshuffled `T,N` kernel:** **259.4–260.7 TFLOPS** (`8192³`, `8192×10240×8192`, `8192×28672×8192`, `192×192 k128 2×4`) and **244.7 TFLOPS** (`3072×4096×8192`, `256×160 k128 4×2`) in 10-warmup / 30-iter non-rotating burst (`2.54–2.73 GHz`). Matches blog's published 258–261 TFLOPS within <1%. |
 
 > **Critical Architecture Distinction:** Across both `ROCm/FlyDSL` and `ROCm/aiter`, branches/files named `gfx1250`, `jli/gfx12-kernels`, or `v0.1_gfx12_moe` primarily target **`gfx1250` (CDNA5 / MI450)** — which has 16×16×64/128 WMMA, TDM, and cluster launch. **`gfx1201` (RDNA4 / RX 9070 XT)** uses the `gfx120x` wave32 `16×16×16` WMMA v8 operand ABI (`rocdl.wmma_f32_16x16x16_fp8_fp8`).
@@ -166,7 +167,8 @@ All benchmark, microbenchmark, and `amd-smi` telemetry scripts are consolidated 
 |---|---|---|---|
 | **Pure FP8 WMMA Silicon Ceiling** (`const 1.0` & `random FP8`, VGPR-only) | [`wmma_fp8_peak_bench.hip`](../scripts/fp8-gemm/wmma_fp8_peak_bench.hip) | [`pure_fp8_wmma_silicon_celing_const_no_memory_ops_register_init.log`](../logs/9070xt-1216-fp8-gemm/pure_fp8_wmma_silicon_celing_const_no_memory_ops_register_init.log) | [`README.md`](../scripts/fp8-gemm/README.md) |
 | **Custom Hybrid `B-Preshuffle` FP8 → BF16 GEMM (`--const_data`)** | [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) | [`custom_hybrid_bpreshuffle_fp8_gemm.log`](../logs/9070xt-1216-fp8-gemm/custom_hybrid_bpreshuffle_fp8_gemm.log) | [`README.md`](../scripts/fp8-gemm/README.md) |
-| **Custom Hybrid `B-Preshuffle` (Random FP8 + `amd-smi` Power/Clock)** | [`run_fp8_gemm_power_clock_analysis.sh`](../scripts/fp8-gemm/run_fp8_gemm_power_clock_analysis.sh) | [`custom_hybrid_bpreshuffle_fp8_gemm_power_clock_analysis.log`](../logs/9070xt-1216-fp8-gemm/custom_hybrid_bpreshuffle_fp8_gemm_power_clock_analysis.log) · [`fp8-gemm-power-clock-analysis.md`](../logs/9070xt-1216-fp8-gemm/fp8-gemm-power-clock-analysis.md) | [`README.md`](../scripts/fp8-gemm/README.md) |
+| **Custom HIP Hybrid `B-Preshuffle` (Random FP8 + `amd-smi` Power/Clock)** | [`run_fp8_gemm_power_clock_analysis.sh`](../scripts/fp8-gemm/run_fp8_gemm_power_clock_analysis.sh) | [`custom_hybrid_bpreshuffle_fp8_gemm_power_clock_analysis.log`](../logs/9070xt-1216-fp8-gemm/custom_hybrid_bpreshuffle_fp8_gemm_power_clock_analysis.log) · [`fp8-gemm-power-clock-analysis.md`](../logs/9070xt-1216-fp8-gemm/fp8-gemm-power-clock-analysis.md) | [`README.md`](../scripts/fp8-gemm/README.md) |
+| **Custom FlyDSL Hybrid `B-Preshuffle` FP8 → BF16 GEMM** (Random FP8 & `--const_data`, rotating ≥512 MiB) | [`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py) | [`flydsl_hybrid_bpreshuffle_fp8_gemm.log`](../logs/9070xt-1216-fp8-gemm/flydsl_hybrid_bpreshuffle_fp8_gemm.log) | [`README.md`](../scripts/fp8-gemm/README.md) |
 | **`hipBLASLt` C++ API Rotating-Buffer Reference** (`f32_r` `T,N` & `bf16_r` `N,N`) | [`hipblaslt_bench_rotate_buffer.hip`](../scripts/fp8-gemm/hipblaslt_bench_rotate_buffer.hip) | [`hipblaslt_bench_rotate_buffer.log`](../logs/9070xt-1216-fp8-gemm/hipblaslt_bench_rotate_buffer.log) *(baseline: [`9070xt-1215/hipblaslt-fp8-gemm-bench-9070.log`](../logs/9070xt-1215/hipblaslt-fp8-gemm-bench-9070.log))* | [`README.md`](../scripts/fp8-gemm/README.md) |
 | **`ROCm/aiter` Triton `gemm_a8w8`** (rotating ≥512 MiB + `amd-smi`) | [`bench_triton_a8w8.py`](../scripts/fp8-gemm/bench_triton_a8w8.py) | [`triton_a8w8_gemm.log`](../logs/9070xt-1216-fp8-gemm/triton_a8w8_gemm.log) | [`README.md`](../scripts/fp8-gemm/README.md) |
 | **`ROCm/FlyDSL` `rdna_fp8_preshuffle_gemm.py`** (decode vs. large-M) | [`bench_flydsl_fp8.py`](../scripts/fp8-gemm/bench_flydsl_fp8.py) | [`flydsl-fp8-gemm-small-m.log`](../logs/9070xt-1216-fp8-gemm/flydsl-fp8-gemm-small-m.log) | [`README.md`](../scripts/fp8-gemm/README.md) |
@@ -182,20 +184,22 @@ See [`scripts/fp8-gemm/README.md`](../scripts/fp8-gemm/README.md) for full build
 
 Using live `amd-smi metric -g 0 -c -p` telemetry alongside custom register-resident `v_wmma_f32_16x16x16_fp8_fp8` microbenchmarks on the RX 9070 XT (`gfx1201`), we separated **silicon WMMA throughput**, **data switching power**, and **memory/LDS power**:
 
-| Workload | Sustained SCLK | Socket Power | Measured TFLOPS | Theoretical Roof @ SCLK | % of Spec (389.3T) |
+| Workload *(all GEMMs: rotating ≥512 MiB, cold=80)* | Sustained SCLK | Socket Power | Measured TFLOPS | Theoretical Roof @ SCLK | % of Spec (389.3T) |
 |---|---:|---:|---:|---:|---:|
-| **Pure FP8 WMMA (constant `1.0`, zero memory ops, operands stay strictly inside on-chip VGPR registers)** | **3015–3046 MHz** | 316–317 W | **391.2 TFLOPS** | 395.2–399.2 TFLOPS | **100.5%** |
+| **Pure FP8 WMMA (constant `1.0`, zero memory ops, operands stay strictly inside on-chip VGPR registers)** | **3015–3046 MHz** | 316–317 W | **391.2 TFLOPS** | 395.2–399.2 TFLOPS | **100.5%** *(98.0% of 399.2T @ 3.05 GHz; SMU boosts +76 MHz above 2.97 GHz ref. spec)* |
 | **Pure FP8 WMMA (random FP8, zero memory ops, operands stay strictly inside on-chip VGPR registers)** | **2609–2625 MHz** | 316–317 W | **323.7–328.8 TFLOPS** | 342.0–344.1 TFLOPS | **84.5%** |
-| **Custom Hybrid B-Preshuffle GEMM (constant `1.0`)** | **2792–2811 MHz** | 316–317 W | **322.8 TFLOPS** | 366.0–368.4 TFLOPS | **82.9%** |
-| **Custom Hybrid B-Preshuffle GEMM (random FP8)** | **2142–2275 MHz** | 316–318 W | **261.1–271.9 TFLOPS** | 280.8–298.2 TFLOPS | **67.1–69.8%** |
-| `aiter` Triton `gemm_a8w8` (`128×128×128`, random FP8) | 2365–2394 MHz | 309–325 W | 218.5–240.2 TFLOPS | 310.0–313.8 TFLOPS | 56.1–61.7% |
-| `hipBLASLt` (`N,N`, `16384×16384×8192`) | 2319–2330 MHz | 316–317 W | 208.7 TFLOPS | 305.4 TFLOPS | 53.6% |
+| **Custom FlyDSL Hybrid B-Preshuffle GEMM (constant `1.0`, rotating)** | **2676–2780 MHz** | 299–316 W | **310.2–341.2 TFLOPS** | 350.7–364.4 TFLOPS | **79.7–87.6%** |
+| **Custom HIP Hybrid B-Preshuffle GEMM (constant `1.0`, rotating)** | **2792–2811 MHz** | 316–317 W | **315.4–322.8 TFLOPS** | 366.0–368.4 TFLOPS | **81.0–82.9%** |
+| **Custom FlyDSL Hybrid B-Preshuffle GEMM (random FP8, rotating)** | **2168–2216 MHz** | 309–314 W | **263.0–273.4 TFLOPS** | 284.2–290.4 TFLOPS | **67.6–70.2%** |
+| **Custom HIP Hybrid B-Preshuffle GEMM (random FP8, rotating)** | **2218–2300 MHz** | 316–324 W | **249.0–258.5 TFLOPS** | 290.7–301.5 TFLOPS | **64.0–66.4%** |
+| `aiter` Triton `gemm_a8w8` (`128×128×128`, random FP8, rotating) | 2260–2430 MHz | 294–319 W | 207.3–226.0 TFLOPS | 296.2–318.5 TFLOPS | 53.2–58.1% |
+| `hipBLASLt` (`f32_r` `T,N` / `bf16_r` `N,N`, rotating) | 2319–2330 MHz | 316–317 W | 185.7–205.3 TFLOPS | 304.0–305.4 TFLOPS | 47.7–52.7% |
 
 **Key Physics Finding:**
-1. The silicon genuinely achieves **391.2 TFLOPS** (> 389.3 TFLOPS spec) when operands have low bit-toggling power and zero memory traffic, boosting to **3.05 GHz** within 317 W.
+1. The silicon genuinely achieves **391.2 TFLOPS** (`98.0%` of the `399.2 TFLOPS` ceiling at `3.046 GHz`) when operands have low bit-toggling power and zero memory traffic, because the SMU boosts `+76 MHz` above AMD's `2.97 GHz` (`389.3 TFLOPS`) reference boost clock within 317 W.
 2. With **realistic random FP8 data**, dynamic bit-toggling inside the 128 SIMD32 matrix units alone caps sustained SCLK at **~2.62 GHz (328.8 TFLOPS max)** under the 317 W TBP limit.
-3. Adding GDDR6 + 64 MB Infinity Cache + LDS traffic during a real GEMM draws an additional ~25–35 W, capping sustained SCLK at **2.14–2.37 GHz (~281–311 TFLOPS realistic ceiling)**.
-4. Because our custom Hybrid B-Preshuffle kernel achieves **88–93% WMMA utilization** (vs 68.3% for hipBLASLt and 72.1% for Triton), it drives higher power per clock cycle and saturates the 317 W board power cap at 2.14–2.28 GHz — reaching **~93% of the physically achievable FLOPS** at stock power limit.
+3. Adding GDDR6 + 64 MB Infinity Cache + LDS traffic during a real rotating-buffer GEMM draws an additional ~25–35 W, capping sustained SCLK at **2.17–2.37 GHz (~284–311 TFLOPS realistic ceiling)**.
+4. Because our custom Hybrid B-Preshuffle kernels achieve **82.6–88.9% (HIP)** and **92.6–94.0% (FlyDSL)** WMMA utilization (vs. 67–68% for `hipBLASLt` and 72–74% for Triton), they drive higher power per clock cycle and saturate the 317 W board power cap at 2.17–2.22 GHz — reaching **~93–94% of the physically achievable FLOPS** at stock power limit.
 
 > **Why Constant `1.0` vs. Random FP8 Causes a ~400 MHz SCLK Drop (CMOS Switching Activity & 317 W TBP):**
 > Both pure-WMMA benchmarks execute the **exact same instruction stream and IPC** (operands stay strictly inside on-chip VGPR registers, zero memory ops). Total board power obeys:
@@ -219,7 +223,8 @@ All numbers below were measured live on the RX 9070 XT (`gfx1201`) with realisti
 
 | Kernel / Backend | Layout | `4096×4096×4096` | `8192×8192×8192` | `16384×16384×8192` | `16384×16384×16384` | `16384×16384×32768` |
 |---|---|---:|---:|---:|---:|---:|
-| **`fp8_gemm_gfx1201.hip` (Hybrid B-Preshuffle, rotating ≥512 MiB, cold=80)** | `A` row-maj, `B` preshuf | **255.00 TFLOPS** *(8 slots)* | **249.02 TFLOPS** *(2 slots)* | **258.46 TFLOPS** *(2 slots / 1.5 GiB)* | **254.37 TFLOPS** *(2 slots / 2 GiB)* | **236.78 TFLOPS** *(2 slots / 3 GiB)* |
+| **`flydsl_fp8_gemm_gfx1201.py` (FlyDSL Hybrid B-Preshuffle, rotating ≥512 MiB, cold=80)** | `A` row-maj, `B` preshuf | **260.55 TFLOPS** *(`BK=64`, 8 slots)* | **273.43 TFLOPS** *(2 slots)* | **270.27 TFLOPS** *(2 slots / 1.5 GiB)* | **271.48 TFLOPS** *(2 slots / 2 GiB)* | **263.00 TFLOPS** *(2 slots / 3 GiB)* |
+| **`fp8_gemm_gfx1201.hip` (HIP Hybrid B-Preshuffle, rotating ≥512 MiB, cold=80)** | `A` row-maj, `B` preshuf | 255.00 TFLOPS *(8 slots)* | 249.02 TFLOPS *(2 slots)* | 258.46 TFLOPS *(2 slots / 1.5 GiB)* | 254.37 TFLOPS *(2 slots / 2 GiB)* | 236.78 TFLOPS *(2 slots / 3 GiB)* |
 | **Custom HIP Standard TN (v4 `SB 128×256×64`)** | `T,N` (no preshuf) | 238.96 TFLOPS | 210.99 TFLOPS | 226.62 TFLOPS | — | — |
 | **`aiter` Triton `gemm_a8w8` (`128×128×128`, rotating ≥512 MiB, cold=80)** | `T,N` (no preshuf) | 207.28 TFLOPS *(240.2 non-rot)* | 218.19 TFLOPS *(229.5 non-rot)* | 226.01 TFLOPS | — | — |
 | **`torch._scaled_mm`** (PyTorch / hipBLASLt) | `T,N` | 131.07 TFLOPS | 193.06 TFLOPS | 218.94 TFLOPS | — | — |
@@ -251,6 +256,31 @@ hipcc -O3 --offload-arch=gfx1201 scripts/fp8-gemm/fp8_gemm_gfx1201.hip -o script
 
 # Or run the automated benchmark + amd-smi power/clock/thermal report generator:
 ./scripts/fp8-gemm/run_fp8_gemm_power_clock_analysis.sh
+```
+
+#### 7.3.1 FlyDSL Port ([`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py)): `+4.6%` to `+11.1%` over HIP
+
+To test whether FlyDSL (`>= 0.5.5`) can match hand-written HIP on `gfx1201` without losing efficiency, we ported the exact Hybrid `B-Preshuffle` algorithm from [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) (keeping the HIP file untouched as reference) and ran the same `--rotating 512 --cold_iters 80 --min_slots 2` protocol with the same uniform random FP8 bit distribution (raw log: [`flydsl_hybrid_bpreshuffle_fp8_gemm.log`](../logs/9070xt-1216-fp8-gemm/flydsl_hybrid_bpreshuffle_fp8_gemm.log)):
+
+| Shape (`M × N × K`) | HIP `128x256x128_2x4_gn8` (Random) | FlyDSL `128x256x128_2x4_gn8` (Random) | FlyDSL vs. HIP | FlyDSL `--const_data` (`1.0`) |
+|---|---:|---:|---:|---:|
+| `4096 × 4096 × 4096` | `255.00 TFLOPS` | `252.66 TFLOPS` *(BK=64: **260.55**)* | `+2.2%` *(best)* | **327.69 TFLOPS** |
+| `8192 × 1024 × 2048` | `198.98 TFLOPS` *(BK=64: 214.69)* | **229.96 TFLOPS** *(BK=64: **230.92**)* | **`+7.6%`** *(vs. best)* | **273.91 TFLOPS** |
+| `8192 × 8192 × 8192` | `249.02 TFLOPS` | **273.43 TFLOPS** (`4.021 ms`) | **`+9.8%`** | **341.17 TFLOPS** |
+| `16384 × 16384 × 8192` | `258.46 TFLOPS` | **270.27 TFLOPS** (`16.273 ms`, 93.0% eff.) | **`+4.6%`** | **335.91 TFLOPS** |
+| `16384 × 16384 × 16384` | `254.37 TFLOPS` | **271.48 TFLOPS** (`32.401 ms`, 94.0% eff.) | **`+6.7%`** | **333.82 TFLOPS** |
+| `16384 × 16384 × 32768` | `236.78 TFLOPS` | **263.00 TFLOPS** (`66.891 ms`, 92.6% eff.) | **`+11.1%`** | **310.20 TFLOPS** |
+
+- **Accuracy:** Bit-exact against `ref.to(torch.bfloat16)` (`0 / 262,144` mismatches at `512³`, `0 / 8,388,608` mismatches on full-matrix `8192×1024×2048`; `max_rel = 0.003891`, `rel_l2 = 0.001665`, `non_finite = 0`).
+- **Why FlyDSL beats HIP by `+4.6%` to `+11.1%`:**
+  1. **`buffer_load_b128` (`fx.rocdl.BufferCopy(128)`)** uses a single SGPR resource descriptor + 32-bit byte offset instead of 64-bit `global_load_b128` pointer arithmetic in the K-loop, reducing VGPR pressure and address VALU ops.
+  2. **LDS-only barrier (`gpu.barrier(address_spaces=[lds])`)** orders LDS without stalling prefetched global `buffer_load_b128` loads in flight.
+  3. **Explicit `fx.rocdl.sched_barrier(0)`** after each `k32` pair keeps each pair's 32 WMMA instructions tightly grouped with clean accumulator spacing.
+- **Note on `8192 × 1024 × 2048` (`~230–234 TFLOPS` vs. `~270 TFLOPS` at `8192³`):** With `K = 2048` (only `16` K-tiles) and `256` CTAs (`4`/CU), exposed `16 MiB` `C` epilogue writes + prologue/tail account for ~`20 µs` of the `147–149 µs` runtime. Both LDS-staged `buffer_store_b128` `C` epilogue (`0.1472` vs. `0.1471 ms`) and 512-CTA tiles (`128×128×128`: `211.8 TFLOPS`, `64×256×128`: `219.0 TFLOPS`) confirmed `128×256×128` is already optimal.
+
+```bash
+# Requires flydsl >= 0.5.5 (pip install flydsl==0.5.5)
+HIP_VISIBLE_DEVICES=0 python3 scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --min_slots 2 --smi
 ```
 
 ### 7.4 Synchronized Power, Frequency & Thermal Telemetry Analysis (95.1s Rotating-Buffer Run)
@@ -307,7 +337,7 @@ flowchart TD
     D["Real FP8 GEMM (+GDDR6 / L3 / LDS ~30 W)<br/>Sustained SCLK drops to 2.19–2.39 GHz @ 316 W<br/>→ 287–313 TFLOPS Realistic Roof"]
     E["hipBLASLt (bf16/f32, rotating)<br/>2.33 GHz @ 316 W | 68% WMMA Eff.<br/>→ 188–208.7 TFLOPS (0.66 TFLOPS/W)"]
     F["aiter Triton gemm_a8w8<br/>2.37 GHz @ 316 W | 72% WMMA Eff.<br/>→ 218.5–240.2 TFLOPS (0.72 TFLOPS/W)"]
-    G["Custom WMMA (Blog Burst / B-Preshuffle Sustained)<br/>2.19–2.60 GHz @ 316 W | 88–93% WMMA Eff.<br/>→ 258.7–260.7 TFLOPS (0.82 TFLOPS/W)"]
+    G["Custom WMMA (HIP / FlyDSL B-Preshuffle Sustained)<br/>2.19–2.22 GHz @ 309–316 W | 89–94% WMMA Eff.<br/>→ 258.7 (HIP) / 270.3–273.4 TFLOPS (FlyDSL, 0.87 TFLOPS/W)"]
 
     A --> B
     B -->|"Add random FP8<br/>switching power"| C
@@ -320,10 +350,10 @@ flowchart TD
 ```mermaid
 xychart-beta
     title "RX 9070 XT (317 W TBP): TFLOPS vs Sustained SCLK Across Workloads"
-    x-axis ["hipBLASLt", "Triton", "B-Preshuffle k64", "B-Preshuffle k128", "Blog Burst", "Rand WMMA", "Const WMMA"]
+    x-axis ["hipBLASLt", "Triton", "HIP k64", "HIP k128", "Blog Burst", "FlyDSL k128", "Rand WMMA", "Const WMMA"]
     y-axis "Throughput (TFLOPS)" 0 --> 400
-    bar [205.3, 229.5, 245.7, 258.7, 260.7, 328.8, 391.2]
-    line [305.4, 311.2, 313.3, 287.0, 340.8, 344.1, 399.2]
+    bar [205.3, 229.5, 245.7, 258.7, 260.7, 270.3, 328.8, 391.2]
+    line [305.4, 311.2, 313.3, 287.0, 340.8, 290.4, 344.1, 399.2]
 ```
 
 ### 7.5 Reference Comparison: AMD ROCm Blog RDNA4 FP8 GEMM (`rocm-blogs`)

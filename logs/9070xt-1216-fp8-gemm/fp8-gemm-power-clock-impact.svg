@@ -51,19 +51,19 @@
 <rect x="656" y="848" width="272" height="258" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="3"/>
 <text x="672" y="886" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#047857" text-anchor="start">Custom WMMA ★</text>
 <line x1="672" y1="902" x2="912" y2="902" stroke="#059669" stroke-width="2"/>
-<text x="672" y="944" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">258.7–260.7 T</text>
-<text x="672" y="980" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">2.19–2.60 GHz</text>
-<text x="672" y="1012" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">89–93% WMMA eff.</text>
-<text x="672" y="1044" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0F172A" text-anchor="start">0.82 TFLOPS/W</text>
-<text x="672" y="1080" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#059669" text-anchor="start">+26% vs hipBLASLt</text>
+<text x="672" y="944" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">270.3–273.4 T</text>
+<text x="672" y="980" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">2.20–2.22 GHz (FlyDSL)</text>
+<text x="672" y="1012" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">93–94% WMMA eff.</text>
+<text x="672" y="1044" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#0F172A" text-anchor="start">0.87 TFLOPS/W</text>
+<text x="672" y="1080" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#059669" text-anchor="start">+32% vs hipBLASLt</text>
 <rect x="68" y="1140" width="860" height="272" rx="12" ry="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
 <text x="90" y="1178" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="bold" fill="#0F172A" text-anchor="start">Key Architectural Takeaway</text>
-<text x="90" y="1216" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Hybrid B-Preshuffle (scripts/fp8-gemm/fp8_gemm_gfx1201.hip): A in double-buffered</text>
-<text x="90" y="1249" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  LDS (PAD=2, 0 bank conflicts) + B_shuf streamed via 2 KB global_load_b128 (0 LDS).</text>
-<text x="90" y="1282" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Sustains 250.6–259.0 TFLOPS across 4096³–16384²×16384 with --rotating 512</text>
-<text x="90" y="1315" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  --cold_iters 80 (p10–p90 jitter &lt; 0.6%), and 237.4 TFLOPS at K=32768.</text>
-<text x="90" y="1348" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• ROCm blog non-preshuffled 192×192 k128 hits 260.7 TFLOPS in burst mode</text>
-<text x="90" y="1381" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  (2.60 GHz, 10 warmup / 30 iters), converging on the same 317 W ceiling.</text>
+<text x="90" y="1216" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• Hybrid B-Preshuffle (fp8_gemm_gfx1201.hip / flydsl_fp8_gemm_gfx1201.py): A in</text>
+<text x="90" y="1249" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  double-buffered LDS (PAD=2) + B_shuf streamed directly via 2 KB b128 loads (0 LDS).</text>
+<text x="90" y="1282" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• FlyDSL port reaches 270.3–273.4 TFLOPS (8192³–16384³, 93–94% eff.) and 263.0 T</text>
+<text x="90" y="1315" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  at K=32768 (+4.6–11.1% over HIP) via buffer_load_b128 + LDS-only barriers.</text>
+<text x="90" y="1348" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">• HIP ref sustains 249.0–258.5 TFLOPS (--rotating 512 --cold_iters 80); ROCm blog</text>
+<text x="90" y="1381" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#334155" text-anchor="start">  non-preshuffled 192×192 k128 hits 260.7 TFLOPS in 30-iter burst mode (2.60 GHz).</text>
 <rect x="992" y="148" width="1172" height="776" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
 <text x="1020" y="196" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">2. Measured TFLOPS vs. Clock-Scaled Roofline (All @ ~316–317 W TBP)</text>
 <line x1="1020" y1="214" x2="2136" y2="214" stroke="#E2E8F0" stroke-width="2"/>
@@ -89,54 +89,60 @@
 <text x="1919" y="884" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#64748B" text-anchor="middle">400</text>
 <text x="1615" y="910" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#334155" text-anchor="middle">Throughput (TFLOPS)</text>
 <line x1="1902" y1="270" x2="1902" y2="862" stroke="#DC2626" stroke-width="3" stroke-dasharray="8,6"/>
-<text x="1020" y="311" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Const WMMA (3.05 GHz)</text>
-<rect x="1295" y="284" width="623" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="284" width="610" height="42" rx="6" ry="6" fill="#1D4ED8" stroke="none" stroke-width="0"/>
-<text x="1895" y="311" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">391.2 T</text>
-<rect x="1922" y="291" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1926" y="311" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 399T (98% eff)</text>
-<text x="1020" y="385" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Rand WMMA (2.62 GHz)</text>
-<rect x="1295" y="358" width="537" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="358" width="513" height="42" rx="6" ry="6" fill="#0D9488" stroke="none" stroke-width="0"/>
-<text x="1798" y="385" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">328.8 T</text>
-<rect x="1836" y="365" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1840" y="385" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 344T (96% eff)</text>
-<text x="1020" y="459" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle Const (2.80G)</text>
-<rect x="1295" y="432" width="572" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="432" width="503" height="42" rx="6" ry="6" fill="#10B981" stroke="none" stroke-width="0"/>
-<text x="1788" y="459" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">322.8 T</text>
-<rect x="1871" y="439" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1875" y="459" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 367T (88% eff)</text>
-<text x="1020" y="533" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Blog Burst (2.60 GHz)</text>
-<rect x="1295" y="506" width="531" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="506" width="406" height="42" rx="6" ry="6" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1691" y="533" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">260.7 T</text>
-<rect x="1830" y="513" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1834" y="533" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 341T (76% burst)</text>
-<text x="1020" y="607" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle k128 (2.19G)</text>
-<rect x="1295" y="580" width="448" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="580" width="403" height="42" rx="6" ry="6" fill="#047857" stroke="none" stroke-width="0"/>
-<text x="1688" y="607" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">258.7 T</text>
-<rect x="1747" y="587" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1751" y="607" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">Roof 287T (90% eff ★)</text>
-<text x="1020" y="681" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle k64 (2.39G)</text>
-<rect x="1295" y="654" width="489" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="654" width="383" height="42" rx="6" ry="6" fill="#34D399" stroke="none" stroke-width="0"/>
-<text x="1668" y="681" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">245.7 T</text>
-<rect x="1788" y="661" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1792" y="681" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 313T (78% eff)</text>
-<text x="1020" y="755" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Triton a8w8 (2.37 GHz)</text>
-<rect x="1295" y="728" width="485" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="728" width="358" height="42" rx="6" ry="6" fill="#0284C7" stroke="none" stroke-width="0"/>
-<text x="1643" y="755" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">229.5 T</text>
-<rect x="1784" y="735" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1788" y="755" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 311T (74% eff)</text>
-<text x="1020" y="829" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">hipBLASLt (2.33 GHz)</text>
-<rect x="1295" y="802" width="476" height="42" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
-<rect x="1295" y="802" width="320" height="42" rx="6" ry="6" fill="#64748B" stroke="none" stroke-width="0"/>
-<text x="1605" y="829" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">205.3 T</text>
-<rect x="1775" y="809" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
-<text x="1779" y="829" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 305T (67% eff)</text>
+<text x="1020" y="306" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Const WMMA (3.05 GHz)</text>
+<rect x="1295" y="282" width="623" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="282" width="610" height="38" rx="6" ry="6" fill="#1D4ED8" stroke="none" stroke-width="0"/>
+<text x="1895" y="307" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">391.2 T</text>
+<rect x="1922" y="287" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1926" y="307" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 399T (98% eff)</text>
+<text x="1020" y="371" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Rand WMMA (2.62 GHz)</text>
+<rect x="1295" y="347" width="537" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="347" width="513" height="38" rx="6" ry="6" fill="#0D9488" stroke="none" stroke-width="0"/>
+<text x="1798" y="372" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">328.8 T</text>
+<rect x="1836" y="352" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1840" y="372" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 344T (96% eff)</text>
+<text x="1020" y="436" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">B-Preshuffle Const (2.80G)</text>
+<rect x="1295" y="412" width="572" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="412" width="503" height="38" rx="6" ry="6" fill="#10B981" stroke="none" stroke-width="0"/>
+<text x="1788" y="437" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">322.8 T</text>
+<rect x="1871" y="417" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1875" y="437" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 367T (88% eff)</text>
+<text x="1020" y="501" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">FlyDSL B-Preshuf k128 (2.22G)</text>
+<rect x="1295" y="477" width="453" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="477" width="422" height="38" rx="6" ry="6" fill="#065F46" stroke="none" stroke-width="0"/>
+<text x="1707" y="502" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">270.3 T</text>
+<rect x="1752" y="482" width="215" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1756" y="502" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#047857" text-anchor="start">Roof 290T (93% eff ★)</text>
+<text x="1020" y="566" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Blog Burst (2.60 GHz)</text>
+<rect x="1295" y="542" width="531" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="542" width="406" height="38" rx="6" ry="6" fill="#059669" stroke="none" stroke-width="0"/>
+<text x="1691" y="567" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">260.7 T</text>
+<rect x="1830" y="547" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1834" y="567" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 341T (76% burst)</text>
+<text x="1020" y="631" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">HIP B-Preshuf k128 (2.19G)</text>
+<rect x="1295" y="607" width="448" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="607" width="403" height="38" rx="6" ry="6" fill="#047857" stroke="none" stroke-width="0"/>
+<text x="1688" y="632" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">258.7 T</text>
+<rect x="1747" y="612" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1751" y="632" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 287T (90% eff)</text>
+<text x="1020" y="696" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">HIP B-Preshuf k64 (2.39G)</text>
+<rect x="1295" y="672" width="489" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="672" width="383" height="38" rx="6" ry="6" fill="#34D399" stroke="none" stroke-width="0"/>
+<text x="1668" y="697" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">245.7 T</text>
+<rect x="1788" y="677" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1792" y="697" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 313T (78% eff)</text>
+<text x="1020" y="761" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">Triton a8w8 (2.37 GHz)</text>
+<rect x="1295" y="737" width="485" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="737" width="358" height="38" rx="6" ry="6" fill="#0284C7" stroke="none" stroke-width="0"/>
+<text x="1643" y="762" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">229.5 T</text>
+<rect x="1784" y="742" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1788" y="762" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 311T (74% eff)</text>
+<text x="1020" y="826" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#1E293B" text-anchor="start">hipBLASLt (2.33 GHz)</text>
+<rect x="1295" y="802" width="476" height="38" rx="6" ry="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>
+<rect x="1295" y="802" width="320" height="38" rx="6" ry="6" fill="#64748B" stroke="none" stroke-width="0"/>
+<text x="1605" y="827" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="end">205.3 T</text>
+<rect x="1775" y="807" width="200" height="28" rx="4" ry="4" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<text x="1779" y="827" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Roof 305T (67% eff)</text>
 <rect x="992" y="956" width="1172" height="484" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
 <text x="1020" y="1004" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="start">3. Why Higher Kernel Efficiency Lowers SCLK (Yet Wins on TFLOPS)</text>
 <line x1="1020" y1="1022" x2="2136" y2="1022" stroke="#E2E8F0" stroke-width="2"/>
