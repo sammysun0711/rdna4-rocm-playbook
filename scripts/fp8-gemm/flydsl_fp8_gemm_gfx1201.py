@@ -409,6 +409,8 @@ def main():
     p.add_argument("--const_data", action="store_true", help="Fill A/B with constant 1.0 (0x38) instead of random FP8")
     p.add_argument("--shapes", nargs="*", default=[], help="Shapes as MxNxK (default: 6-shape suite)")
     p.add_argument("--smi", action="store_true", help="Sample amd-smi power/SCLK/temp during timed loop")
+    p.add_argument("--back_to_back", action="store_true",
+                   help="Use queued back-to-back aggregate timing (default: per-iter-sync for true single-kernel efficiency)")
     args = p.parse_args()
 
     print(
@@ -480,12 +482,25 @@ def main():
 
             times = []
             s, e = torch.cuda.Event(True), torch.cuda.Event(True)
-            for i in range(iters):
+            if args.back_to_back:
                 s.record()
-                run_kernel(kern, *slots[i % num_slots], M, N, K, grid, stream)
+                for i in range(iters):
+                    run_kernel(kern, *slots[i % num_slots], M, N, K, grid, stream)
                 e.record()
-                torch.cuda.synchronize()
-                times.append(s.elapsed_time(e))
+                e.synchronize()
+                mean_ms = s.elapsed_time(e) / iters
+                med_ms = p10 = p90 = mean_ms
+            else:
+                for i in range(iters):
+                    s.record()
+                    run_kernel(kern, *slots[i % num_slots], M, N, K, grid, stream)
+                    e.record()
+                    e.synchronize()
+                    times.append(s.elapsed_time(e))
+                mean_ms = sum(times) / len(times)
+                med_ms = statistics.median(times)
+                st = sorted(times)
+                p10, p90 = st[len(st) // 10], st[(len(st) * 9) // 10]
 
             smi_str = ""
             if th is not None:
@@ -493,12 +508,9 @@ def main():
                 th.join(timeout=2)
                 pwr, sclk, temp, ns = _parse_amd_smi(samples)
                 if ns > 0:
-                    smi_str = f" | smi({ns}): {pwr:.0f}W {sclk:.0f}MHz {temp:.0f}C"
+                    util_str = f" util={100.0 * (flops/(mean_ms*1e-3)/1e12) / (131.072 * (sclk/1000.0)):.1f}%" if sclk > 0 else ""
+                    smi_str = f" | smi({ns}): {pwr:.0f}W {sclk:.0f}MHz {temp:.0f}C{util_str}"
 
-            mean_ms = sum(times) / len(times)
-            med_ms = statistics.median(times)
-            st = sorted(times)
-            p10, p90 = st[len(st) // 10], st[(len(st) * 9) // 10]
             print(
                 f"  {name} | slots={num_slots:2d} | mean {mean_ms:7.3f} ms ({flops/(mean_ms*1e-3)/1e12:6.2f} TFLOPS) | "
                 f"med {med_ms:7.3f} ms ({flops/(med_ms*1e-3)/1e12:6.2f} TFLOPS) | "

@@ -320,7 +320,7 @@ double bench_rotating(
     const std::vector<float*>& dsa_slots,
     const std::vector<float*>& dsb_slots,
     const std::vector<uint16_t*>& dC_slots,
-    int M, int N, int K, int cold_iters, int iters
+    int M, int N, int K, int cold_iters, int iters, bool back_to_back = false
 ) {
     int grid = (M / BM) * (N / BN);
     int threads = WM * WN * 32;
@@ -335,48 +335,73 @@ double bench_rotating(
     }
     (void)hipDeviceSynchronize();
 
-    // 1. Back-to-back aggregate timing (matches hipblaslt-bench methodology)
+    // Default: per-iter-sync timing (isolates single-kernel compute efficiency without the
+    // gfx1201 >= 1.05 ms post-dispatch idle stall tracked in ROCm/rocm-systems#13775).
+    // Pass --back_to_back for queued back-to-back aggregate timing.
     printf("[BEGIN_KERNEL] %s\n", name);
     fflush(stdout);
     hipEvent_t s, e;
     (void)hipEventCreate(&s);
     (void)hipEventCreate(&e);
-    (void)hipEventRecord(s);
-    for (int i = 0; i < iters; ++i) {
-        int slot = i % num_slots;
-        hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<BM, BN, BK, WM, WN, G, SN, PAD, MB>),
-                           dim3(grid), dim3(threads), 0, 0,
-                           dA_slots[slot], dB_slots[slot], dsa_slots[slot], dsb_slots[slot], dC_slots[slot], M, N, K);
-    }
-    (void)hipEventRecord(e);
-    (void)hipEventSynchronize(e);
-    printf("[END_KERNEL] %s\n", name);
-    fflush(stdout);
-    float total_ms = 0.f;
-    (void)hipEventElapsedTime(&total_ms, s, e);
-    double mean_ms = total_ms / (double)iters;
-    double mean_tflops = (2.0 * M * N * K) / (mean_ms * 1e-3) / 1e12;
+    double mean_ms = 0.0, med_ms = 0.0, p10_ms = 0.0, p90_ms = 0.0;
+    if (back_to_back) {
+        (void)hipEventRecord(s);
+        for (int i = 0; i < iters; ++i) {
+            int slot = i % num_slots;
+            hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<BM, BN, BK, WM, WN, G, SN, PAD, MB>),
+                               dim3(grid), dim3(threads), 0, 0,
+                               dA_slots[slot], dB_slots[slot], dsa_slots[slot], dsb_slots[slot], dC_slots[slot], M, N, K);
+        }
+        (void)hipEventRecord(e);
+        (void)hipEventSynchronize(e);
+        printf("[END_KERNEL] %s\n", name);
+        fflush(stdout);
+        float total_ms = 0.f;
+        (void)hipEventElapsedTime(&total_ms, s, e);
+        mean_ms = total_ms / (double)iters;
 
-    // 2. Per-iteration distribution (p10 / median / p90) using individual events
-    int stat_iters = std::min(iters, 100);
-    std::vector<hipEvent_t> evs(stat_iters + 1);
-    for (int i = 0; i <= stat_iters; ++i) (void)hipEventCreate(&evs[i]);
-    (void)hipEventRecord(evs[0]);
-    for (int i = 0; i < stat_iters; ++i) {
-        int slot = i % num_slots;
-        hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<BM, BN, BK, WM, WN, G, SN, PAD, MB>),
-                           dim3(grid), dim3(threads), 0, 0,
-                           dA_slots[slot], dB_slots[slot], dsa_slots[slot], dsb_slots[slot], dC_slots[slot], M, N, K);
-        (void)hipEventRecord(evs[i + 1]);
+        int stat_iters = std::min(iters, 100);
+        std::vector<hipEvent_t> evs(stat_iters + 1);
+        for (int i = 0; i <= stat_iters; ++i) (void)hipEventCreate(&evs[i]);
+        (void)hipEventRecord(evs[0]);
+        for (int i = 0; i < stat_iters; ++i) {
+            int slot = i % num_slots;
+            hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<BM, BN, BK, WM, WN, G, SN, PAD, MB>),
+                               dim3(grid), dim3(threads), 0, 0,
+                               dA_slots[slot], dB_slots[slot], dsa_slots[slot], dsb_slots[slot], dC_slots[slot], M, N, K);
+            (void)hipEventRecord(evs[i + 1]);
+        }
+        (void)hipEventSynchronize(evs[stat_iters]);
+        std::vector<float> times(stat_iters);
+        for (int i = 0; i < stat_iters; ++i) (void)hipEventElapsedTime(&times[i], evs[i], evs[i + 1]);
+        for (int i = 0; i <= stat_iters; ++i) (void)hipEventDestroy(evs[i]);
+        std::sort(times.begin(), times.end());
+        med_ms = times[stat_iters / 2];
+        p10_ms = times[stat_iters / 10];
+        p90_ms = times[(stat_iters * 9) / 10];
+    } else {
+        std::vector<float> times(iters);
+        double sum_ms = 0.0;
+        for (int i = 0; i < iters; ++i) {
+            int slot = i % num_slots;
+            (void)hipEventRecord(s);
+            hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<BM, BN, BK, WM, WN, G, SN, PAD, MB>),
+                               dim3(grid), dim3(threads), 0, 0,
+                               dA_slots[slot], dB_slots[slot], dsa_slots[slot], dsb_slots[slot], dC_slots[slot], M, N, K);
+            (void)hipEventRecord(e);
+            (void)hipEventSynchronize(e);
+            (void)hipEventElapsedTime(&times[i], s, e);
+            sum_ms += times[i];
+        }
+        printf("[END_KERNEL] %s\n", name);
+        fflush(stdout);
+        mean_ms = sum_ms / (double)iters;
+        std::sort(times.begin(), times.end());
+        med_ms = times[iters / 2];
+        p10_ms = times[iters / 10];
+        p90_ms = times[(iters * 9) / 10];
     }
-    (void)hipEventSynchronize(evs[stat_iters]);
-    std::vector<float> times(stat_iters);
-    for (int i = 0; i < stat_iters; ++i) (void)hipEventElapsedTime(&times[i], evs[i], evs[i + 1]);
-    for (int i = 0; i <= stat_iters; ++i) (void)hipEventDestroy(evs[i]);
-    std::sort(times.begin(), times.end());
-    double med_ms = times[stat_iters / 2];
-    double p10_ms = times[stat_iters / 10];
-    double p90_ms = times[(stat_iters * 9) / 10];
+    double mean_tflops = (2.0 * M * N * K) / (mean_ms * 1e-3) / 1e12;
     double med_tflops = (2.0 * M * N * K) / (med_ms * 1e-3) / 1e12;
 
     printf("  %-36s | slots=%2d | mean %7.3f ms (%6.2f TFLOPS) | med %7.3f ms (%6.2f TFLOPS) | p10=%.3f p90=%.3f ms\n",
@@ -393,12 +418,14 @@ int main(int argc, char** argv) {
     int iters_override = 0;
     int min_slots = 1;
     bool const_data = false;
+    bool back_to_back = false;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--rotating") == 0 && i + 1 < argc) rotating_mib = atoi(argv[++i]);
         else if (strcmp(argv[i], "--cold_iters") == 0 && i + 1 < argc) cold_iters = atoi(argv[++i]);
         else if (strcmp(argv[i], "--iters") == 0 && i + 1 < argc) iters_override = atoi(argv[++i]);
         else if (strcmp(argv[i], "--min_slots") == 0 && i + 1 < argc) min_slots = atoi(argv[++i]);
         else if (strcmp(argv[i], "--const_data") == 0) const_data = true;
+        else if (strcmp(argv[i], "--back_to_back") == 0) back_to_back = true;
     }
 
     // 1. Accuracy check with random FP8 + random per-token/per-channel scales
@@ -510,9 +537,9 @@ int main(int argc, char** argv) {
         (void)hipFree(dB_tmp);
         (void)hipDeviceSynchronize();
 
-        bench_rotating<128, 256, 128, 2, 4, 8, false, 2, 1>("B-Preshuffle 128x256x128_2x4_gm8", dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters);
-        bench_rotating<128, 256, 128, 2, 4, 8, true,  2, 1>("B-Preshuffle 128x256x128_2x4_gn8", dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters);
-        bench_rotating<128, 256,  64, 2, 4, 8, true,  2, 2>("B-Preshuffle 128x256x64_2x4_gn8",  dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters);
+        bench_rotating<128, 256, 128, 2, 4, 8, false, 2, 1>("B-Preshuffle 128x256x128_2x4_gm8", dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters, back_to_back);
+        bench_rotating<128, 256, 128, 2, 4, 8, true,  2, 1>("B-Preshuffle 128x256x128_2x4_gn8", dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters, back_to_back);
+        bench_rotating<128, 256,  64, 2, 4, 8, true,  2, 2>("B-Preshuffle 128x256x64_2x4_gn8",  dA_slots, dB_slots, dsa_slots, dsb_slots, dC_slots, M, N, K, cold_iters, iters, back_to_back);
 
         for (int sl = 0; sl < num_slots; ++sl) {
             (void)hipFree(dA_slots[sl]);
