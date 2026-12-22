@@ -56,13 +56,19 @@ int main() {
         CK(hipGetLastError());
         CK(hipDeviceSynchronize());
         CK(hipMemcpy(h.data(), d_ts, 2 * M * 8, hipMemcpyDeviceToHost));
-        std::vector<double> gp1, gp2;
+        std::vector<double> dl, gp1, gp2;
         for (int g = 2; g < G; ++g) {
+            dl.push_back((double)(h[2*(4*g+0)+1] - h[2*(4*g+0)]) / tpu);
             gp1.push_back((double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1]) / tpu);
             gp2.push_back((double)((long long)h[2*(4*g+2)] - (long long)h[2*(4*g+1)+1]) / tpu);
         }
-        printf("L=%4d us | P+1 gap=%6.1f us | P+2 gap=%6.1f us | %s\n",
-               du, med(gp1), med(gp2),
+        double act_l = med(dl);
+        if (act_l <= 0.0) {
+            fprintf(stderr, "Invalid measured L duration (%.2f us) for target %d us\n", act_l, du);
+            return 1;
+        }
+        printf("L=%4d us (actual=%6.1f us) | P+1 gap=%6.1f us | P+2 gap=%6.1f us | %s\n",
+               du, act_l, med(gp1), med(gp2),
                (med(gp1) > 50.0 || med(gp2) > 50.0) ? "STALL_PRESENT" : "OK");
     }
     (void)hipFree(d_ts);

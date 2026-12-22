@@ -2,6 +2,7 @@
 #include <hsa/hsa_ext_amd.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -64,6 +65,16 @@ static hsa_status_t find_gpu_pool(hsa_amd_memory_pool_t p, void* d) {
 }
 
 static double med(std::vector<double> v) { std::sort(v.begin(), v.end()); return v[v.size() / 2]; }
+
+static void wait_signal_zero(hsa_signal_t sig, int timeout_sec = 30) {
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeout_sec);
+    while (hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, 100000000ULL, HSA_WAIT_STATE_ACTIVE) != 0) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            fprintf(stderr, "Timed out after %ds waiting for HSA completion signal\n", timeout_sec);
+            exit(1);
+        }
+    }
+}
 
 int main(int argc, char** argv) {
     const char* hsaco_path = argv[1];
@@ -164,7 +175,7 @@ int main(int argc, char** argv) {
 
         // Ring doorbell ONCE for all M + 1 packets!
         hsa_signal_store_screlease(q->doorbell_signal, base_idx + M);
-        hsa_signal_wait_scacquire(sig_done, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
+        wait_signal_zero(sig_done);
 
         printf("[%s]\n", md.name);
         const char* nm[] = {"L  ", "P+1", "P+2", "P+3"};

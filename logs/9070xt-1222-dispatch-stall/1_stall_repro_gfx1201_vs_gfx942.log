@@ -1,7 +1,7 @@
 ### RX 9070 XT (gfx1201, container): hipcc -O3 --offload-arch=gfx1201 scripts/dispatch-stall/stall_repro.hip -o /tmp/stall_repro && HIP_VISIBLE_DEVICES=0 /tmp/stall_repro
 Device: AMD Radeon RX 9070 XT (gfx1201), wall_clock=100.00 MHz
-L= 900 us | P+1 gap=  11.4 us | P+2 gap=   3.8 us | OK
-L=1500 us | P+1 gap=  16.2 us | P+2 gap= 265.6 us | STALL_PRESENT
+L= 900 us (actual= 900.1 us) | P+1 gap=  11.4 us | P+2 gap=   3.8 us | OK
+L=1500 us (actual=1500.1 us) | P+1 gap=  16.2 us | P+2 gap= 266.9 us | STALL_PRESENT
 
 ### RX 9070 XT (gfx1201, bare-metal host): LD_LIBRARY_PATH=/opt/rocm/lib:/opt/rocm/core-10.2/lib HIP_VISIBLE_DEVICES=0 ./stall_repro
 Device: AMD Radeon RX 9070 XT (gfx1201), wall_clock=100.00 MHz

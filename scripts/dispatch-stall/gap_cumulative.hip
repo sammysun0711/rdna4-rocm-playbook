@@ -46,7 +46,7 @@ int main() {
         printf(" | gt100=%d/%d max=%.1f\n", gt100, N-1, max_g);
     }
 
-    // Test C: (600us + 600us + P1 + P2) x 8 -> checks if 2 x 600us = 1.2ms cumulative triggers stall on P2!
+    // Test C: (600us + 600us + P1 + P2) x 8 -> checks if 2 x 600us = 1.2ms cumulative triggers stall on P1/P2!
     printf("\n=== Test C: (600us + 600us + P1 + P2) x 8 ===\n");
     for (int g = 0; g < 8; ++g) {
         spin1<<<1, 32>>>(d_ts + 2*(4*g+0), 60000);
@@ -54,15 +54,20 @@ int main() {
         probe1<<<1, 32>>>(d_ts + 2*(4*g+2));
         probe1<<<1, 32>>>(d_ts + 2*(4*g+3));
     }
+    CK(hipGetLastError());
     CK(hipDeviceSynchronize());
     CK(hipMemcpy(h.data(), d_ts, 2 * 32 * 8, hipMemcpyDeviceToHost));
-    for (int g = 2; g < 6; ++g) {
-        printf("  grp %d: gaps = [600a:%.1f, 600b:%.1f, P1:%.1f, P2:%.1f]\n", g,
-               (double)((long long)h[2*(4*g+0)] - (long long)h[2*(4*g-1)+1])/tpu,
-               (double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1])/tpu,
-               (double)((long long)h[2*(4*g+2)] - (long long)h[2*(4*g+1)+1])/tpu,
-               (double)((long long)h[2*(4*g+3)] - (long long)h[2*(4*g+2)+1])/tpu);
+    int c_stalls = 0;
+    for (int g = 1; g < 8; ++g) {
+        double g0 = (double)((long long)h[2*(4*g+0)] - (long long)h[2*(4*g-1)+1])/tpu;
+        double g1 = (double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1])/tpu;
+        double gp1 = (double)((long long)h[2*(4*g+2)] - (long long)h[2*(4*g+1)+1])/tpu;
+        double gp2 = (double)((long long)h[2*(4*g+3)] - (long long)h[2*(4*g+2)+1])/tpu;
+        if (gp1 > 100.0 || gp2 > 100.0) c_stalls++;
+        if (g >= 2 && g < 6)
+            printf("  grp %d: gaps = [600a:%.1f, 600b:%.1f, P1:%.1f, P2:%.1f]\n", g, g0, g1, gp1, gp2);
     }
+    printf("  Test C probe stalls (>100 us across grps 1..7): %d/7\n", c_stalls);
 
     // Test D: (1500us + 500us + P1 + P2) x 8 -> checks if a 500us kernel at +1 absorbs the 265us stall window!
     printf("\n=== Test D: (1500us + 500us + P1 + P2) x 8 ===\n");
@@ -72,19 +77,25 @@ int main() {
         probe1<<<1, 32>>>(d_ts + 2*(4*g+2));
         probe1<<<1, 32>>>(d_ts + 2*(4*g+3));
     }
+    CK(hipGetLastError());
     CK(hipDeviceSynchronize());
     CK(hipMemcpy(h.data(), d_ts, 2 * 32 * 8, hipMemcpyDeviceToHost));
-    for (int g = 2; g < 6; ++g) {
-        printf("  grp %d: gaps = [1500:%.1f, 500:%.1f, P1:%.1f, P2:%.1f] | durs=[%.1f, %.1f, %.1f, %.1f]\n", g,
-               (double)((long long)h[2*(4*g+0)] - (long long)h[2*(4*g-1)+1])/tpu,
-               (double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1])/tpu,
-               (double)((long long)h[2*(4*g+2)] - (long long)h[2*(4*g+1)+1])/tpu,
-               (double)((long long)h[2*(4*g+3)] - (long long)h[2*(4*g+2)+1])/tpu,
-               (h[2*(4*g+0)+1]-h[2*(4*g+0)])/tpu,
-               (h[2*(4*g+1)+1]-h[2*(4*g+1)])/tpu,
-               (h[2*(4*g+2)+1]-h[2*(4*g+2)])/tpu,
-               (h[2*(4*g+3)+1]-h[2*(4*g+3)])/tpu);
+    int d_stalls = 0;
+    for (int g = 1; g < 8; ++g) {
+        double g0 = (double)((long long)h[2*(4*g+0)] - (long long)h[2*(4*g-1)+1])/tpu;
+        double g1 = (double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1])/tpu;
+        double gp1 = (double)((long long)h[2*(4*g+2)] - (long long)h[2*(4*g+1)+1])/tpu;
+        double gp2 = (double)((long long)h[2*(4*g+3)] - (long long)h[2*(4*g+2)+1])/tpu;
+        if (gp1 > 100.0 || gp2 > 100.0) d_stalls++;
+        if (g >= 2 && g < 6)
+            printf("  grp %d: gaps = [1500:%.1f, 500:%.1f, P1:%.1f, P2:%.1f] | durs=[%.1f, %.1f, %.1f, %.1f]\n", g,
+                   g0, g1, gp1, gp2,
+                   (h[2*(4*g+0)+1]-h[2*(4*g+0)])/tpu,
+                   (h[2*(4*g+1)+1]-h[2*(4*g+1)])/tpu,
+                   (h[2*(4*g+2)+1]-h[2*(4*g+2)])/tpu,
+                   (h[2*(4*g+3)+1]-h[2*(4*g+3)])/tpu);
     }
+    printf("  Test D probe stalls (>100 us across grps 1..7): %d/7\n", d_stalls);
 
     CK(hipFree(d_ts));
     return 0;

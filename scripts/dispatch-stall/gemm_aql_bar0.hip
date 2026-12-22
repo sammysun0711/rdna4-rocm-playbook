@@ -4,11 +4,34 @@
 #include <hsa/hsa.h>
 #include <hsa/hsa_ext_amd.h>
 #include <chrono>
+#include <cmath>
+#include <cstring>
 #include <fstream>
+
+#define CK(x) do { hipError_t _e = (x); if (_e != hipSuccess) { \
+  fprintf(stderr, "HIP error %d (%s) at %s:%d\n", (int)_e, hipGetErrorString(_e), __FILE__, __LINE__); \
+  exit(1); } } while (0)
 
 #define HSA_CK(x) do { hsa_status_t _hs = (x); if (_hs != HSA_STATUS_SUCCESS) { \
   const char* _str = nullptr; hsa_status_string(_hs, &_str); \
   fprintf(stderr, "HSA err %d (%s) at line %d\n", (int)_hs, _str ? _str : "?", __LINE__); exit(1); } } while (0)
+
+static void chk_ms(double ms, const char* lbl) {
+    if (!(ms > 0.0 && std::isfinite(ms))) {
+        fprintf(stderr, "Invalid timing %.6f ms for %s\n", ms, lbl);
+        exit(1);
+    }
+}
+
+static void wait_signal_zero(hsa_signal_t sig, int timeout_sec = 60) {
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeout_sec);
+    while (hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, 100000000ULL, HSA_WAIT_STATE_ACTIVE) != 0) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            fprintf(stderr, "Timed out after %ds waiting for HSA completion signal\n", timeout_sec);
+            exit(1);
+        }
+    }
+}
 
 struct Ctx {
     hsa_agent_t gpu{};
@@ -46,20 +69,21 @@ static hsa_status_t fk(hsa_agent_t a, void* d) {
 int main(int argc, char** argv) {
     const int M = 8192, N = 8192, K = 8192, ns = 2, ns_c = 8;
     size_t ba = (size_t)M * K, bb = (size_t)N * K, bc = (size_t)M * N * 2;
-    uint8_t* dB_tmp = nullptr; (void)hipMalloc(&dB_tmp, bb);
+    uint8_t* dB_tmp = nullptr; CK(hipMalloc(&dB_tmp, bb));
     std::vector<uint8_t*> dA(ns); std::vector<uint4*> dB(ns);
     std::vector<float*> dsa(ns), dsb(ns); std::vector<uint16_t*> dC(ns_c);
     for (int sl = 0; sl < ns; ++sl) {
-        (void)hipMalloc(&dA[sl], ba); (void)hipMalloc(&dB[sl], bb);
-        (void)hipMalloc(&dsa[sl], M * 4); (void)hipMalloc(&dsb[sl], N * 4);
+        CK(hipMalloc(&dA[sl], ba)); CK(hipMalloc(&dB[sl], bb));
+        CK(hipMalloc(&dsa[sl], M * 4)); CK(hipMalloc(&dsb[sl], N * 4));
         hipLaunchKernelGGL(init_random_fp8, dim3((ba+255)/256), dim3(256), 0, 0, dA[sl], ba, 1234u+sl*97u);
         hipLaunchKernelGGL(init_random_fp8, dim3((bb+255)/256), dim3(256), 0, 0, dB_tmp, bb, 5678u+sl*131u);
         hipLaunchKernelGGL(preshuffle_b_n64k32_kernel, dim3(N/64, K/32), dim3(32, 4), 0, 0, dB_tmp, dB[sl], N, K);
         hipLaunchKernelGGL(init_scales, dim3((M+255)/256), dim3(256), 0, 0, dsa[sl], M, 111u+sl);
         hipLaunchKernelGGL(init_scales, dim3((N+255)/256), dim3(256), 0, 0, dsb[sl], N, 222u+sl);
+        CK(hipGetLastError());
     }
-    for (int sc = 0; sc < ns_c; ++sc) (void)hipMalloc(&dC[sc], bc);
-    (void)hipFree(dB_tmp); (void)hipDeviceSynchronize();
+    for (int sc = 0; sc < ns_c; ++sc) CK(hipMalloc(&dC[sc], bc));
+    CK(hipFree(dB_tmp)); CK(hipDeviceSynchronize());
 
     // Match the HSA GPU agent to the current HIP device by PCI domain + BDF
     int hip_dev = 0;
@@ -115,49 +139,69 @@ int main(int argc, char** argv) {
         int sl = i % ns;
         hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<128,256,128,2,4,8,true,2,1>), grid, block, 0, 0, dA[sl], dB[sl], dsa[sl], dsb[sl], dC[sl], M, N, K);
     }
-    (void)hipDeviceSynchronize();
+    CK(hipGetLastError());
+    CK(hipDeviceSynchronize());
 
     // 1. HIP per-iter-sync
-    hipEvent_t s, e; (void)hipEventCreate(&s); (void)hipEventCreate(&e);
+    hipEvent_t s, e; CK(hipEventCreate(&s)); CK(hipEventCreate(&e));
     double sum_sync = 0;
     for (int i = 0; i < ITERS; ++i) {
         int sl = i % ns;
-        (void)hipEventRecord(s);
+        CK(hipEventRecord(s));
         hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<128,256,128,2,4,8,true,2,1>), grid, block, 0, 0, dA[sl], dB[sl], dsa[sl], dsb[sl], dC[sl], M, N, K);
-        (void)hipEventRecord(e); (void)hipEventSynchronize(e);
-        float ms = 0; (void)hipEventElapsedTime(&ms, s, e); sum_sync += ms;
+        CK(hipGetLastError());
+        CK(hipEventRecord(e)); CK(hipEventSynchronize(e));
+        float ms = 0; CK(hipEventElapsedTime(&ms, s, e)); sum_sync += ms;
     }
-    printf("1. HIP per-iter-sync  (200 iters) : %6.3f ms (%6.2f TFLOPS)\n", sum_sync/ITERS, flops/(sum_sync/ITERS*1e-3)/1e12);
+    chk_ms(sum_sync / ITERS, "HIP per-iter-sync");
+    printf("1. HIP per-iter-sync  (200 iters)      : %6.3f ms (%6.2f TFLOPS) [HIP event]\n",
+           sum_sync/ITERS, flops/(sum_sync/ITERS*1e-3)/1e12);
 
     // 2. HIP back-to-back
-    (void)hipEventRecord(s);
+    CK(hipEventRecord(s));
     for (int i = 0; i < ITERS; ++i) {
         int sl = i % ns;
         hipLaunchKernelGGL((fp8_gemm_bpreshuf_scaled<128,256,128,2,4,8,true,2,1>), grid, block, 0, 0, dA[sl], dB[sl], dsa[sl], dsb[sl], dC[sl], M, N, K);
     }
-    (void)hipEventRecord(e); (void)hipEventSynchronize(e);
-    float tot_hb2b = 0; (void)hipEventElapsedTime(&tot_hb2b, s, e);
-    printf("2. HIP back-to-back   (200 iters) : %6.3f ms (%6.2f TFLOPS)\n", tot_hb2b/ITERS, flops/(tot_hb2b/ITERS*1e-3)/1e12);
+    CK(hipGetLastError());
+    CK(hipEventRecord(e)); CK(hipEventSynchronize(e));
+    float tot_hb2b = 0; CK(hipEventElapsedTime(&tot_hb2b, s, e));
+    chk_ms(tot_hb2b / ITERS, "HIP back-to-back");
+    printf("2. HIP back-to-back   (200 iters)      : %6.3f ms (%6.2f TFLOPS) [HIP event]\n",
+           tot_hb2b/ITERS, flops/(tot_hb2b/ITERS*1e-3)/1e12);
+
+    // Capture reference HIP outputs for slots 0 and 1 to verify raw HSA output bytes
+    std::vector<std::vector<uint8_t>> refC(ns, std::vector<uint8_t>(bc));
+    for (int sl = 0; sl < ns; ++sl) CK(hipMemcpy(refC[sl].data(), dC[sl], bc, hipMemcpyDeviceToHost));
+    std::vector<uint8_t> gotC(bc);
 
     std::vector<hsa_signal_t> psigs(ITERS);
     for (int i = 0; i < ITERS; ++i) HSA_CK(hsa_signal_create(1, 0, nullptr, &psigs[i]));
-    struct AqlCfg { const char* name; int bar; int fence; bool per_sig; };
+    struct AqlCfg { const char* name; int bar; int acq; int rel; bool per_sig; bool batch8; };
     AqlCfg cfgs[] = {
-        {"3. HSA AQL b2b bar=1 fence=NONE sig=0", 1, HSA_FENCE_SCOPE_NONE,   false},
-        {"4a.HSA AQL b2b bar=1 fence=AGT  sig=0", 1, HSA_FENCE_SCOPE_AGENT,  false},
-        {"4b.HSA AQL b2b bar=1 fence=SYS  sig=0", 1, HSA_FENCE_SCOPE_SYSTEM, false},
-        {"5. HSA AQL b2b bar=0 fence=NONE sig=0", 0, HSA_FENCE_SCOPE_NONE,   false},
-        {"6. HSA AQL b2b bar=1 fence=SYS  sig=1", 1, HSA_FENCE_SCOPE_SYSTEM, true},
-        {"7. HSA AQL b2b bar=1 fence=NONE sig=1", 1, HSA_FENCE_SCOPE_NONE,   true},
+        {"3a.HSA AQL bar=1 acq=NONE rel=NONE s=0", 1, HSA_FENCE_SCOPE_NONE,   HSA_FENCE_SCOPE_NONE,   false, false},
+        {"3b.HSA AQL bar=1 acq=NONE rel=AGT  s=0", 1, HSA_FENCE_SCOPE_NONE,   HSA_FENCE_SCOPE_AGENT,  false, false},
+        {"3c.HSA AQL bar=1 acq=NONE rel=SYS  s=0", 1, HSA_FENCE_SCOPE_NONE,   HSA_FENCE_SCOPE_SYSTEM, false, false},
+        {"4a.HSA AQL bar=1 acq=AGT  rel=NONE s=0", 1, HSA_FENCE_SCOPE_AGENT,  HSA_FENCE_SCOPE_NONE,   false, false},
+        {"4b.HSA AQL bar=1 acq=SYS  rel=NONE s=0", 1, HSA_FENCE_SCOPE_SYSTEM, HSA_FENCE_SCOPE_NONE,   false, false},
+        {"4c.HSA AQL bar=1 acq=SYS  rel=SYS  s=0", 1, HSA_FENCE_SCOPE_SYSTEM, HSA_FENCE_SCOPE_SYSTEM, false, false},
+        {"5. HSA AQL bar=0 (8-slot batched)  s=0", 0, HSA_FENCE_SCOPE_NONE,   HSA_FENCE_SCOPE_NONE,   false, true},
+        {"6. HSA AQL bar=1 acq=SYS  rel=SYS  s=1", 1, HSA_FENCE_SCOPE_SYSTEM, HSA_FENCE_SCOPE_SYSTEM, true,  false},
+        {"7. HSA AQL bar=1 acq=NONE rel=NONE s=1", 1, HSA_FENCE_SCOPE_NONE,   HSA_FENCE_SCOPE_NONE,   true,  false},
     };
     for (auto& cf : cfgs) {
+        for (int sc = 0; sc < ns_c; ++sc) CK(hipMemset(dC[sc], 0xAA, bc));
+        CK(hipDeviceSynchronize());
         hsa_signal_store_relaxed(sig, 1);
         for (int i = 0; i < ITERS; ++i) hsa_signal_store_relaxed(psigs[i], 1);
+
+        int mid_bars = cf.batch8 ? ((ITERS - 1) / ns_c) : 0;
+        int total_pkts = ITERS + mid_bars + 1;
         auto t0 = std::chrono::steady_clock::now();
-        // Reserve ITERS kernel packets + 1 terminal BARRIER_AND packet so bar=0 cannot finish timing early
-        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, ITERS + 1);
+        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, total_pkts);
+        uint64_t cur = 0;
         for (int i = 0; i < ITERS; ++i) {
-            auto* p = ((hsa_kernel_dispatch_packet_t*)q->base_address) + ((bidx + i) & (q->size - 1));
+            auto* p = ((hsa_kernel_dispatch_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
             memset(p, 0, sizeof(*p));
             p->setup = 1;
             p->workgroup_size_x = 256; p->workgroup_size_y = 1; p->workgroup_size_z = 1;
@@ -169,11 +213,23 @@ int main(int argc, char** argv) {
             if (cf.per_sig) p->completion_signal = psigs[i];
             uint16_t hdr = (HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE)
                          | (cf.bar << HSA_PACKET_HEADER_BARRIER)
-                         | (cf.fence << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
-                         | (cf.fence << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+                         | (cf.acq << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                         | (cf.rel << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
             __atomic_store_n(&p->header, hdr, __ATOMIC_RELEASE);
+            cur++;
+            // For bar=0, insert an inter-batch barrier every ns_c dispatches so <= 8 C slots are in flight
+            if (cf.batch8 && ((i + 1) % ns_c == 0) && (i + 1 < ITERS)) {
+                auto* mb = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
+                memset(mb, 0, sizeof(*mb));
+                uint16_t mbhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
+                               | (1 << HSA_PACKET_HEADER_BARRIER)
+                               | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                               | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+                __atomic_store_n(&mb->header, mbhdr, __ATOMIC_RELEASE);
+                cur++;
+            }
         }
-        auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + ITERS) & (q->size - 1));
+        auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
         memset(bp, 0, sizeof(*bp));
         bp->completion_signal = sig;
         uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
@@ -182,11 +238,24 @@ int main(int argc, char** argv) {
                       | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
         __atomic_store_n(&bp->header, bhdr, __ATOMIC_RELEASE);
 
-        hsa_signal_store_screlease(q->doorbell_signal, bidx + ITERS);
-        hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
+        hsa_signal_store_screlease(q->doorbell_signal, bidx + total_pkts - 1);
+        wait_signal_zero(sig);
         auto t1 = std::chrono::steady_clock::now();
         double ms = std::chrono::duration<double, std::milli>(t1 - t0).count() / ITERS;
-        printf("%-37s : %6.3f ms (%6.2f TFLOPS)\n", cf.name, ms, flops/(ms*1e-3)/1e12);
+        chk_ms(ms, cf.name);
+
+        // Verify final output buffers match HIP reference byte-for-byte
+        int matched = 0;
+        for (int sc = 0; sc < ns_c; ++sc) {
+            CK(hipMemcpy(gotC.data(), dC[sc], bc, hipMemcpyDeviceToHost));
+            if (memcmp(gotC.data(), refC[sc % ns].data(), bc) == 0) matched++;
+        }
+        if (matched != ns_c) {
+            fprintf(stderr, "Output mismatch for %s (%d/%d slots matched)\n", cf.name, matched, ns_c);
+            return 1;
+        }
+        printf("%-38s : %6.3f ms (%6.2f TFLOPS) [host, %d/%d C ok]\n",
+               cf.name, ms, flops/(ms*1e-3)/1e12, matched, ns_c);
     }
 
     hsa_queue_destroy(q);

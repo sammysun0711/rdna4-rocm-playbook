@@ -1,9 +1,12 @@
-### 9. 8192x8192x8192 FP8 GEMM: Raw HSA AQL fence=NONE vs AGENT vs SYSTEM & sig=0 vs sig=1 (200 iters)
-1. HIP per-iter-sync  (200 iters) :  4.109 ms (267.61 TFLOPS)
-2. HIP back-to-back   (200 iters) :  4.355 ms (252.49 TFLOPS)
-3. HSA AQL b2b bar=1 fence=NONE sig=0 :  4.143 ms (265.38 TFLOPS)
-4a.HSA AQL b2b bar=1 fence=AGT  sig=0 :  4.395 ms (250.16 TFLOPS)
-4b.HSA AQL b2b bar=1 fence=SYS  sig=0 :  4.392 ms (250.34 TFLOPS)
-5. HSA AQL b2b bar=0 fence=NONE sig=0 :  4.186 ms (262.64 TFLOPS)
-6. HSA AQL b2b bar=1 fence=SYS  sig=1 :  4.422 ms (248.64 TFLOPS)
-7. HSA AQL b2b bar=1 fence=NONE sig=1 :  4.440 ms (247.63 TFLOPS)
+### gemm_aql_bar0 (8192x8192x8192 FP8 GEMM, 200 iters, split acquire/release AQL matrix + 8/8 C verification)
+1. HIP per-iter-sync  (200 iters)      :  4.187 ms (262.57 TFLOPS) [HIP event]
+2. HIP back-to-back   (200 iters)      :  4.454 ms (246.87 TFLOPS) [HIP event]
+3a.HSA AQL bar=1 acq=NONE rel=NONE s=0 :  4.186 ms (262.65 TFLOPS) [host, 8/8 C ok]
+3b.HSA AQL bar=1 acq=NONE rel=AGT  s=0 :  4.203 ms (261.63 TFLOPS) [host, 8/8 C ok]
+3c.HSA AQL bar=1 acq=NONE rel=SYS  s=0 :  4.205 ms (261.48 TFLOPS) [host, 8/8 C ok]
+4a.HSA AQL bar=1 acq=AGT  rel=NONE s=0 :  4.429 ms (248.23 TFLOPS) [host, 8/8 C ok]
+4b.HSA AQL bar=1 acq=SYS  rel=NONE s=0 :  4.415 ms (249.05 TFLOPS) [host, 8/8 C ok]
+4c.HSA AQL bar=1 acq=SYS  rel=SYS  s=0 :  4.430 ms (248.18 TFLOPS) [host, 8/8 C ok]
+5. HSA AQL bar=0 (8-slot batched)  s=0 :  4.202 ms (261.64 TFLOPS) [host, 8/8 C ok]
+6. HSA AQL bar=1 acq=SYS  rel=SYS  s=1 :  4.445 ms (247.38 TFLOPS) [host, 8/8 C ok]
+7. HSA AQL bar=1 acq=NONE rel=NONE s=1 :  4.449 ms (247.12 TFLOPS) [host, 8/8 C ok]
