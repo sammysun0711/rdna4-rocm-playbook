@@ -1,0 +1,6 @@
+### 8. bar=0 + In-Kernel Atomic Ordering (strictly sequential L=1500us -> P1 -> P2 -> P3)
+[bar=0 + in-kernel atomic ordering (strictly sequential L=1500us -> P1 -> P2 -> P3)]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    3.1 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=    3.4 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    2.4 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    2.6 us

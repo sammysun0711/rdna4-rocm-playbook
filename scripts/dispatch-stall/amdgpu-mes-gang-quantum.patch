@@ -1,0 +1,48 @@
+From: RDNA4 ROCm Playbook Investigation
+Subject: [PATCH] drm/amdgpu: expose MES gang/process quantum module parameters for KFD
+
+On MES-scheduled GPUs (gfx11/gfx12, e.g. gfx1201 / RX 9070 XT / R9700),
+kfd_device_queue_manager.c:add_queue_mes() hardcodes KFD_MES_GANG_QUANTUM
+to 10000 (1 ms in 100 ns units). Any compute kernel dispatch running
+>= ~1.05 ms expires the 1 ms gang quantum and incurs a ~260-285 us
+per-queue post-dispatch idle stall at the next AQL barrier/completion
+boundary (ROCm/rocm-systems#13775).
+
+Expose amdgpu.mes_gang_quantum_us (default 1000 us) and
+amdgpu.mes_process_quantum_us (default 10000 us) so dedicated compute
+hosts can raise the MES gang quantum (e.g. amdgpu.mes_gang_quantum_us=100000)
+and verify/eliminate the >= 1.05 ms dispatch stall.
+
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -250,6 +250,8 @@ extern int amdgpu_mes_log_enable;
+ extern int amdgpu_uni_mes;
++extern uint amdgpu_mes_gang_quantum_us;
++extern uint amdgpu_mes_process_quantum_us;
+ 
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -220,6 +220,14 @@ int amdgpu_uni_mes = 1;
++uint amdgpu_mes_gang_quantum_us = 1000;
++MODULE_PARM_DESC(mes_gang_quantum_us,
++		 "MES gang quantum in microseconds (default 1000 = 1ms; raise e.g. 100000 for compute)");
++module_param_named(mes_gang_quantum_us, amdgpu_mes_gang_quantum_us, uint, 0444);
++
++uint amdgpu_mes_process_quantum_us = 10000;
++MODULE_PARM_DESC(mes_process_quantum_us,
++		 "MES process quantum in microseconds (default 10000 = 10ms)");
++module_param_named(mes_process_quantum_us, amdgpu_mes_process_quantum_us, uint, 0444);
++
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -250,10 +250,10 @@ static int add_queue_mes(struct device_queue_manager *dqm, struct queue *q,
+ 	queue_input.process_va_start = 0;
+ 	queue_input.process_va_end = adev->vm_manager.max_pfn - 1;
+ 	/* MES unit for quantum is 100ns */
+-	queue_input.process_quantum = KFD_MES_PROCESS_QUANTUM;  /* Equivalent to 10ms. */
++	queue_input.process_quantum = (uint64_t)amdgpu_mes_process_quantum_us * 10;
+ 	queue_input.process_context_addr = pdd->proc_ctx_gpu_addr;
+ 	queue_input.process_context_array_index = pdd->proc_ctx_array_index;
+-	queue_input.gang_quantum = KFD_MES_GANG_QUANTUM; /* Equivalent to 1ms */
++	queue_input.gang_quantum = (uint64_t)amdgpu_mes_gang_quantum_us * 10;
+ 	queue_input.gang_context_addr = q->gang_ctx_gpu_addr;

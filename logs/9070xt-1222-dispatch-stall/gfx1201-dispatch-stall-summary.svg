@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 1380" width="2200" height="1380">
+  <!-- Background -->
+  <rect x="0" y="0" width="2200" height="1380" fill="#F8FAFC"/>
+
+  <!-- Header Banner -->
+  <rect x="0" y="0" width="2200" height="114" fill="#0F172A"/>
+  <text x="40" y="50" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="31" font-weight="bold" fill="#FFFFFF">AMD Radeon RX 9070 XT (gfx1201 / RDNA4) — ≥ 1.05 ms Post-Dispatch Idle Stall Investigation</text>
+  <text x="40" y="88" font-family="'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" fill="#94A3B8">ROCm/rocm-systems#13775  ·  ROCm/amdgpu@f818e1c3fa05 (KFD_MES_GANG_QUANTUM = 1 ms)  ·  RX 9070 XT (gfx1201) vs. MI308X (gfx942)</text>
+
+  <!-- ==================== PANEL 1 (TOP-LEFT): 1.05 ms CLIFF & ISOLATION ==================== -->
+  <rect x="36" y="140" width="1044" height="650" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="64" y="182" font-family="'DejaVu Sans', sans-serif" font-size="21" font-weight="bold" fill="#0F172A">1. The Issue: ~265 µs GPU Idle After Any Kernel ≥ 1.05 ms (LPPP Probe)</text>
+  <line x1="64" y1="198" x2="1052" y2="198" stroke="#E2E8F0" stroke-width="2"/>
+
+  <!-- Mini Visual Timeline explaining LPPP & the Stall -->
+  <rect x="64" y="210" width="988" height="92" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <!-- Timeline Row 1: L=900us OK -->
+  <text x="80" y="241" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="bold" fill="#047857">L &lt; 1.05 ms:</text>
+  <rect x="195" y="222" width="170" height="26" rx="4" fill="#10B981"/>
+  <text x="280" y="240" font-family="'DejaVu Sans', sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L (900 µs)</text>
+  <text x="386" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" fill="#475569" text-anchor="middle">11µs</text>
+  <rect x="408" y="222" width="38" height="26" rx="4" fill="#059669"/>
+  <text x="427" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+1</text>
+  <text x="466" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" fill="#047857" text-anchor="middle">3.9µs</text>
+  <rect x="486" y="222" width="38" height="26" rx="4" fill="#059669"/>
+  <text x="505" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+2</text>
+  <text x="540" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" fill="#475569" text-anchor="middle">3µs</text>
+  <rect x="556" y="222" width="38" height="26" rx="4" fill="#059669"/>
+  <text x="575" y="240" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+3</text>
+  <text x="612" y="240" font-family="'DejaVu Sans', sans-serif" font-size="13.5" font-weight="bold" fill="#047857">OK — back-to-back, no stall</text>
+
+  <!-- Timeline Row 2: L=1500us STALL -->
+  <text x="80" y="283" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="bold" fill="#991B1B">L ≥ 1.05 ms:</text>
+  <rect x="195" y="264" width="215" height="26" rx="4" fill="#DC2626"/>
+  <text x="302" y="282" font-family="'DejaVu Sans', sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L (1500 µs ≥ 1 ms)</text>
+  <text x="430" y="282" font-family="'DejaVu Sans', sans-serif" font-size="12" fill="#475569" text-anchor="middle">16µs</text>
+  <rect x="450" y="264" width="38" height="26" rx="4" fill="#64748B"/>
+  <text x="469" y="282" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+1</text>
+  <rect x="492" y="264" width="248" height="26" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="2" stroke-dasharray="5,3"/>
+  <text x="616" y="282" font-family="'DejaVu Sans', sans-serif" font-size="13" font-weight="bold" fill="#991B1B" text-anchor="middle">265 µs GPU IDLE STALL!</text>
+  <rect x="744" y="264" width="38" height="26" rx="4" fill="#64748B"/>
+  <text x="763" y="282" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+2</text>
+  <rect x="798" y="264" width="38" height="26" rx="4" fill="#64748B"/>
+  <text x="817" y="282" font-family="'DejaVu Sans', sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+3</text>
+  <text x="848" y="282" font-family="'DejaVu Sans', sans-serif" font-size="13" font-weight="bold" fill="#DC2626">(sig=1 shifts to P+1)</text>
+
+  <!-- Scale Grid (x=470 -> 0 us, x=950 -> 300 us => 1.6 px/us) -->
+  <line x1="470" y1="316" x2="470" y2="594" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="630" y1="316" x2="630" y2="594" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <line x1="790" y1="316" x2="790" y2="594" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <line x1="950" y1="316" x2="950" y2="594" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <text x="470" y="614" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">0 µs</text>
+  <text x="630" y="614" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">100 µs</text>
+  <text x="790" y="614" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">200 µs</text>
+  <text x="950" y="614" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">300 µs</text>
+
+  <!-- 6 Bars (45 px pitch, height 28) -->
+  <text x="64" y="346" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1E293B">gfx1201 L=900 µs (HIP / HSA)</text>
+  <rect x="470" y="326" width="8" height="28" rx="4" fill="#10B981"/>
+  <text x="488" y="346" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">3.9 µs  (OK — below 1.05 ms cutoff)</text>
+
+  <text x="64" y="391" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#991B1B">gfx1201 L=1500 µs (Docker / Bare)</text>
+  <rect x="470" y="371" width="425" height="28" rx="5" fill="#DC2626"/>
+  <text x="885" y="391" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">266.1 / 265.6 µs (P+2)</text>
+  <text x="905" y="391" font-family="'DejaVu Sans', sans-serif" font-size="14" font-weight="bold" fill="#DC2626">STALL</text>
+
+  <text x="64" y="436" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1E293B">gfx1201 HSA bar=1 fence=NONE</text>
+  <rect x="470" y="416" width="423" height="28" rx="5" fill="#EF4444"/>
+  <text x="883" y="436" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">263.8 µs (P+2)</text>
+  <text x="903" y="436" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B">not cache</text>
+
+  <text x="64" y="481" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#92400E">gfx1201 HSA sig=1 (rocprofv3)</text>
+  <rect x="470" y="461" width="450" height="28" rx="5" fill="#D97706"/>
+  <text x="910" y="481" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">286.8 µs (shifted → P+1)</text>
+
+  <text x="64" y="526" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#047857">gfx1201 HSA bar=0 + atomic ★</text>
+  <rect x="470" y="506" width="8" height="28" rx="4" fill="#059669"/>
+  <text x="488" y="526" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">2.4–3.4 µs  (-99% stall eliminated!)</text>
+
+  <text x="64" y="571" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1D4ED8">MI308X (gfx942 · HWS) L=1500 µs</text>
+  <rect x="470" y="551" width="5" height="28" rx="3" fill="#2563EB"/>
+  <text x="488" y="571" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#1D4ED8">0.0 µs  (OK — no MES, zero stall)</text>
+
+  <!-- Isolation Callout Box -->
+  <rect x="64" y="630" width="988" height="136" rx="10" ry="10" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="84" y="658" font-family="'DejaVu Sans', sans-serif" font-size="15.5" font-weight="bold" fill="#0F172A">Key Isolation Proofs (Archived in logs/9070xt-1222-dispatch-stall/)</text>
+  <text x="84" y="685" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#334155">• Per-queue, NOT GPU-wide: 2 independent streams (S0: 2000 µs, S1: 500 µs) → S1 gap_max = 2.4 µs (rules out SMU/RLC/GFXOFF).</text>
+  <text x="84" y="712" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#334155">• Per-dispatch, NOT cumulative: 600 µs + 600 µs (= 1.2 ms) → 0/31 stalls (11.8 µs gap). Same on Bare Metal &amp; Docker.</text>
+  <text x="84" y="739" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#334155">• Unchanged by: HIP Graph (264.8 µs), HSA LOW/NORMAL/HIGH priority (265.4–267.8 µs), AMD_OPT_FLUSH=1, GPU_MAX_HW_QUEUES.</text>
+
+  <!-- ==================== PANEL 2 (TOP-RIGHT): 8192^3 FP8 GEMM MATRIX ==================== -->
+  <rect x="1112" y="140" width="1052" height="650" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="1140" y="186" font-family="'DejaVu Sans', sans-serif" font-size="22" font-weight="bold" fill="#0F172A">2. 8192³ FP8 GEMM: AQL Fence/Signal Matrix &amp; Userspace Mitigations</text>
+  <line x1="1140" y1="204" x2="2136" y2="204" stroke="#E2E8F0" stroke-width="2"/>
+
+  <!-- Scale Grid: 3.80 ms -> x=1540, 5.00 ms -> x=2020 => 400 px/ms (zoomed baseline for clarity) -->
+  <line x1="1540" y1="224" x2="1540" y2="660" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="1620" y1="224" x2="1620" y2="660" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <line x1="1780" y1="224" x2="1780" y2="660" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <line x1="1940" y1="224" x2="1940" y2="660" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <text x="1540" y="682" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#64748B" text-anchor="middle">3.8 ms</text>
+  <text x="1620" y="682" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#64748B" text-anchor="middle">4.0 ms</text>
+  <text x="1780" y="682" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#64748B" text-anchor="middle">4.4 ms</text>
+  <text x="1940" y="682" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#64748B" text-anchor="middle">4.8 ms</text>
+  <!-- Reference vertical dashed line at 4.113 ms => 1540 + (4.113-3.8)*400 = 1665 -->
+  <line x1="1665" y1="224" x2="1665" y2="660" stroke="#059669" stroke-width="2" stroke-dasharray="6,4"/>
+
+  <!-- 8 Bars (54 px pitch, height 34) -->
+  <!-- 1: HIP per-iter-sync: 4.113 ms -> w=125 -->
+  <text x="1140" y="254" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1E293B">HIP per-iter-sync (ref)</text>
+  <rect x="1540" y="232" width="125" height="32" rx="5" fill="#2563EB"/>
+  <text x="1675" y="254" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#1D4ED8">4.113 ms (267.3 T · ref)</text>
+
+  <!-- 2: HSA AQL fence=NONE sig=0: 4.166 ms -> w=146 -->
+  <text x="1140" y="308" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#047857">HSA AQL fence=NONE sig=0 ★</text>
+  <rect x="1540" y="286" width="146" height="32" rx="5" fill="#059669"/>
+  <text x="1696" y="308" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">4.166 ms (263.9 T · +1.3% ZERO stall)</text>
+
+  <!-- 3: 2-stream fork+join every 2: 4.262 ms -> w=185 -->
+  <text x="1140" y="362" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#047857">2-stream fork+join (pair)</text>
+  <rect x="1540" y="340" width="185" height="32" rx="5" fill="#10B981"/>
+  <text x="1735" y="362" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">4.262 ms (258.0 T · 72% recovered)</text>
+
+  <!-- 4: HIP back-to-back: 4.379 ms -> w=232 -->
+  <text x="1140" y="416" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#991B1B">HIP back-to-back (default)</text>
+  <rect x="1540" y="394" width="232" height="32" rx="5" fill="#DC2626"/>
+  <text x="1782" y="416" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#DC2626">4.379 ms (251.1 T · +266 µs stall)</text>
+
+  <!-- 5: HSA AQL fence=AGENT/SYS: 4.417 ms -> w=247 -->
+  <text x="1140" y="470" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#991B1B">HSA AQL fence=AGT / SYS</text>
+  <rect x="1540" y="448" width="247" height="32" rx="5" fill="#EF4444"/>
+  <text x="1797" y="470" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#DC2626">4.413–4.417 ms (+300–304 µs)</text>
+
+  <!-- 6: HSA AQL sig=1: 4.439 ms -> w=256 -->
+  <text x="1140" y="524" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#92400E">HSA AQL sig=1 (rocprofv3)</text>
+  <rect x="1540" y="502" width="256" height="32" rx="5" fill="#D97706"/>
+  <text x="1806" y="524" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#92400E">4.439 ms (247.7 T · +326 µs)</text>
+
+  <!-- 7: 8x 1024 sub-1ms chunking: 4.459 ms -> w=264 -->
+  <text x="1140" y="578" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#0F766E">8× 1024×8192² (0.56 ms)</text>
+  <rect x="1540" y="556" width="264" height="32" rx="5" fill="#0D9488"/>
+  <text x="1814" y="578" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#0F766E">4.459 ms (246.6 T · 0 stalls)</text>
+
+  <!-- 8: 4x 2048 >1ms chunks: 4.974 ms -> w=470 -->
+  <text x="1140" y="632" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#7F1D1D">4× 2048×8192² (1.24 ms)</text>
+  <rect x="1540" y="610" width="470" height="32" rx="5" fill="#991B1B"/>
+  <text x="2000" y="632" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">4.974 ms (221.0 T · 4 stalls!)</text>
+
+  <!-- Bottom note inside Panel 2 -->
+  <rect x="1140" y="700" width="996" height="64" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <text x="1158" y="726" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#065F46">Why FlyDSL &amp; HIP both held 90–92.6% true WMMA_Util over 1,000 iters:</text>
+  <text x="1158" y="750" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#064E3B">rocprofv3 confirms kernel_dur stays flat (4,088–4,153 µs) across all modes; thermal soak (200→1000 iters) is only -0.4% to -1.3%.</text>
+
+  <!-- ==================== PANEL 3 (BOTTOM-LEFT): AMDGPU ROOT CAUSE ==================== -->
+  <rect x="36" y="818" width="1044" height="526" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="64" y="864" font-family="'DejaVu Sans', sans-serif" font-size="22" font-weight="bold" fill="#0F172A">3. Driver Root Cause in ROCm/amdgpu@f818e1c3fa05 (gfx1201 &amp; gfx1250)</text>
+  <line x1="64" y1="882" x2="1052" y2="882" stroke="#E2E8F0" stroke-width="2"/>
+
+  <!-- Box 1: KFD add_queue_mes -->
+  <rect x="64" y="902" width="988" height="106" rx="10" fill="#FEF2F2" stroke="#EF4444" stroke-width="2.5"/>
+  <text x="86" y="934" font-family="'DejaVu Sans', sans-serif" font-size="17" font-weight="bold" fill="#991B1B">kfd_device_queue_manager.c:add_queue_mes()  (#L252-L256, .h#L37-L38)</text>
+  <text x="86" y="964" font-family="'DejaVu Sans Mono', monospace" font-size="15" font-weight="bold" fill="#7F1D1D">KFD_MES_GANG_QUANTUM = 10000  /* 1.0 ms (100 ns units) — hardcoded, no module param! */</text>
+  <text x="86" y="990" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" fill="#7F1D1D">KFD_MES_PROCESS_QUANTUM = 100000  /* 10 ms */  (shared by gfx1201 &amp; gfx1250; NOT used on gfx942/gfx950)</text>
+
+  <!-- Arrow 1 -->
+  <line x1="558" y1="1008" x2="558" y2="1042" stroke="#DC2626" stroke-width="3"/>
+  <polygon points="550,1040 566,1040 558,1052" fill="#DC2626"/>
+
+  <!-- Box 2: MES v12.0 & v12.1 -->
+  <rect x="64" y="1054" width="988" height="96" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2.5"/>
+  <text x="86" y="1086" font-family="'DejaVu Sans', sans-serif" font-size="17" font-weight="bold" fill="#92400E">MES Hardware Scheduler Enabled on Both RDNA4 (gfx1201) &amp; CDNA5 (gfx1250)</text>
+  <text x="86" y="1114" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" fill="#78350F">• gfx1201 (IP 12.0.1, kfd_device.c#L471): mes_v12_0_ip_block · enable_level_process_quantum_check = 1 (#L1088)</text>
+  <text x="86" y="1138" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" fill="#78350F">• gfx1250 (IP 12.1.0, kfd_device.c#L475): mes_v12_1_ip_block · enable_level_process_quantum_check = 1 (#L728)</text>
+
+  <!-- Arrow 2 -->
+  <line x1="558" y1="1150" x2="558" y2="1184" stroke="#D97706" stroke-width="3"/>
+  <polygon points="550,1182 566,1182 558,1194" fill="#D97706"/>
+
+  <!-- Box 3: Hardware Behavior -->
+  <rect x="64" y="1196" width="988" height="122" rx="10" fill="#0F172A" stroke="#334155" stroke-width="2"/>
+  <text x="86" y="1228" font-family="'DejaVu Sans', sans-serif" font-size="17" font-weight="bold" fill="#38BDF8">Resulting GPU Behavior on Single-Tenant Compute (Zero Contention)</text>
+  <text x="86" y="1258" font-family="'DejaVu Sans', sans-serif" font-size="15" fill="#E2E8F0">1. Dispatch runs ≥ 1.05 ms → queue's 1 ms gang_quantum expires while kernel is executing.</text>
+  <text x="86" y="1285" font-family="'DejaVu Sans', sans-serif" font-size="15" fill="#E2E8F0">2. At next AQL barrier + fence (AGENT/SYSTEM) or completion_signal → MES yields/reschedules HQD (~265–293 µs).</text>
+  <text x="86" y="1309" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#94A3B8">Why MI308X (gfx942) has 0.0 µs stall: CDNA3/CDNA4 use legacy HWS runlists, never calling add_queue_mes().</text>
+
+  <!-- ==================== PANEL 4 (BOTTOM-RIGHT): FIXES & WORKAROUNDS ==================== -->
+  <rect x="1112" y="818" width="1052" height="526" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="1140" y="864" font-family="'DejaVu Sans', sans-serif" font-size="22" font-weight="bold" fill="#0F172A">4. Proper Upstream Fixes &amp; Temporary Userspace Workarounds</text>
+  <line x1="1140" y1="882" x2="2136" y2="882" stroke="#E2E8F0" stroke-width="2"/>
+
+  <!-- Card A: MES FW -->
+  <rect x="1140" y="902" width="996" height="92" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <text x="1162" y="932" font-family="'DejaVu Sans', sans-serif" font-size="16.5" font-weight="bold" fill="#065F46">A. MES Firmware (mes_v12_0 / mes_v12_1) — Ideal Root Fix</text>
+  <text x="1162" y="958" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#064E3B">Skip HQD yield/reschedule on gang_quantum expiry when no other gang or graphics queue is runnable on the pipe.</text>
+  <text x="1162" y="982" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#047857">→ Zero stall for single-tenant compute AND full 1 ms desktop responsiveness whenever a UI/2nd tenant contends.</text>
+
+  <!-- Card B: amdgpu Kernel -->
+  <rect x="1140" y="1008" width="996" height="96" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+  <text x="1162" y="1038" font-family="'DejaVu Sans', sans-serif" font-size="16.5" font-weight="bold" fill="#1E3A8A">B. Linux Kernel amdgpu (scripts/dispatch-stall/amdgpu-mes-gang-quantum.patch)</text>
+  <text x="1162" y="1064" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#1E40AF">Expose amdgpu.mes_gang_quantum_us &amp; mes_process_quantum_us (enforce process ≥ gang), keeping 1 ms default</text>
+  <text x="1162" y="1088" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#1E40AF">for display-attached desktop GPUs and auto-raising (10–100 ms) on headless GPUs (0 active CRTC) &amp; gfx1250.</text>
+
+  <!-- Card C: rocm-systems -->
+  <rect x="1140" y="1118" width="996" height="92" rx="10" fill="#F0F9FF" stroke="#0284C7" stroke-width="2"/>
+  <text x="1162" y="1148" font-family="'DejaVu Sans', sans-serif" font-size="16.5" font-weight="bold" fill="#0369A1">C. ROCm/rocm-systems (CLR / HIP, ROCR-Runtime, rocprofiler-sdk)</text>
+  <text x="1162" y="1174" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#0C4A6E">• CLR: allow fence=NONE &amp; omit intermediate completion_signal on independent hipGraph / opt-in launches.</text>
+  <text x="1162" y="1198" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#0C4A6E">• ROCR: per-queue compute quantum hint  ·  rocprofv3: avoid unnecessary per-packet signal injection on gfx1201.</text>
+
+  <!-- Card D: Userspace Today -->
+  <rect x="1140" y="1224" width="996" height="94" rx="10" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
+  <text x="1162" y="1254" font-family="'DejaVu Sans', sans-serif" font-size="16.5" font-weight="bold" fill="#9A3412">D. Temporary Userspace Workarounds (Available Today on Unpatched amdgpu)</text>
+  <text x="1162" y="1280" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#7C2D12">• Benchmarking: use per-iter-sync (true WMMA_Util 90–93%)  ·  Production HIP: chunk dispatches &lt; 1.0 ms (0 stalls).</text>
+  <text x="1162" y="1304" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#7C2D12">• Independent batches: 2 non-blocking streams (-72% stall, fork+join hidden)  ·  Raw HSA: fence=NONE, sig=0 (+1.3%).</text>
+</svg>

@@ -1,0 +1,69 @@
+### 1. amdgpu module parameters (host kernel 7.0.0-44-generic)
+  cwsr_enable                    = 1
+  uni_mes                        = 1
+  sched_policy                   = 0
+  hws_max_conc_proc              = -1
+  queue_preemption_timeout_ms    = 9000
+  ppfeaturemask                  = 0xfff7bfff
+  runpm                          = -1
+
+### 2. Two independent streams & LPPP (gap_diag)
+Device: AMD Radeon RX 9070 XT (gfx1201), 32 CUs, wall_clock=100.00 MHz
+=== TEST 2: LPPP pattern (1 long + 3 1-thread probes, 10 groups) ===
+  L=900 us:
+    P+1: dur_p50=    0.0 us | gap_before_p50=   15.5 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  271.4 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.4 us
+  L=2000 us:
+    P+1: dur_p50=    0.0 us | gap_before_p50=   15.5 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  266.5 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.5 us
+=== TEST 3: Two independent streams (S0: 2000 us x 10, S1: 500 us x 30, 16 blocks each) ===
+  S0 (2000 us): dur_p50= 3000.8 us | gap_p50=   15.9 us
+  S1 ( 500 us): dur_p50=  500.6 us | gap_p50=    2.2 us | gap_max=    2.4 us
+
+### 3. HIP Eager vs Graph vs High-Priority Stream (1 block, gap_raw_aql)
+=== (A) HIP Eager LPPP (1 block, 32 threads) ===
+  [HIP Eager L=900us]
+    L  : dur_p50=  900.0 us | gap_before_p50=    3.2 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   11.1 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=    3.1 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    3.1 us
+  [HIP Eager L=1500us]
+    L  : dur_p50= 1500.0 us | gap_before_p50=    2.9 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   15.9 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  268.4 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.8 us
+
+=== (B) HIP Graph LPPP (1 block, L=1500 us) ===
+  [HIP Graph L=1500us]
+    L  : dur_p50= 1500.0 us | gap_before_p50=    2.6 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   16.0 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  264.8 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.6 us
+
+=== (C) HIP High-Priority NonBlocking Stream (L=1500 us) ===
+  [HIP HighPrio Stream L=1500us]
+    L  : dur_p50= 1500.0 us | gap_before_p50=    2.8 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   15.9 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  266.3 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.8 us
+
+### 5. Cumulative vs Per-Dispatch 1ms Timer (gap_cumulative)
+Seq  600 us x 32 | gaps(us): 11.5 11.6 11.2 11.2 11.2 10.9 11.1 11.2 11.1 11.0 11.1 11.2 | gt100=0/31 max=11.6
+Seq  900 us x 32 | gaps(us): 10.8 10.9 10.7 10.7 10.8 10.8 10.8 10.8 10.8 10.9 10.8 10.8 | gt100=0/31 max=10.9
+Seq 1020 us x 32 | gaps(us): 11.0 11.1 2.2 10.8 10.8 10.8 10.8 10.8 10.8 10.8 11.0 10.8 | gt100=0/31 max=11.1
+Seq 1050 us x 32 | gaps(us): 10.9 10.9 19.4 11.0 11.1 11.1 17.3 11.1 20.4 11.2 11.2 11.2 | gt100=0/31 max=21.1
+Seq 1100 us x 32 | gaps(us): 17.8 12.3 16.9 11.8 17.0 11.9 17.1 11.9 17.2 11.9 17.2 12.0 | gt100=0/31 max=17.8
+
+=== Test C: (600us + 600us + P1 + P2) x 8 ===
+  grp 2: gaps = [600a:3.4, 600b:10.9, P1:11.8, P2:3.9]
+  grp 3: gaps = [600a:3.9, 600b:11.8, P1:11.8, P2:4.0]
+  grp 4: gaps = [600a:3.7, 600b:11.9, P1:11.8, P2:4.0]
+  grp 5: gaps = [600a:3.9, 600b:10.9, P1:11.8, P2:4.0]
+
+=== Test D: (1500us + 500us + P1 + P2) x 8 ===
+  grp 2: gaps = [1500:3.0, 500:17.1, P1:2.2, P2:5.6] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 3: gaps = [1500:2.9, 500:16.9, P1:3.1, P2:3.6] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 4: gaps = [1500:3.7, 500:17.0, P1:3.1, P2:3.8] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 5: gaps = [1500:3.9, 500:17.0, P1:3.1, P2:3.8] | durs=[1500.0, 500.0, 0.0, 0.0]

@@ -1,0 +1,31 @@
+### 4. Raw HSA AQL Direct Ring Packets (zero HIP/CLR, single doorbell, gap_hsa_direct)
+[RAW HSA: L=900us  bar=1 fence=SYS  sig=0]
+  L  : dur_p50=  900.0 us | gap_before_p50=    3.5 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   11.6 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    3.5 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    3.5 us
+[RAW HSA: L=1500us bar=1 fence=SYS  sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    3.0 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   16.4 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=  265.1 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    3.0 us
+[RAW HSA: L=1500us bar=1 fence=NONE sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    2.1 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   15.4 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=  263.8 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    2.0 us
+[RAW HSA: L=1500us bar=0 fence=NONE sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    1.0 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=-1499.1 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    1.0 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    1.0 us
+[RAW HSA: L=1500us bar=1 fence=SYS  sig=1]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    5.0 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=  286.8 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    5.1 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    4.9 us
+
+### 7. HSA Queue Priority Test (LOW / NORMAL / HIGH, L=1500us)
+PRIORITY_LOW     | P+1 gap=  16.0 us | P+2 gap= 267.8 us
+PRIORITY_NORMAL  | P+1 gap=  15.9 us | P+2 gap= 265.4 us
+PRIORITY_HIGH    | P+1 gap=  15.7 us | P+2 gap= 265.9 us
