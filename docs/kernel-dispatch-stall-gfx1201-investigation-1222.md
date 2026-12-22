@@ -10,6 +10,8 @@
 
 **Reproducer Suite:** [`scripts/dispatch-stall/README.md`](../scripts/dispatch-stall/README.md)
 
+**Interactive Perfetto Trace:** [`stall_repro_results_gfx1201.pftrace`](../logs/9070xt-1222-dispatch-stall/stall_repro_results_gfx1201.pftrace) ([Open in Perfetto UI](https://ui.perfetto.dev/#!/?url=https://sammysun0711.github.io/rdna4-rocm-playbook/logs/9070xt-1222-dispatch-stall/stall_repro_results_gfx1201.pftrace))
+
 **Upstream Issue Tracking:** [`ROCm/rocm-systems#13775`](https://github.com/ROCm/rocm-systems/issues/13775) · [`ROCm/amdgpu#248`](https://github.com/ROCm/amdgpu/issues/248)
 
 **Host Kernel Patch:** [`amdgpu-mes-gang-quantum.patch`](../scripts/dispatch-stall/amdgpu-mes-gang-quantum.patch)
