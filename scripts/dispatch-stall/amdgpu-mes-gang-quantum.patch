@@ -1,28 +1,37 @@
 From: RDNA4 ROCm Playbook Investigation
 Subject: [PATCH] drm/amdgpu: expose MES gang/process quantum module parameters for KFD
 
-On MES-scheduled GPUs (gfx11/gfx12, e.g. gfx1201 / RX 9070 XT / R9700),
-kfd_device_queue_manager.c:add_queue_mes() hardcodes KFD_MES_GANG_QUANTUM
-to 10000 (1 ms in 100 ns units). Any compute kernel dispatch running
->= ~1.05 ms expires the 1 ms gang quantum and incurs a ~260-285 us
-per-queue post-dispatch idle stall at the next AQL barrier/completion
-boundary (ROCm/rocm-systems#13775).
+Base commit: ROCm/amdgpu@f818e1c3fa05eb652ece8680f63a5eae22daadba
+
+On MES-scheduled GPUs (gfx11/gfx12, e.g. gfx1201 / RX 9070 XT / R9700 and
+gfx1250), kfd_device_queue_manager.c:add_queue_mes() hardcodes
+KFD_MES_GANG_QUANTUM to 10000 (1 ms in 100 ns units). Any compute kernel
+dispatch running >= ~1.05 ms expires the 1 ms gang quantum and incurs a
+~265-326 us per-queue post-dispatch idle stall at the next AQL fence or
+completion-signal boundary (ROCm/rocm-systems#13775).
 
 Expose amdgpu.mes_gang_quantum_us (default 1000 us) and
-amdgpu.mes_process_quantum_us (default 10000 us) so dedicated compute
-hosts can raise the MES gang quantum (e.g. amdgpu.mes_gang_quantum_us=100000)
-and verify/eliminate the >= 1.05 ms dispatch stall.
+amdgpu.mes_process_quantum_us (default 10000 us, clamped >= gang_quantum)
+so dedicated compute hosts can raise the MES gang quantum (e.g.
+amdgpu.mes_gang_quantum_us=100000) and eliminate the >= 1.05 ms stall.
 
---- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
-+++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
-@@ -250,6 +250,8 @@ extern int amdgpu_mes_log_enable;
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h	2026-12-22 11:19:25.300528311 +0000
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h	2026-12-22 11:19:27.185494990 +0000
+@@ -222,6 +222,8 @@
+ extern int amdgpu_mes_dbgext_buffer_size;
+ extern int amdgpu_mes_dbgext_options;
  extern int amdgpu_uni_mes;
 +extern uint amdgpu_mes_gang_quantum_us;
 +extern uint amdgpu_mes_process_quantum_us;
+ extern int amdgpu_noretry;
+ extern int amdgpu_force_asic_type;
+ extern int amdgpu_smartshift_bias;
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c	2026-12-22 11:19:26.289528244 +0000
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c	2026-12-22 11:19:27.185817223 +0000
+@@ -743,6 +743,16 @@
+ 	"Enable Unified Micro Engine Scheduler (0 = disabled, 1 = enabled(default)");
+ module_param_named(uni_mes, amdgpu_uni_mes, int, 0444);
  
---- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
-+++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
-@@ -220,6 +220,14 @@ int amdgpu_uni_mes = 1;
 +uint amdgpu_mes_gang_quantum_us = 1000;
 +MODULE_PARM_DESC(mes_gang_quantum_us,
 +		 "MES gang quantum in microseconds (default 1000 = 1ms; raise e.g. 100000 for compute)");
@@ -33,16 +42,22 @@ and verify/eliminate the >= 1.05 ms dispatch stall.
 +		 "MES process quantum in microseconds (default 10000 = 10ms)");
 +module_param_named(mes_process_quantum_us, amdgpu_mes_process_quantum_us, uint, 0444);
 +
---- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
-+++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
-@@ -250,10 +250,10 @@ static int add_queue_mes(struct device_queue_manager *dqm, struct queue *q,
+ /**
+  * DOC: noretry (int)
+  * Disable XNACK retry in the SQ by default on GFXv9 hardware. On ASICs that
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c	2026-12-22 11:19:27.176528184 +0000
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c	2026-12-22 11:19:27.185947517 +0000
+@@ -250,10 +250,11 @@
  	queue_input.process_va_start = 0;
  	queue_input.process_va_end = adev->vm_manager.max_pfn - 1;
  	/* MES unit for quantum is 100ns */
 -	queue_input.process_quantum = KFD_MES_PROCESS_QUANTUM;  /* Equivalent to 10ms. */
-+	queue_input.process_quantum = (uint64_t)amdgpu_mes_process_quantum_us * 10;
++	queue_input.process_quantum = (uint64_t)max(amdgpu_mes_process_quantum_us,
++						    amdgpu_mes_gang_quantum_us) * 10;
  	queue_input.process_context_addr = pdd->proc_ctx_gpu_addr;
  	queue_input.process_context_array_index = pdd->proc_ctx_array_index;
 -	queue_input.gang_quantum = KFD_MES_GANG_QUANTUM; /* Equivalent to 1ms */
 +	queue_input.gang_quantum = (uint64_t)amdgpu_mes_gang_quantum_us * 10;
  	queue_input.gang_context_addr = q->gang_ctx_gpu_addr;
+ 	queue_input.gang_context_array_index = q->gang_ctx_array_index;
+ 	queue_input.inprocess_gang_priority = q->properties.priority;

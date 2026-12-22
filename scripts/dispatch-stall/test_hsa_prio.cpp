@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
     for (auto& pr : prios) {
         hsa_queue_t* q = nullptr;
         HSA_CK(hsa_queue_create(c.gpu, 1024, HSA_QUEUE_TYPE_SINGLE, nullptr, nullptr, UINT32_MAX, UINT32_MAX, &q));
-        hsa_amd_queue_set_priority(q, pr.pr);
+        HSA_CK(hsa_amd_queue_set_priority(q, pr.pr));
         memset(ts, 0, 2*M*8); hsa_signal_store_relaxed(sig, 1);
         uint64_t ticks = 150000;
         uint64_t bidx = hsa_queue_add_write_index_relaxed(q, M);

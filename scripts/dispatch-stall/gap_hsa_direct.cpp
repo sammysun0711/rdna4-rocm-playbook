@@ -127,7 +127,8 @@ int main(int argc, char** argv) {
         for (int i = 0; i < M; ++i) hsa_signal_store_relaxed(per_pkt_sigs[i], 1);
 
         uint64_t ticks = (uint64_t)md.dur_us * 100ULL; // 100 MHz wall_clock64
-        uint64_t base_idx = hsa_queue_add_write_index_relaxed(q, M);
+        // Reserve M kernel packets + 1 terminal BARRIER_AND packet (ensures all kernels finish even when bar=0)
+        uint64_t base_idx = hsa_queue_add_write_index_relaxed(q, M + 1);
         for (int i = 0; i < M; ++i) {
             bool is_long = (i % 4 == 0);
             uint8_t* ka = ka_base + i * 64;
@@ -143,8 +144,7 @@ int main(int argc, char** argv) {
             pkt->grid_size_x = 32;      pkt->grid_size_y = 1;      pkt->grid_size_z = 1;
             pkt->kernel_object = is_long ? ko_spin : ko_probe;
             pkt->kernarg_address = ka;
-            if (i == M - 1) pkt->completion_signal = sig_done;
-            else if (md.per_pkt_sig) pkt->completion_signal = per_pkt_sigs[i];
+            if (md.per_pkt_sig) pkt->completion_signal = per_pkt_sigs[i];
 
             uint16_t hdr = (HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE)
                          | ((md.barrier ? 1 : 0) << HSA_PACKET_HEADER_BARRIER)
@@ -152,8 +152,18 @@ int main(int argc, char** argv) {
                          | (md.fence << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
             __atomic_store_n(&pkt->header, hdr, __ATOMIC_RELEASE);
         }
-        // Ring doorbell ONCE for all M packets!
-        hsa_signal_store_screlease(q->doorbell_signal, base_idx + M - 1);
+        // Terminal BARRIER_AND with SYSTEM fences so sig_done only fires after every kernel completes and flushes
+        auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((base_idx + M) & (q->size - 1));
+        memset(bp, 0, sizeof(*bp));
+        bp->completion_signal = sig_done;
+        uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
+                      | (1 << HSA_PACKET_HEADER_BARRIER)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+        __atomic_store_n(&bp->header, bhdr, __ATOMIC_RELEASE);
+
+        // Ring doorbell ONCE for all M + 1 packets!
+        hsa_signal_store_screlease(q->doorbell_signal, base_idx + M);
         hsa_signal_wait_scacquire(sig_done, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
 
         printf("[%s]\n", md.name);

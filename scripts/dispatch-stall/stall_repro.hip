@@ -10,7 +10,12 @@
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
+
+#define CK(x) do { hipError_t _e = (x); if (_e != hipSuccess) { \
+  fprintf(stderr, "HIP error %d (%s) at %s:%d\n", (int)_e, hipGetErrorString(_e), __FILE__, __LINE__); \
+  exit(1); } } while (0)
 
 __global__ void spin1(unsigned long long* ts, unsigned long long dur_ticks) {
     unsigned long long t0 = wall_clock64();
@@ -28,16 +33,17 @@ static double med(std::vector<double> v) { std::sort(v.begin(), v.end()); return
 
 int main() {
     int clk_khz = 100000;
-    (void)hipDeviceGetAttribute(&clk_khz, hipDeviceAttributeWallClockRate, 0);
+    CK(hipDeviceGetAttribute(&clk_khz, hipDeviceAttributeWallClockRate, 0));
     double tpu = clk_khz / 1000.0;
-    hipDeviceProp_t pr; (void)hipGetDeviceProperties(&pr, 0);
+    hipDeviceProp_t pr; CK(hipGetDeviceProperties(&pr, 0));
     printf("Device: %s (%s), wall_clock=%.2f MHz\n", pr.name, pr.gcnArchName, tpu);
 
     const int G = 12, M = G * 4;
-    unsigned long long* d_ts; (void)hipMalloc(&d_ts, 2 * M * 8);
+    unsigned long long* d_ts; CK(hipMalloc(&d_ts, 2 * M * 8));
     std::vector<unsigned long long> h(2 * M);
     spin1<<<1, 32>>>(d_ts, (unsigned long long)(500 * tpu));
-    (void)hipDeviceSynchronize();
+    CK(hipGetLastError());
+    CK(hipDeviceSynchronize());
 
     for (int du : {900, 1500}) {
         unsigned long long dt = (unsigned long long)(du * tpu);
@@ -47,8 +53,9 @@ int main() {
             probe1<<<1, 32>>>(d_ts + 2 * (4 * g + 2));
             probe1<<<1, 32>>>(d_ts + 2 * (4 * g + 3));
         }
-        (void)hipDeviceSynchronize();
-        (void)hipMemcpy(h.data(), d_ts, 2 * M * 8, hipMemcpyDeviceToHost);
+        CK(hipGetLastError());
+        CK(hipDeviceSynchronize());
+        CK(hipMemcpy(h.data(), d_ts, 2 * M * 8, hipMemcpyDeviceToHost));
         std::vector<double> gp1, gp2;
         for (int g = 2; g < G; ++g) {
             gp1.push_back((double)((long long)h[2*(4*g+1)] - (long long)h[2*(4*g+0)+1]) / tpu);

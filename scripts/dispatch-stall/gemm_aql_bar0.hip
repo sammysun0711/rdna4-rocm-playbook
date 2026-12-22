@@ -34,21 +34,21 @@ static hsa_status_t fk(hsa_agent_t a, void* d) {
 }
 
 int main(int argc, char** argv) {
-    const int M = 8192, N = 8192, K = 8192, ns = 2;
+    const int M = 8192, N = 8192, K = 8192, ns = 2, ns_c = 8;
     size_t ba = (size_t)M * K, bb = (size_t)N * K, bc = (size_t)M * N * 2;
     uint8_t* dB_tmp = nullptr; (void)hipMalloc(&dB_tmp, bb);
     std::vector<uint8_t*> dA(ns); std::vector<uint4*> dB(ns);
-    std::vector<float*> dsa(ns), dsb(ns); std::vector<uint16_t*> dC(ns);
+    std::vector<float*> dsa(ns), dsb(ns); std::vector<uint16_t*> dC(ns_c);
     for (int sl = 0; sl < ns; ++sl) {
         (void)hipMalloc(&dA[sl], ba); (void)hipMalloc(&dB[sl], bb);
         (void)hipMalloc(&dsa[sl], M * 4); (void)hipMalloc(&dsb[sl], N * 4);
-        (void)hipMalloc(&dC[sl], bc);
         hipLaunchKernelGGL(init_random_fp8, dim3((ba+255)/256), dim3(256), 0, 0, dA[sl], ba, 1234u+sl*97u);
         hipLaunchKernelGGL(init_random_fp8, dim3((bb+255)/256), dim3(256), 0, 0, dB_tmp, bb, 5678u+sl*131u);
         hipLaunchKernelGGL(preshuffle_b_n64k32_kernel, dim3(N/64, K/32), dim3(32, 4), 0, 0, dB_tmp, dB[sl], N, K);
         hipLaunchKernelGGL(init_scales, dim3((M+255)/256), dim3(256), 0, 0, dsa[sl], M, 111u+sl);
         hipLaunchKernelGGL(init_scales, dim3((N+255)/256), dim3(256), 0, 0, dsb[sl], N, 222u+sl);
     }
+    for (int sc = 0; sc < ns_c; ++sc) (void)hipMalloc(&dC[sc], bc);
     (void)hipFree(dB_tmp); (void)hipDeviceSynchronize();
 
     // Load exact same kernel object via HSA
@@ -70,13 +70,15 @@ int main(int argc, char** argv) {
     hsa_queue_t* q = nullptr;
     HSA_CK(hsa_queue_create(c.gpu, 1024, HSA_QUEUE_TYPE_SINGLE, nullptr, nullptr, UINT32_MAX, UINT32_MAX, &q));
     uint8_t* ka = nullptr;
-    HSA_CK(hsa_amd_memory_pool_allocate(c.ka, ns * 256, 0, (void**)&ka));
+    // 8 independent C output slots (1 GiB total) so even overlapping bar=0 dispatches never alias C
+    HSA_CK(hsa_amd_memory_pool_allocate(c.ka, ns_c * 256, 0, (void**)&ka));
     HSA_CK(hsa_amd_agents_allow_access(1, &c.gpu, nullptr, ka));
     struct GemmArgs { uint64_t A, B, sa, sb, C; int M, N, K; };
-    for (int sl = 0; sl < ns; ++sl) {
-        memset(ka + sl*256, 0, 256);
-        GemmArgs a{ (uint64_t)dA[sl], (uint64_t)dB[sl], (uint64_t)dsa[sl], (uint64_t)dsb[sl], (uint64_t)dC[sl], M, N, K };
-        memcpy(ka + sl*256, &a, sizeof(a));
+    for (int sc = 0; sc < ns_c; ++sc) {
+        int sl = sc % ns;
+        memset(ka + sc*256, 0, 256);
+        GemmArgs a{ (uint64_t)dA[sl], (uint64_t)dB[sl], (uint64_t)dsa[sl], (uint64_t)dsb[sl], (uint64_t)dC[sc], M, N, K };
+        memcpy(ka + sc*256, &a, sizeof(a));
     }
     hsa_signal_t sig; HSA_CK(hsa_signal_create(1, 0, nullptr, &sig));
 
@@ -129,7 +131,8 @@ int main(int argc, char** argv) {
         hsa_signal_store_relaxed(sig, 1);
         for (int i = 0; i < ITERS; ++i) hsa_signal_store_relaxed(psigs[i], 1);
         auto t0 = std::chrono::steady_clock::now();
-        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, ITERS);
+        // Reserve ITERS kernel packets + 1 terminal BARRIER_AND packet so bar=0 cannot finish timing early
+        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, ITERS + 1);
         for (int i = 0; i < ITERS; ++i) {
             auto* p = ((hsa_kernel_dispatch_packet_t*)q->base_address) + ((bidx + i) & (q->size - 1));
             memset(p, 0, sizeof(*p));
@@ -139,16 +142,24 @@ int main(int argc, char** argv) {
             p->group_segment_size = group_seg;
             p->private_segment_size = priv_seg;
             p->kernel_object = ko;
-            p->kernarg_address = ka + (i % ns) * 256;
-            if (i == ITERS - 1) p->completion_signal = sig;
-            else if (cf.per_sig) p->completion_signal = psigs[i];
+            p->kernarg_address = ka + (i % ns_c) * 256;
+            if (cf.per_sig) p->completion_signal = psigs[i];
             uint16_t hdr = (HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE)
                          | (cf.bar << HSA_PACKET_HEADER_BARRIER)
                          | (cf.fence << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
                          | (cf.fence << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
             __atomic_store_n(&p->header, hdr, __ATOMIC_RELEASE);
         }
-        hsa_signal_store_screlease(q->doorbell_signal, bidx + ITERS - 1);
+        auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + ITERS) & (q->size - 1));
+        memset(bp, 0, sizeof(*bp));
+        bp->completion_signal = sig;
+        uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
+                      | (1 << HSA_PACKET_HEADER_BARRIER)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+        __atomic_store_n(&bp->header, bhdr, __ATOMIC_RELEASE);
+
+        hsa_signal_store_screlease(q->doorbell_signal, bidx + ITERS);
         hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
         auto t1 = std::chrono::steady_clock::now();
         double ms = std::chrono::duration<double, std::milli>(t1 - t0).count() / ITERS;
