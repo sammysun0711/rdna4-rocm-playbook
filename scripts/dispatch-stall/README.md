@@ -6,16 +6,16 @@ Standalone HIP and raw-HSA AQL reproducers for diagnosing and mitigating the `~2
 
 | File | Purpose | Typical RX 9070 XT Result |
 |---|---|---|
-| `stall_repro.hip` | Minimal pure-HIP `wall_clock64()` `LPPP` reproducer (`L = 900 µs` vs. `1500 µs`); works apples-to-apples on `gfx1201` and `gfx942` (MI300X/MI308X) | **RX 9070 XT (`gfx1201`):** `3.8 µs` (`900 µs`) → **`266.3 µs`** (`1500 µs`, `STALL_PRESENT`) · **MI308X (`gfx942`):** **`0.0 µs`** (`OK`) |
+| `stall_repro.hip` | Minimal pure-HIP `wall_clock64()` `LPPP` reproducer (`L = 900 µs` vs. `1500 µs`); works apples-to-apples on `gfx1201` and `gfx942` (MI300X/MI308X) | **RX 9070 XT (`gfx1201`):** `3.8 µs` (`900 µs`) → **`265.6 µs`** (`1500 µs`, `STALL_PRESENT`) · **MI308X (`gfx942`):** **`0.0 µs`** (`OK`) |
 | `gap_diag.hip` | `LLLL` duration sweep + `LPPP` + **2 independent non-blocking streams** (`S0`: `2000 µs` vs. `S1`: `500 µs`) | `S1` `gap_p50 = 2.2 µs`, **`gap_max = 2.4 µs`** (proves stall is per-queue, not GPU-wide) |
 | `gap_raw_aql.hip` | 1-block HIP Eager vs. HIP Graph vs. High-Priority NonBlocking Stream + env-knob isolation | `P+2 gap = 264.8 – 268.4 µs` across all modes and env knobs |
 | `gap_cumulative.hip` | Cumulative (`600 + 600 µs`) vs. per-dispatch `1.05 ms` timer check + `1500 + 500 µs` window absorption | `600 + 600 µs`: **`0/31`** stalls (`11.8 µs`); `1500 + 500 µs`: **`3.1 µs`** (absorbed) |
-| `raw_kernels.hip` + `gap_hsa_direct.cpp` | Raw HSA AQL direct ring packets (zero HIP/CLR, single doorbell): `bar=0/1`, `fence=NONE/SYS`, `sig=0/1` | `bar=1, sig=0`: **`265.1 µs`** on `P+2`; `bar=1, sig=1`: **`282.8 µs`** on `P+1` (explains `rocprofv3` shift) |
-| `test_hsa_prio.cpp` | Raw HSA AQL queue priority sweep (`HSA_AMD_QUEUE_PRIORITY_LOW` / `NORMAL` / `HIGH`) | `267.8 / 267.1 / 268.6 µs` (priority does not bypass MES `1 ms` gang quantum) |
-| `raw_bar_kernels.hip` + `test_bar_and.cpp` | Strictly sequential `L = 1500 µs → P+1 → P+2 → P+3` with `bar=0` + in-kernel atomic flag ordering | **`2.4 – 3.4 µs`** (`-99%` stall eliminated) |
+| `raw_kernels.hip` + `gap_hsa_direct.cpp` | Raw HSA AQL direct ring packets (zero HIP/CLR, single doorbell): `bar=0/1`, `fence=NONE/SYS`, `sig=0/1` | `bar=1, sig=0`: **`264.4 µs`** on `P+2`; `bar=1, sig=1`: **`281.7 µs`** on `P+1` (explains `rocprofv3` shift) |
+| `test_hsa_prio.cpp` | Raw HSA AQL queue priority sweep (`HSA_AMD_QUEUE_PRIORITY_LOW` / `NORMAL` / `HIGH`) | `263.8 / 266.2 / 268.4 µs` (priority does not bypass the ~1 ms stall threshold) |
+| `raw_bar_kernels.hip` + `test_bar_and.cpp` | Strictly sequential `L = 1500 µs → P+1 → P+2 → P+3` with `bar=0` + in-kernel atomic flag ordering | **`3.3 – 3.8 µs`** (`-99%` stall eliminated) |
 | `gemm_gap_check.hip` | `8192³` FP8 GEMM (`per-iter-sync` vs. `back-to-back` vs. `b2b+per-ev` vs. `2-stream-pp`), unprofiled & `rocprofv3` | `per-iter-sync = 4.130 ms` vs. `b2b = 4.387 ms` (`+257 µs`); `rocprofv3`: `kernel_dur = 4,088–4,153 µs`, `gap = 282–310 µs` |
-| `gemm_aql_bar0.hip` | `8192³` FP8 GEMM raw HSA AQL matrix: `fence=NONE/AGENT/SYSTEM` & `sig=0/1` | **`fence=NONE, sig=0`: `4.161 ms` (`264.2 T`, `+0.9%` vs. `per-iter-sync`)**; `AGENT/SYSTEM/sig=1`: `+275–313 µs` |
-| `gemm_sub1ms_mitigation.hip` | Sub-1 ms M-chunking mitigation on `8192³` FP8 GEMM (`1×` vs. `4×` `1.24 ms` vs. `8×` `0.557 ms`) | **`8× 1024×8192×8192`: `4.459 ms` (`246.6 T`, `0` stalls)** vs. `4.974 ms` (`4×` `1.24 ms/chunk`) |
+| `gemm_aql_bar0.hip` | `8192³` FP8 GEMM raw HSA AQL matrix: `fence=NONE/AGENT/SYSTEM` & `sig=0/1` | **`fence=NONE, sig=0`: `4.143 ms` (`265.4 T`, `+0.8%` vs. `per-iter-sync`)**; `AGENT/SYSTEM/sig=1`: `+283–331 µs` |
+| `gemm_sub1ms_mitigation.hip` | Sub-1 ms M-chunking mitigation on `8192³` FP8 GEMM (`1×` vs. `4×` vs. `8×`, amortized batch time / chunks) | `8× 1024×8192×8192` (`0.557 ms/chunk` amortized): **`4.459 ms` (`246.6 T`)** vs. `4×` (`1.244 ms/chunk` amortized): `4.974 ms` (`-515 µs`) |
 | `fork_join_bench.hip` | Standalone `fork+join` microbenchmark + 2-stream `8192³` FP8 GEMM fork/join granularity (`100` / `10` / `2` GEMMs) | Empty `fork+join = 54.4 µs`; 2-stream `8192³`: **`4.262–4.287 ms` (`256.5–258.0 T`, `63–72%` stall recovered)** |
 | `amdgpu-mes-gang-quantum.patch` | Host `amdgpu` kernel patch exposing `amdgpu.mes_gang_quantum_us` and `amdgpu.mes_process_quantum_us` | Boot with `amdgpu.mes_gang_quantum_us=100000 amdgpu.mes_process_quantum_us=100000` on host |
 

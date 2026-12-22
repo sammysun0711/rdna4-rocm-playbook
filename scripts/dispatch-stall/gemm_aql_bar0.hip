@@ -10,13 +10,23 @@
   const char* _str = nullptr; hsa_status_string(_hs, &_str); \
   fprintf(stderr, "HSA err %d (%s) at line %d\n", (int)_hs, _str ? _str : "?", __LINE__); exit(1); } } while (0)
 
-struct Ctx { hsa_agent_t gpu{}; hsa_amd_memory_pool_t ka{}; bool hg=false, hk=false; };
+struct Ctx {
+    hsa_agent_t gpu{};
+    hsa_amd_memory_pool_t ka{};
+    uint32_t target_domain = 0, target_bdf = 0;
+    bool hg = false, hk = false;
+};
 static hsa_status_t fg(hsa_agent_t a, void* d) {
-    auto* c=(Ctx*)d; hsa_device_type_t t;
-    if (hsa_agent_get_info(a, HSA_AGENT_INFO_DEVICE, &t)==HSA_STATUS_SUCCESS && t==HSA_DEVICE_TYPE_GPU) {
-        char n[64]={}; hsa_agent_get_info(a, HSA_AGENT_INFO_NAME, n);
-        if (strstr(n,"gfx1201")) { c->gpu=a; c->hg=true; return HSA_STATUS_INFO_BREAK; }
-    } return HSA_STATUS_SUCCESS;
+    auto* c = (Ctx*)d; hsa_device_type_t t;
+    if (hsa_agent_get_info(a, HSA_AGENT_INFO_DEVICE, &t) == HSA_STATUS_SUCCESS && t == HSA_DEVICE_TYPE_GPU) {
+        uint32_t dom = 0, bdf = 0;
+        if (hsa_agent_get_info(a, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_DOMAIN, &dom) == HSA_STATUS_SUCCESS &&
+            hsa_agent_get_info(a, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_BDFID, &bdf) == HSA_STATUS_SUCCESS &&
+            dom == c->target_domain && bdf == c->target_bdf) {
+            c->gpu = a; c->hg = true; return HSA_STATUS_INFO_BREAK;
+        }
+    }
+    return HSA_STATUS_SUCCESS;
 }
 static hsa_status_t fk(hsa_agent_t a, void* d) {
     auto* c=(Ctx*)d; hsa_device_type_t t;
@@ -51,8 +61,21 @@ int main(int argc, char** argv) {
     for (int sc = 0; sc < ns_c; ++sc) (void)hipMalloc(&dC[sc], bc);
     (void)hipFree(dB_tmp); (void)hipDeviceSynchronize();
 
-    // Load exact same kernel object via HSA
-    Ctx c; hsa_iterate_agents(fg, &c); hsa_iterate_agents(fk, &c);
+    // Match the HSA GPU agent to the current HIP device by PCI domain + BDF
+    int hip_dev = 0;
+    if (hipGetDevice(&hip_dev) != hipSuccess) { fprintf(stderr, "hipGetDevice failed\n"); return 1; }
+    hipDeviceProp_t prop{};
+    if (hipGetDeviceProperties(&prop, hip_dev) != hipSuccess) { fprintf(stderr, "hipGetDeviceProperties failed\n"); return 1; }
+    Ctx c;
+    c.target_domain = (uint32_t)prop.pciDomainID;
+    c.target_bdf = ((uint32_t)prop.pciBusID << 8) | ((uint32_t)prop.pciDeviceID << 3);
+    hsa_iterate_agents(fg, &c);
+    hsa_iterate_agents(fk, &c);
+    if (!c.hg || !c.hk) {
+        fprintf(stderr, "Failed to match HSA agent to HIP device %d (%04x:%02x:%02x.0) or kernarg pool\n",
+                hip_dev, prop.pciDomainID, prop.pciBusID, prop.pciDeviceID);
+        return 1;
+    }
     std::ifstream ifs(argv[1], std::ios::binary);
     std::vector<char> bin((std::istreambuf_iterator<char>(ifs)), {});
     hsa_code_object_reader_t rdr; HSA_CK(hsa_code_object_reader_create_from_memory(bin.data(), bin.size(), &rdr));

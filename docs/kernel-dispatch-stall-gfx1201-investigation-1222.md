@@ -46,17 +46,17 @@ Controlled experiments isolating **iteration count (200 vs. 1000)**, **timing lo
    - True **`WMMA_Util` remains constant (91.6% → 91.4%)**, proving zero kernel-side stall degradation over long runs.
 
 3. **Direct Cross-Arch & Bare-Metal Proof (§8):**
-   - The exact same [`stall_repro.hip`](../scripts/dispatch-stall/stall_repro.hip) binary hits **266.3 µs (Docker)** and **265.6 µs (bare metal)** on RX 9070 XT (`gfx1201`) vs. **0.0 µs on AMD Instinct MI308X (`gfx942`)** — ruling out containerization and confirming the stall is specific to MES-scheduled queues, not CDNA3 legacy HWS runlists.
+   - The exact same [`stall_repro.hip`](../scripts/dispatch-stall/stall_repro.hip) binary hits **265.6 µs (Docker)** and **265.6 µs (bare metal)** on RX 9070 XT (`gfx1201`) vs. **0.0 µs on AMD Instinct MI308X (`gfx942`)** — ruling out containerization and consistent with the stall being specific to MES-scheduled queues rather than CDNA3 legacy HWS runlists.
 
-4. **Driver Root Cause & Proactive `gfx1250` Impact (§5–§6):**
-   - **Per-queue, per-dispatch 1 ms MES gang quantum:** Isolated as **100% per-queue** (`S1 gap_max = 2.4 µs`), **per-dispatch** (600 + 600 µs = 0/31 stalls), triggered by the hardcoded `KFD_MES_GANG_QUANTUM = 10000` (1.0 ms) in `ROCm/amdgpu@f818e1c3fa05` (`kfd_device_queue_manager.c:add_queue_mes()`), and exposed by `fence = AGENT/SYSTEM` (HIP/CLR default, even under `AMD_OPT_FLUSH=1`) or `completion_signal != 0` (`rocprofv3`, which shifts the stall from P+2 → P+1).
-   - **CDNA5 (`gfx1250`) shares the exact same path:** `gfx1250` (`mes_v12_1`) is the first data-center CDNA GPU to enable MES and calls the same `add_queue_mes()` path, making the upstream fix relevant beyond RDNA4.
+4. **Leading Driver Hypothesis & Proactive `gfx1250` Driver Audit (§5–§6):**
+   - **Per-queue, per-dispatch ~1 ms threshold (leading hypothesis: MES gang quantum):** Isolated as **100% per-queue** (`S1 gap_max = 2.4 µs`), **per-dispatch** (600 + 600 µs = 0/31 stalls), and exposed by `fence = AGENT/SYSTEM` (HIP/CLR default, even under `AMD_OPT_FLUSH=1`) or `completion_signal != 0` (`rocprofv3`, which shifts the stall from P+2 → P+1). The leading driver hypothesis (pending host-patched confirmation in §6.2) is the hardcoded `KFD_MES_GANG_QUANTUM = 10000` (1.0 ms) in `ROCm/amdgpu@f818e1c3fa05` (`kfd_device_queue_manager.c:add_queue_mes()`).
+   - **CDNA5 (`gfx1250`) shares the same driver path in code:** `gfx1250` (`mes_v12_1`) is the first data-center CDNA GPU to enable MES and calls the same `add_queue_mes()` path in `ROCm/amdgpu` (silicon behavior on `gfx1250` itself is unmeasured here), making host-side verification relevant beyond RDNA4.
 
 5. **Practical Decision Rule — Today vs. Upstream Fix (§7, §9):**
    - **Single-kernel `WMMA_Util` benchmarking:** use `per-iter-sync` (90–93% true util; `iters=200 → 1000` thermal soak is only -0.4% to -1.3%).
-   - **Production HIP pipelines:** keep launches < 1.0 ms (8× 1024×8192²: 0 stalls, -515 µs faster than 4× 1.24 ms chunks) or overlap 2 independent non-blocking streams (4.262 vs. 4.457 ms, **63–72%** recovered, 54.4 µs fork/join hidden).
-   - **Low-level queued benchmarks:** raw HSA AQL `fence=NONE, sig=0` (4.161 ms / 264.21 TFLOPS, +0.9% vs. `per-iter-sync`) or `bar=0` + in-kernel atomic ordering (265.1 → 2.4–3.4 µs, **-99%**).
-   - **Permanent upstream fix:** MES firmware skip-yield when uncontended (ideal root fix) + `amdgpu.mes_gang_quantum_us` patch ([`amdgpu-mes-gang-quantum.patch`](../scripts/dispatch-stall/amdgpu-mes-gang-quantum.patch)) for headless/`gfx1250` + `ROCm/rocm-systems` (`CLR` `fence=NONE` / `ROCR` quantum hint / `rocprofv3` signal handling).
+   - **Production HIP pipelines:** keep launches < 1.0 ms (8× 1024×8192²: 0.557 ms/chunk amortized, 4.459 ms total — -515 µs faster than 4× 2048×8192² at 1.244 ms/chunk amortized) or overlap 2 independent non-blocking streams (4.262 vs. 4.457 ms, **63–72%** recovered, 54.4 µs fork/join hidden).
+   - **Low-level queued benchmarks:** raw HSA AQL `fence=NONE, sig=0` (4.143 ms / 265.38 TFLOPS, +0.8% vs. `per-iter-sync`) or `bar=0` + in-kernel atomic ordering (264.4 → 3.3–3.8 µs, **-99%**).
+   - **Permanent upstream fix:** MES firmware skip-yield when uncontended (ideal root fix if MES quantum expiry is confirmed) + candidate `amdgpu.mes_gang_quantum_us` patch ([`amdgpu-mes-gang-quantum.patch`](../scripts/dispatch-stall/amdgpu-mes-gang-quantum.patch)) for host verification / headless & `gfx1250` + `ROCm/rocm-systems` (`CLR` `fence=NONE` / `ROCR` quantum hint / `rocprofv3` signal handling).
 
 ![RX 9070 XT gfx1201 Post-Dispatch Idle Stall Summary](../logs/9070xt-1222-dispatch-stall/gfx1201-dispatch-stall-summary.svg)
 
@@ -149,7 +149,7 @@ To narrow the stall down from PyTorch/HIP all the way to the `amdgpu` driver / M
 |---|---|---|
 | **Two independent non-blocking streams** ([`gap_diag.hip`](../scripts/dispatch-stall/gap_diag.hip), [`2_hip_multistream_and_cumulative.log`](../logs/9070xt-1222-dispatch-stall/2_hip_multistream_and_cumulative.log): S0 2000 µs × 10, S1 500 µs × 30, 16 blocks each) | S1 `gap_p50 = 2.2 µs`, **`gap_max = 2.4 µs`** across all 30 launches | **Rules out GPU-wide stalls** (SMU, RLC, GFXOFF, global preemption). The stall is **100% per-queue / per-HQD**. |
 | **HIP Eager vs. HIP Graph vs. High-Priority Stream** ([`gap_raw_aql.hip`](../scripts/dispatch-stall/gap_raw_aql.hip), [`2_hip_multistream_and_cumulative.log`](../logs/9070xt-1222-dispatch-stall/2_hip_multistream_and_cumulative.log): 1 block LPPP, L=1500 µs) | P+2 gap = **268.4 µs** (Eager) / **264.8 µs** (Graph) / **266.3 µs** (High-Prio) | **Rules out** host launch latency, stream priority, and eager vs. graph dispatch. |
-| **HSA Queue Priority** ([`test_hsa_prio.cpp`](../scripts/dispatch-stall/test_hsa_prio.cpp), [`3_hsa_aql_direct_and_priority.log`](../logs/9070xt-1222-dispatch-stall/3_hsa_aql_direct_and_priority.log): LOW / NORMAL / HIGH on raw AQL, L=1500 µs) | P+2 gap = **267.8 µs** (LOW) / **267.1 µs** (NORMAL) / **268.6 µs** (HIGH) | **Rules out** queue priority as a bypass for the MES 1 ms gang quantum. |
+| **HSA Queue Priority** ([`test_hsa_prio.cpp`](../scripts/dispatch-stall/test_hsa_prio.cpp), [`3_hsa_aql_direct_and_priority.log`](../logs/9070xt-1222-dispatch-stall/3_hsa_aql_direct_and_priority.log): LOW / NORMAL / HIGH on raw AQL, L=1500 µs) | P+2 gap = **263.8 µs** (LOW) / **266.2 µs** (NORMAL) / **268.4 µs** (HIGH) | **Rules out** queue priority as a bypass for the ~1 ms stall threshold. |
 | **Env knobs** (`HIP_FORCE_DEV_KERNARG=0`, `AMD_DIRECT_DISPATCH=0`, `HSA_ENABLE_SDMA=0`, `GPU_MAX_HW_QUEUES=1`) | P+2 gap remains **262.0 – 270.9 µs** in all cases | **Rules out** CLR kernarg/direct-dispatch/SDMA/queue-count settings. |
 | **Cumulative vs. Per-Dispatch** ([`gap_cumulative.hip`](../scripts/dispatch-stall/gap_cumulative.hip), [`2_hip_multistream_and_cumulative.log`](../logs/9070xt-1222-dispatch-stall/2_hip_multistream_and_cumulative.log): 600 µs + 600 µs + P1 + P2, cumulative 1.2 ms) | `gaps = [3.9, 11.8, 11.8, 4.0 µs]` (**0/31** stalls > 100 µs) | Proves the ~1.05 ms timer is **per-dispatch** (resets between dispatches < 1.0 ms). |
 | **Stall window absorption** ([`gap_cumulative.hip`](../scripts/dispatch-stall/gap_cumulative.hip), [`2_hip_multistream_and_cumulative.log`](../logs/9070xt-1222-dispatch-stall/2_hip_multistream_and_cumulative.log): 1500 µs + 500 µs + P1 + P2) | `gaps = [3.7, 17.0, 3.1, 3.8 µs]` (**no 265 µs gap**) | Confirms `ROCm/rocm-systems#13775`: unprofiled, a ≥ 300 µs kernel at +1 overlaps the ~265 µs window when `sig=0`. |
@@ -160,11 +160,11 @@ Writing 48 `hsa_kernel_dispatch_packet_t` (LPPP × 12) directly into an HSA AQL 
 
 | Raw HSA AQL Mode | L `dur_p50` | P+1 `gap_before` | P+2 `gap_before` | P+3 `gap_before` | Interpretation |
 |---|---:|---:|---:|---:|---|
-| L = 900 µs, `bar=1`, `fence=SYS`, `sig=0` | 900.1 µs | 12.5 µs | **4.4 µs** | 4.4 µs | Below 1.05 ms cutoff → no stall |
-| L = 1500 µs, `bar=1`, `fence=SYS`, `sig=0` | 1500.1 µs | 17.4 µs | **265.1 µs** | 4.1 µs | **Reproduces exact stall below HIP/CLR** |
-| L = 1500 µs, `bar=1`, `fence=NONE`, `sig=0` | 1500.1 µs | 15.9 µs | **266.2 µs** | 2.7 µs | **Not a cache flush / fence** (`fence=NONE` identical) |
+| L = 900 µs, `bar=1`, `fence=SYS`, `sig=0` | 900.1 µs | 12.6 µs | **4.4 µs** | 4.4 µs | Below 1.05 ms cutoff → no stall |
+| L = 1500 µs, `bar=1`, `fence=SYS`, `sig=0` | 1500.1 µs | 17.4 µs | **264.4 µs** | 4.2 µs | **Reproduces exact stall below HIP/CLR** |
+| L = 1500 µs, `bar=1`, `fence=NONE`, `sig=0` | 1500.1 µs | 15.9 µs | **266.4 µs** | 2.7 µs | **Not a cache flush / fence** (`fence=NONE` identical) |
 | L = 1500 µs, `bar=0`, `fence=NONE`, `sig=0` | 1500.1 µs | -1498.7 µs *(overlap)* | **1.4 µs** | 1.4 µs | Concurrent wave launch (no barrier boundary) |
-| L = 1500 µs, `bar=1`, `fence=SYS`, **`sig=1`** | 1500.1 µs | **282.8 µs** | 5.7 µs | 5.6 µs | **Explains `rocprofv3` shift:** attaching `completion_signal` moves the stall from P+2 to P+1 |
+| L = 1500 µs, `bar=1`, `fence=SYS`, **`sig=1`** | 1500.1 µs | **281.7 µs** | 5.7 µs | 5.7 µs | **Explains `rocprofv3` shift:** attaching `completion_signal` moves the stall from P+2 to P+1 |
 
 ### 5.3 8192³ FP8 GEMM: `kernel_dur` vs. `gap_to_next` & AQL Fence/Signal Matrix
 
@@ -177,26 +177,26 @@ Dispatching the exact unmodified `fp8_gemm_bpreshuf_scaled<128,256,128,2,4,8,tru
 
 | Dispatch Mode (8192 × 8192 × 8192, 200 iters) | Mean Latency | Throughput | Delta vs. `per-iter-sync` |
 |---|---:|---:|---:|
-| **1. HIP `per-iter-sync`** *(reference)* | **4.124 ms** | **266.64 TFLOPS** | 0 µs |
-| **2. HIP `back-to-back`** *(default CLR)* | 4.363 ms | 251.98 TFLOPS | **+239 µs (stalled)** |
-| **3. Raw HSA AQL `b2b` `bar=1, fence=NONE, sig=0`** | **4.161 ms** | **264.21 TFLOPS** | **+37 µs (+0.9% — ZERO stall!)** |
-| **4a. Raw HSA AQL `b2b` `bar=1, fence=AGENT, sig=0`** | 4.399 ms | 249.95 TFLOPS | **+275 µs (stalled)** |
-| **4b. Raw HSA AQL `b2b` `bar=1, fence=SYSTEM, sig=0`** | 4.405 ms | 249.60 TFLOPS | **+281 µs (stalled)** |
-| **5. Raw HSA AQL `b2b` `bar=0, fence=NONE, sig=0`** *(8 C slots)* | **4.195 ms** | **262.07 TFLOPS** | **+71 µs (+1.7% — no stall)** |
-| **6. Raw HSA AQL `b2b` `bar=1, fence=SYSTEM, sig=1`** | 4.436 ms | 247.88 TFLOPS | **+312 µs (stalled)** |
-| **7. Raw HSA AQL `b2b` `bar=1, fence=NONE, sig=1`** | 4.437 ms | 247.80 TFLOPS | **+313 µs (stalled)** |
+| **1. HIP `per-iter-sync`** *(reference)* | **4.109 ms** | **267.61 TFLOPS** | 0 µs |
+| **2. HIP `back-to-back`** *(default CLR)* | 4.355 ms | 252.49 TFLOPS | **+246 µs (stalled)** |
+| **3. Raw HSA AQL `b2b` `bar=1, fence=NONE, sig=0`** | **4.143 ms** | **265.38 TFLOPS** | **+34 µs (+0.8% — ZERO stall!)** |
+| **4a. Raw HSA AQL `b2b` `bar=1, fence=AGENT, sig=0`** | 4.395 ms | 250.16 TFLOPS | **+286 µs (stalled)** |
+| **4b. Raw HSA AQL `b2b` `bar=1, fence=SYSTEM, sig=0`** | 4.392 ms | 250.34 TFLOPS | **+283 µs (stalled)** |
+| **5. Raw HSA AQL `b2b` `bar=0, fence=NONE, sig=0`** *(8 C slots)* | **4.186 ms** | **262.64 TFLOPS** | **+77 µs (+1.9% — no stall)** |
+| **6. Raw HSA AQL `b2b` `bar=1, fence=SYSTEM, sig=1`** | 4.422 ms | 248.64 TFLOPS | **+313 µs (stalled)** |
+| **7. Raw HSA AQL `b2b` `bar=1, fence=NONE, sig=1`** | 4.440 ms | 247.63 TFLOPS | **+331 µs (stalled)** |
 
-- **Key mechanism:** Both **`fence != NONE`** (`AGENT` or `SYSTEM`, which HIP/CLR emits on every launch — even with `AMD_OPT_FLUSH=1`, which only lowers `SYSTEM → AGENT`) and **`completion_signal != 0`** (which `rocprofv3` attaches) expose the full +239–313 µs stall between back-to-back > 1 ms GEMMs.
-- **With `fence=NONE, sig=0` (`bar=1`), back-to-back 8192³ runs at 4.161 ms (264.21 TFLOPS, within 0.9% of `per-iter-sync` and 202 µs faster than HIP `back-to-back`) on unpatched `amdgpu`!**
-- Likewise, on strictly sequential L = 1500 µs → P+1 → P+2 → P+3, replacing `AQL bar=1` with **`bar=0` + in-kernel atomic flag ordering** ([`test_bar_and.cpp`](../scripts/dispatch-stall/test_bar_and.cpp) + [`raw_bar_kernels.hip`](../scripts/dispatch-stall/raw_bar_kernels.hip), [`4_hsa_aql_bar0_atomic.log`](../logs/9070xt-1222-dispatch-stall/4_hsa_aql_bar0_atomic.log)) eliminates 99% of the stall (P+1: 3.4 µs, P+2: 2.4 µs, P+3: 2.6 µs vs. 265.1 µs).
+- **Key mechanism:** Both **`fence != NONE`** (`AGENT` or `SYSTEM`, which HIP/CLR emits on every launch — even with `AMD_OPT_FLUSH=1`, which only lowers `SYSTEM → AGENT`) and **`completion_signal != 0`** (which `rocprofv3` attaches) expose the full +246–331 µs stall between back-to-back > 1 ms GEMMs.
+- **With `fence=NONE, sig=0` (`bar=1`), back-to-back 8192³ runs at 4.143 ms (265.38 TFLOPS, within 0.8% of `per-iter-sync` and 212 µs faster than HIP `back-to-back`) on unpatched `amdgpu`!**
+- Likewise, on strictly sequential L = 1500 µs → P+1 → P+2 → P+3, replacing `AQL bar=1` with **`bar=0` + in-kernel atomic flag ordering** ([`test_bar_and.cpp`](../scripts/dispatch-stall/test_bar_and.cpp) + [`raw_bar_kernels.hip`](../scripts/dispatch-stall/raw_bar_kernels.hip), [`4_hsa_aql_bar0_atomic.log`](../logs/9070xt-1222-dispatch-stall/4_hsa_aql_bar0_atomic.log)) eliminates 99% of the stall (P+1: 3.8 µs, P+2: 3.5 µs, P+3: 3.3 µs vs. 264.4 µs).
 
 ---
 
 ## 6. `amdgpu` Kernel Driver Source Audit & Proposed Kernel Fix
 
-### 6.1 Root Cause in `ROCm/amdgpu` (MES 1 ms Gang Quantum — `gfx1201` & `gfx1250` Source of Truth)
+### 6.1 Leading Driver Hypothesis in `ROCm/amdgpu` (MES 1 ms Gang Quantum — `gfx1201` & `gfx1250` Source of Truth)
 
-Auditing `drivers/gpu/drm/amd/` in **`ROCm/amdgpu`** at commit [`f818e1c3fa05`](https://github.com/ROCm/amdgpu/commit/f818e1c3fa05eb652ece8680f63a5eae22daadba) (`f818e1c3fa05eb652ece8680f63a5eae22daadba`) shows why this stall occurs on **`gfx1201` (RDNA4)** — and why **`gfx1250` (CDNA5 / MI450)** shares the exact same driver path — while **`gfx942` (MI300X) / `gfx950` (MI355X)** do not:
+Auditing `drivers/gpu/drm/amd/` in **`ROCm/amdgpu`** at commit [`f818e1c3fa05`](https://github.com/ROCm/amdgpu/commit/f818e1c3fa05eb652ece8680f63a5eae22daadba) (`f818e1c3fa05eb652ece8680f63a5eae22daadba`) points to the leading driver-level hypothesis (pending patched-host confirmation in §6.2) for why this ~1.05 ms threshold appears on **`gfx1201` (RDNA4)** — and shows that **`gfx1250` (CDNA5 / MI450)** shares the same `add_queue_mes()` driver code path (unmeasured on `gfx1250` silicon here) — whereas **`gfx942` (MI300X) / `gfx950` (MI355X)** do not:
 
 - `cp_hqd_quantum` in `kfd_mqd_manager_v12.c:164-166` is identical across all AMD generations (`vi`, `v9`, `v10`, `v11`, `v12`, `v12_1`).
 - **What is unique to MES-scheduled GPUs (`gfx11` / `gfx12` — `gfx1201` & `gfx1250`)** is `add_queue_mes()` in `kfd_device_queue_manager.c`, which **hardcodes a 1 ms MES gang quantum** with no module parameter to tune it (CDNA3/CDNA4 `gfx942`/`gfx950` use legacy HWS runlists and never call `add_queue_mes()`).
@@ -221,7 +221,7 @@ queue_input.gang_quantum    = KFD_MES_GANG_QUANTUM;     /* Equivalent to 1ms */
 
 (`drivers/gpu/drm/amd/amdgpu/mes_userqueue.c` sets the same hardcoded `process_quantum = 100000; gang_quantum = 10000;` for DRM userqueues.)
 
-When a single compute dispatch runs ≥ 1.0 ms, the queue's **1 ms `gang_quantum`** expires before the dispatch finishes. At the next AQL barrier / fence / completion-signal boundary, MES performs a ~260–285 µs HQD yield / reschedule cycle even when no other process is contending for the GPU. On **`gfx1250`**, unless `mes_v12_1` firmware skips this yield when only one gang is active, it inherits the same 1 ms gang-quantum path.
+**Leading hypothesis (pending §6.2 host-patched verification):** When a single compute dispatch runs ≥ 1.0 ms, the queue's **1 ms `gang_quantum`** may expire before the dispatch finishes, causing MES to perform a ~260–285 µs HQD yield / reschedule cycle at the next AQL barrier / fence / completion-signal boundary even when no other process is contending for the GPU. (An alternative possibility — a hardcoded 1 ms timer inside `CP_MEC1` / MES firmware — is explicitly tested by the falsification check in §6.2.) On **`gfx1250`**, because it calls the same `add_queue_mes()` driver path, it would inherit this behavior unless `mes_v12_1` firmware skips uncontended yields (silicon behavior on `gfx1250` has not been measured here).
 
 ### 6.2 Proposed `amdgpu` Kernel Driver Patch (Host Kernel)
 
@@ -290,12 +290,12 @@ Until the `amdgpu` kernel patch / [`ROCm/rocm-systems#13775`](https://github.com
 
 Live verification on 8192 × 8192 × 8192 FP8 GEMM ([`gemm_sub1ms_mitigation.hip`](../scripts/dispatch-stall/gemm_sub1ms_mitigation.hip), 100 back-to-back iters, 2 rotating slots; archived in [`6_gemm_8192_mitigations_and_trace.log`](../logs/9070xt-1222-dispatch-stall/6_gemm_8192_mitigations_and_trace.log)):
 
-| 8192 × 8192 × 8192 Launch Strategy | Chunk Duration | Total Mean Latency | Effective TFLOPS | Stalls Triggered |
+| 8192 × 8192 × 8192 Launch Strategy | Amortized Time / Chunk (incl. gaps) | Total Mean Latency | Effective TFLOPS | Observed Impact |
 |---|---:|---:|---:|---|
-| 1× 8192×8192×8192 (`per-iter-sync`, ref) | 4.149 ms | 4.149 ms | 265.01 TFLOPS | Excluded from `[s, e]` |
-| 1× 8192×8192×8192 (`back-to-back`) | 4.438 ms | 4.438 ms | 247.76 TFLOPS | **1 stall (+289 µs)** |
-| 4× 2048×8192×8192 (`back-to-back`) | 1.244 ms *(> 1.05 ms!)* | 4.974 ms | 221.04 TFLOPS | **4 stalls (+825 µs)** |
-| **8× 1024×8192×8192 (`back-to-back`)** | **0.557 ms** *(< 1.00 ms!)* | **4.459 ms** | **246.60 TFLOPS** | **0 stalls (-515 µs faster than 4×, parity with 1× b2b)** |
+| 1× 8192×8192×8192 (`per-iter-sync`, ref) | 4.149 ms | 4.149 ms | 265.01 TFLOPS | Inter-dispatch gap excluded from `[s, e]` |
+| 1× 8192×8192×8192 (`back-to-back`) | 4.438 ms | 4.438 ms | 247.76 TFLOPS | **+289 µs/iter vs. `per-iter-sync`** |
+| 4× 2048×8192×8192 (`back-to-back`) | 1.244 ms *(> 1.05 ms)* | 4.974 ms | 221.04 TFLOPS | **+825 µs vs. ref (+536 µs vs. 1× b2b)** — chunks exceed the ~1.05 ms threshold |
+| **8× 1024×8192×8192 (`back-to-back`)** | **0.557 ms** *(< 1.00 ms)* | **4.459 ms** | **246.60 TFLOPS** | **-515 µs faster than 4× (near parity with 1× b2b)** — chunks stay below 1.0 ms |
 | **1× 8192³ on 2 independent streams** ([`fork_join_bench.hip`](../scripts/dispatch-stall/fork_join_bench.hip)) | 4.262 ms | **4.262 ms** | **257.97 TFLOPS** | **Recovers 72% (-195 µs vs. 4.457 ms 1-stream b2b)** — Stream 1 keeps CUs busy while Stream 0's HQD yields |
 
 ---
@@ -304,11 +304,11 @@ Live verification on 8192 × 8192 × 8192 FP8 GEMM ([`gemm_sub1ms_mitigation.hip
 
 - **[`ROCm/rocm-systems#13775`](https://github.com/ROCm/rocm-systems/issues/13775)** *(Open)* — `gfx1201: ~260 µs idle after dispatches ≥ 1 ms` (confirmed on R9700 / ROCm 7.2.4 and our RX 9070 XT / ROCm 10.2.0).
 - **[`ROCm/amdgpu#248`](https://github.com/ROCm/amdgpu/issues/248)** *(Open)* — periodic GPU-side stalls on `gfx1201` inside queued `hipGraphLaunch`.
-- **Platform Scope (`gfx942` / `gfx950`):** No matching ≥ 1 ms dispatch-stall issues exist across `ROCm/*`, `ROCm/FlyDSL`, `ROCm/aiter`, `vllm-project/vllm`, or `sgl-project/sglang` — and running the exact same [`stall_repro.hip`](../scripts/dispatch-stall/stall_repro.hip) binary on **AMD Instinct MI308X (`gfx942`)** confirms **zero stall (0.0 µs)** at L = 1500 µs, directly validating that the stall is specific to MES-scheduled queues (`KFD_MES_GANG_QUANTUM = 1 ms`) rather than legacy HWS runlists (sanitized log: [`1_stall_repro_gfx1201_vs_gfx942.log`](../logs/9070xt-1222-dispatch-stall/1_stall_repro_gfx1201_vs_gfx942.log)):
+- **Platform Scope (`gfx942` / `gfx950`):** No matching ≥ 1 ms dispatch-stall issues exist across `ROCm/*`, `ROCm/FlyDSL`, `ROCm/aiter`, `vllm-project/vllm`, or `sgl-project/sglang` — and running the exact same [`stall_repro.hip`](../scripts/dispatch-stall/stall_repro.hip) binary on **AMD Instinct MI308X (`gfx942`)** confirms **zero stall (0.0 µs)** at L = 1500 µs, consistent with the stall being specific to MES-scheduled queues (leading hypothesis: `KFD_MES_GANG_QUANTUM = 1 ms`, pending host-patched confirmation) rather than legacy HWS runlists (sanitized log: [`1_stall_repro_gfx1201_vs_gfx942.log`](../logs/9070xt-1222-dispatch-stall/1_stall_repro_gfx1201_vs_gfx942.log)):
 
 | GPU (Arch · Scheduler) | L = 900 µs (P+1 / P+2 gap) | L = 1500 µs (P+1 / P+2 gap) | Verdict |
 |---|---:|---:|---|
-| **RX 9070 XT (`gfx1201` · MES 1 ms gang quantum, Docker)** | 11.4 µs / 3.8 µs | 16.2 µs / **266.3 µs** | **STALL_PRESENT** |
+| **RX 9070 XT (`gfx1201` · MES 1 ms gang quantum, Docker)** | 11.4 µs / 3.8 µs | 16.2 µs / **265.6 µs** | **STALL_PRESENT** |
 | **RX 9070 XT (`gfx1201` · MES 1 ms gang quantum, Bare Metal)** | 11.4 µs / 3.9 µs | 16.2 µs / **265.6 µs** | **STALL_PRESENT** |
 | **MI308X (`gfx942` · legacy HWS runlist, no MES)** *(2 runs)* | 0.0 µs / 0.0 µs | 0.0 µs / **0.0 µs** | **OK (Zero stall)** |
 
@@ -362,9 +362,9 @@ When the upstream `amdgpu` / MES fix is not yet available on the host, choose th
 | Use Case | Userspace Workaround | Verified RX 9070 XT Result (8192³ / L=1500 µs) | Trade-Off |
 |---|---|---|---|
 | **Single-kernel benchmarking & `WMMA_Util`** | Use **`per-iter-sync`** timing (as in [`gemm_gap_check.hip`](../scripts/dispatch-stall/gemm_gap_check.hip) and PR #8's [`flydsl_fp8_gemm_gfx1201.py`](https://github.com/sammysun0711/rdna4-rocm-playbook/pull/8)). | 4.060 ms (270.8 T, 91.7% util) FlyDSL; 4.126 ms (266.5 T, 88.7% util) HIP | Excludes inter-dispatch stall; does not remove it from real queued pipelines. |
-| **Production HIP / PyTorch / vLLM kernels** | **Sub-1 ms launch chunking** (split M/N/K or column groups so each kernel runs < 1.0 ms). | 8× 1024×8192×8192 (`0.557 ms/chunk`): **4.459 ms (246.6 T, 0 stalls)** vs. 4.974 ms (4× `1.244 ms/chunk`) | Slightly more launch/tail overhead; avoids multi-stall collapse on > 1 ms chunks. |
+| **Production HIP / PyTorch / vLLM kernels** | **Sub-1 ms launch chunking** (split M/N/K or column groups so each kernel runs < 1.0 ms). | 8× 1024×8192×8192 (0.557 ms/chunk amortized): **4.459 ms (246.6 T, -515 µs faster than 4×)** vs. 4.974 ms (4× at 1.244 ms/chunk amortized) | Slightly more launch/tail overhead; avoids multi-stall collapse on > 1 ms chunks. |
 | **Independent batches / multi-request serving** | **2 independent non-blocking streams** (no cross-stream `hipStreamWaitEvent` between them). | 4.262 ms (258.0 T), recovering **72% (-195 µs)** of the 1-stream stall | Requires independent buffers; mild L2/L3 sharing on stream tails. |
-| **Custom HSA / low-level queued benchmarks** | **Raw HSA AQL with `fence=NONE, sig=0`** (independent rotating slots) or **`bar=0` + in-kernel atomic flag** (dependent kernels). | 8192³ b2b: **4.161 ms (264.2 T, +0.9% vs. `per-iter-sync`)**; L=1500 µs sequential: **265.1 → 2.4–3.4 µs (-99%)** | Bypasses HIP/CLR; requires explicit coherence management. |
+| **Custom HSA / low-level queued benchmarks** | **Raw HSA AQL with `fence=NONE, sig=0`** (independent rotating slots) or **`bar=0` + in-kernel atomic flag** (dependent kernels). | 8192³ b2b: **4.143 ms (265.4 T, +0.8% vs. `per-iter-sync`)**; L=1500 µs sequential: **264.4 → 3.3–3.8 µs (-99%)** | Bypasses HIP/CLR; requires explicit coherence management. |
 
 #### 2-Stream Fork/Join Overhead Validation (8192 × 8192 × 8192, 100 launches, 2 rotating slots)
 To verify whether `hipStream` fork/join (`hipEventRecord` + `hipStreamWaitEvent` on `main → s0/s1 → main`) erodes the 2-stream gain, we measured both standalone empty fork/join and three fork/join granularities on 8192³ FP8 GEMM ([`fork_join_bench.hip`](../scripts/dispatch-stall/fork_join_bench.hip), archived in [`6_gemm_8192_mitigations_and_trace.log`](../logs/9070xt-1222-dispatch-stall/6_gemm_8192_mitigations_and_trace.log)):

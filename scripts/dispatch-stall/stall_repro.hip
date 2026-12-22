@@ -63,7 +63,7 @@ int main() {
         }
         printf("L=%4d us | P+1 gap=%6.1f us | P+2 gap=%6.1f us | %s\n",
                du, med(gp1), med(gp2),
-               (du > 1000 && (med(gp1) > 50.0 || med(gp2) > 50.0)) ? "STALL_PRESENT" : "OK");
+               (med(gp1) > 50.0 || med(gp2) > 50.0) ? "STALL_PRESENT" : "OK");
     }
     (void)hipFree(d_ts);
     return 0;

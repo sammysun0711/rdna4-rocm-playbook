@@ -61,8 +61,9 @@ int main(int argc, char** argv) {
     hsa_signal_t sig; HSA_CK(hsa_signal_create(1, 0, nullptr, &sig));
 
     // Mode 1: bar=0 + in-kernel atomic flag ordering (strictly sequential L -> P1 -> P2 -> P3, ZERO AQL barrier!)
+    // Reserve M kernel packets + 1 terminal SYSTEM-scope BARRIER_AND packet so host reads of ts are guaranteed visible.
     memset(ts, 0, 2*M*8); *flag = 0; hsa_signal_store_relaxed(sig, 1);
-    uint64_t bidx = hsa_queue_add_write_index_relaxed(q, M);
+    uint64_t bidx = hsa_queue_add_write_index_relaxed(q, M + 1);
     for (int i = 0; i < M; ++i) {
         uint64_t ticks = (i % 4 == 0) ? 150000ULL : 0ULL;
         struct Args { uint64_t ts_p; uint64_t dur; uint64_t wf; int wv; int pad1; uint64_t df; int dv; int pad2; };
@@ -73,14 +74,21 @@ int main(int argc, char** argv) {
         p->workgroup_size_x=32; p->workgroup_size_y=1; p->workgroup_size_z=1;
         p->grid_size_x=32; p->grid_size_y=1; p->grid_size_z=1;
         p->kernel_object = ko; p->kernarg_address = ka + i*64;
-        if (i == M - 1) p->completion_signal = sig;
         uint16_t hdr = (HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE)
                      | (0 << HSA_PACKET_HEADER_BARRIER)
                      | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
                      | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
         __atomic_store_n(&p->header, hdr, __ATOMIC_RELEASE);
     }
-    hsa_signal_store_screlease(q->doorbell_signal, bidx + M - 1);
+    auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + M) & (q->size - 1));
+    memset(bp, 0, sizeof(*bp));
+    bp->completion_signal = sig;
+    uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
+                  | (1 << HSA_PACKET_HEADER_BARRIER)
+                  | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                  | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+    __atomic_store_n(&bp->header, bhdr, __ATOMIC_RELEASE);
+    hsa_signal_store_screlease(q->doorbell_signal, bidx + M);
     hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
     printf("[bar=0 + in-kernel atomic ordering (strictly sequential L=1500us -> P1 -> P2 -> P3)]\n");
     const char* nm[] = {"L  ", "P+1", "P+2", "P+3"};

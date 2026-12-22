@@ -3,17 +3,18 @@ Subject: [PATCH] drm/amdgpu: expose MES gang/process quantum module parameters f
 
 Base commit: ROCm/amdgpu@f818e1c3fa05eb652ece8680f63a5eae22daadba
 
-On MES-scheduled GPUs (gfx11/gfx12, e.g. gfx1201 / RX 9070 XT / R9700 and
-gfx1250), kfd_device_queue_manager.c:add_queue_mes() hardcodes
-KFD_MES_GANG_QUANTUM to 10000 (1 ms in 100 ns units). Any compute kernel
-dispatch running >= ~1.05 ms expires the 1 ms gang quantum and incurs a
-~265-326 us per-queue post-dispatch idle stall at the next AQL fence or
-completion-signal boundary (ROCm/rocm-systems#13775).
+On MES-scheduled GPUs (gfx11/gfx12, e.g. gfx1201 / RX 9070 XT / R9700,
+and shared in code by gfx1250), kfd_device_queue_manager.c:add_queue_mes()
+hardcodes KFD_MES_GANG_QUANTUM to 10000 (1 ms in 100 ns units). On gfx1201,
+dispatches running >= ~1.05 ms incur a ~265-315 us per-queue post-dispatch
+idle stall at the next AQL fence or completion-signal boundary
+(ROCm/rocm-systems#13775); MES gang-quantum expiry is the leading driver
+hypothesis pending host-patched verification.
 
 Expose amdgpu.mes_gang_quantum_us (default 1000 us) and
 amdgpu.mes_process_quantum_us (default 10000 us, clamped >= gang_quantum)
-so dedicated compute hosts can raise the MES gang quantum (e.g.
-amdgpu.mes_gang_quantum_us=100000) and eliminate the >= 1.05 ms stall.
+so compute hosts can test raising the MES gang quantum (e.g.
+amdgpu.mes_gang_quantum_us=100000) to confirm and mitigate the >= 1.05 ms stall.
 
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h	2026-12-22 11:19:25.300528311 +0000
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h	2026-12-22 11:19:27.185494990 +0000

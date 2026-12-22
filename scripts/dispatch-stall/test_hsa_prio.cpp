@@ -69,7 +69,8 @@ int main(int argc, char** argv) {
         HSA_CK(hsa_amd_queue_set_priority(q, pr.pr));
         memset(ts, 0, 2*M*8); hsa_signal_store_relaxed(sig, 1);
         uint64_t ticks = 150000;
-        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, M);
+        // Reserve M kernel packets + 1 terminal SYSTEM-scope BARRIER_AND packet for host timestamp visibility
+        uint64_t bidx = hsa_queue_add_write_index_relaxed(q, M + 1);
         for (int i = 0; i < M; ++i) {
             bool is_l = (i % 4 == 0);
             uint8_t* k = ka + i*64; memset(k, 0, 64);
@@ -80,14 +81,21 @@ int main(int argc, char** argv) {
             p->workgroup_size_x = 32; p->workgroup_size_y = 1; p->workgroup_size_z = 1;
             p->grid_size_x = 32; p->grid_size_y = 1; p->grid_size_z = 1;
             p->kernel_object = is_l ? ko_spin : ko_probe; p->kernarg_address = k;
-            if (i == M - 1) p->completion_signal = sig;
             uint16_t hdr = (HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE)
                          | (1 << HSA_PACKET_HEADER_BARRIER)
                          | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
                          | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
             __atomic_store_n(&p->header, hdr, __ATOMIC_RELEASE);
         }
-        hsa_signal_store_screlease(q->doorbell_signal, bidx + M - 1);
+        auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + M) & (q->size - 1));
+        memset(bp, 0, sizeof(*bp));
+        bp->completion_signal = sig;
+        uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
+                      | (1 << HSA_PACKET_HEADER_BARRIER)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
+                      | (HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+        __atomic_store_n(&bp->header, bhdr, __ATOMIC_RELEASE);
+        hsa_signal_store_screlease(q->doorbell_signal, bidx + M);
         hsa_signal_wait_scacquire(sig, HSA_SIGNAL_CONDITION_EQ, 0, UINT64_MAX, HSA_WAIT_STATE_ACTIVE);
         std::vector<double> gp1, gp2;
         for (int g = 2; g < G; ++g) {
