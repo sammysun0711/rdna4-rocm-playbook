@@ -1,6 +1,7 @@
-### test_bar_and (bar=0 + in-kernel atomic flag ordering, strictly sequential L=1500 us -> P+1 -> P+2 -> P+3)
+### test_bar_and (ROCR_VISIBLE_DEVICES=0, 1-block co-resident bar=0 + atomic diagnostic)
+HSA GPU agent: gfx1201 (0000:03:00.0)
 [bar=0 + in-kernel atomic ordering (strictly sequential L=1500us -> P1 -> P2 -> P3)]
-  L  : dur_p50= 1500.1 us | gap_before_p50=    4.0 us
-  P+1: dur_p50=    0.1 us | gap_before_p50=    3.2 us
-  P+2: dur_p50=    0.1 us | gap_before_p50=    3.4 us
-  P+3: dur_p50=    0.1 us | gap_before_p50=    3.4 us
+  L  : dur_p50= 1500.0 us | gap_before_p50=    3.5 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=    4.2 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    3.3 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    3.8 us

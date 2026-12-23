@@ -6,15 +6,16 @@ Standalone HIP and raw-HSA AQL reproducers for diagnosing and mitigating the `~2
 
 | File | Purpose | Typical RX 9070 XT Result |
 |---|---|---|
-| `stall_repro.hip` | Minimal pure-HIP `wall_clock64()` `LPPP` reproducer (`L = 900 µs` vs. `1500 µs`, printing actual measured `L`); works apples-to-apples on `gfx1201` and `gfx942` (MI300X/MI308X) | **RX 9070 XT (`gfx1201`):** `3.8 µs` (`900.1 µs`) → **`266.9 µs`** (`1500.1 µs`, `STALL_PRESENT`) · **MI308X (`gfx942`):** **`0.0 µs`** (`OK`, plus `.pftrace`) |
-| `gap_diag.hip` | `LLLL` duration sweep + `LPPP` + 2 independent non-blocking streams (`S0`: `2000 µs` vs. `S1`: `500 µs`) | `S1` `gap_p50 = 2.2 µs`, **`gap_max = 2.4 µs`** *(note: short `< 1 ms` dispatches on a 2nd stream/process also suppress the stall on `S0`; always verify on an idle GPU)* |
-| `gap_raw_aql.hip` | 1-block HIP Eager vs. HIP Graph vs. High-Priority NonBlocking Stream + env-knob isolation | `P+2 gap = 264.8 – 268.4 µs` across all modes and env knobs |
-| `gap_cumulative.hip` | Back-to-back spin sweep (Test A/B) + `(600 + 600 µs + P1 + P2) × 8` (Test C) + `(1500 + 500 µs + P1 + P2) × 8` (Test D) | Test C: **`0/7`** probe stalls (`10.8 µs`); Test D: **`0/7`** probe stalls (`2.5–5.6 µs`) |
-| `raw_kernels.hip` + `gap_hsa_direct.cpp` | Raw HSA AQL direct ring packets (zero HIP/CLR, single doorbell): `bar=0/1`, `fence=NONE/SYS`, `sig=0/1` | `bar=1, sig=0`: **`269.7 µs`** on `P+2`; `bar=1, sig=1`: **`287.5 µs`** on `P+1` (explains `rocprofv3` shift) |
-| `test_hsa_prio.cpp` | Raw HSA AQL queue priority sweep (`HSA_AMD_QUEUE_PRIORITY_LOW` / `NORMAL` / `HIGH`) | `270.9 / 265.6 / 265.1 µs` (priority does not bypass the `~1 ms` stall threshold) |
-| `raw_bar_kernels.hip` + `test_bar_and.cpp` | 1-block co-resident diagnostic (`L = 1500 µs → P+1 → P+2 → P+3`) with `bar=0` + in-kernel atomic flag ordering *(timer starts after flag wait)* | **`3.2 – 3.4 µs`** (`-99%` gap vs. `bar=1` in 1-block diagnostic) |
+| `stall_repro.hip` | Minimal pure-HIP `wall_clock64()` `LPPP` reproducer (default `900 / 1500 µs` or custom CLI duration sweep; prints `actual L`, `P+1 dur/gap`, `P+2 gap`, `grp`) | **RX 9070 XT (`gfx1201`):** `3.8 µs` (`900.1 µs`) → **`266.2 µs`** (`1500.0 µs`, `STALL_PRESENT`; cliff at `1014–1020 µs`) · **MI308X (`gfx942`):** **`1.8 µs`** (`1500.0 µs`, `OK`) |
+| `keepalive_sweep.hip` | Two-stream keep-alive period discriminator (`S0`: `LPPP L=1500 µs`, `S1`: helper period `T = 0..140000 µs`) | `T = 250–1000 µs`: **`0/30`** stalls; `T = 1100 µs`: `12/30`; `T = 2000 µs`: `20/30`; **`T = 140 ms`: `30/30`** (favors ~1 ms dispatch-inactivity timer) |
+| `gap_diag.hip` | `LLLL` duration sweep (`500..4000 µs`) + `LPPP` + 2 independent non-blocking streams (`S0`: `2000 µs` vs. `S1`: `500 µs`) | `S1` `gap_p50 = 2.2 µs`, `gap_max = 16.4 µs` *(always test stall reproducers on an idle GPU — see `keepalive_sweep.hip`)* |
+| `gap_raw_aql.hip` | 1-block HIP Eager vs. HIP Graph vs. High-Priority NonBlocking Stream + env-knob isolation | `P+2 gap = 264.6 – 266.2 µs` across all modes and env knobs |
+| `gap_cumulative.hip` | Back-to-back spin sweep (Test A/B) + `(600 + 600 µs + P1 + P2) × 8` (Test C) + `(1500 + 500 µs + P1 + P2) × 8` (Test D) | Test C: **`0/7`** probe stalls (`10.6–10.7 µs`); Test D: **`0/7`** probe stalls (`2.0–5.6 µs`) |
+| `raw_kernels.hip` + `gap_hsa_direct.cpp` | Raw HSA AQL direct ring packets (`ROCR_VISIBLE_DEVICES`, zero HIP/CLR, single doorbell): `bar=0/1`, `fence=NONE/SYS`, `sig=0/1` | `bar=1, fence=SYS/NONE, sig=0`: **`264.8 / 265.4 µs`** on `P+2`; `sig=1`: **`283.1 µs`** on `P+1` (explains `rocprofv3` shift) |
+| `test_hsa_prio.cpp` | Raw HSA AQL queue priority sweep (`ROCR_VISIBLE_DEVICES`, `LOW` / `NORMAL` / `HIGH`) | `266.3 / 265.1 / 265.1 µs` (priority does not bypass the `~1 ms` stall threshold) |
+| `raw_bar_kernels.hip` + `test_bar_and.cpp` | 1-block co-resident diagnostic (`L = 1500 µs → P+1 → P+2 → P+3`) with `bar=0` + in-kernel atomic flag ordering *(diagnostic only — not safe for multi-block grids)* | **`3.3 – 4.2 µs`** (1-block co-resident diagnostic) |
 | `gemm_gap_check.hip` | `8192³` FP8 GEMM (`per-iter-sync` vs. `back-to-back` vs. `b2b+per-ev` vs. `2-stream-pp`), reporting both HIP event and host wall time | `event`: `4.088 ms` (`sync`) vs. `4.353 ms` (`b2b`, `+265 µs`); `host`: `4.371` vs. `4.360 ms` |
-| `gemm_aql_bar0.hip` | `8192³` FP8 GEMM raw HSA AQL split `acquire`/`release` matrix (`NONE/AGT/SYS`), `bar=0` (8-slot batched), `sig=0/1`, with `8/8` byte-for-byte output verification | **`acq=NONE, rel=NONE/AGT/SYS`: `4.186–4.205 ms`** (`8/8 C ok`, no stall); **`acq=AGT/SYS` or `sig=1`: `4.415–4.449 ms`** (`+229–263 µs`) |
+| `gemm_aql_bar0.hip` | `8192³` FP8 GEMM raw HSA AQL split `acquire`/`release` matrix (`NONE/AGT/SYS`), `bar=0` (8-slot batched), `sig=0/1`, with `8/8` output check (constant inputs) | **`acq=NONE, rel=NONE/AGT/SYS`: `4.119–4.143 ms`** (no stall on `8192³` `LLLL`); **`acq=AGT/SYS` or `sig=1`: `4.369–4.392 ms`** (`+250–273 µs`) |
 | `gemm_sub1ms_mitigation.hip` | Sub-1 ms M-chunking comparison on `8192³` FP8 GEMM (`1×` vs. `4×` vs. `8×`, amortized time/chunk) | `8× 1024×8192²` (`0.536 ms/chunk` amortized): **`4.286 ms`** vs. `4×` (`1.228 ms/chunk`): `4.911 ms` (`-625 µs`; benchmark vs. unsplit `1×` `4.350 ms`) |
 | `fork_join_bench.hip` | Standalone `fork+join` microbenchmark + 2-stream `8192³` FP8 GEMM fork/join granularity (`100` / `10` / `2` GEMMs) | Empty `fork+join = 53.1 µs`; 2-stream `8192³`: **`4.221–4.238 ms` (`259.4–260.5 T`, `55–62%` stall recovered)** |
 | `amdgpu-mes-gang-quantum.patch` | Host `amdgpu` kernel patch exposing `amdgpu.mes_gang_quantum_us` and `amdgpu.mes_process_quantum_us` | Boot with `amdgpu.mes_gang_quantum_us=100000 amdgpu.mes_process_quantum_us=100000` on host |
@@ -29,6 +30,7 @@ mkdir -p build
 ROCM_PATH=${ROCM_PATH:-/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel}
 
 # 1. Minimal HIP reproducer (gfx1201: RX 9070 XT / R9700; gfx942: MI300X / MI308X)
+#    Optional CLI args sweep custom durations (us), e.g. ./build/stall_repro 980 1000 1014 1020 1500
 "$ROCM_PATH/bin/hipcc" -O3 --offload-arch=gfx1201 stall_repro.hip -o build/stall_repro
 HIP_VISIBLE_DEVICES=0 ./build/stall_repro
 
@@ -37,15 +39,17 @@ HIP_VISIBLE_DEVICES=0 ./build/stall_repro
 HIP_VISIBLE_DEVICES=0 "$ROCM_PATH/bin/rocprofv3" --kernel-trace --hip-trace \
   -d build/pftrace -o stall_repro --output-format pftrace -- ./build/stall_repro
 
-# 2. Multi-stream, HIP Eager/Graph/HighPrio, and cumulative vs. per-dispatch isolation
-for f in gap_diag gap_raw_aql gap_cumulative; do
+# 2. Keep-alive period sweep, multi-stream, HIP Eager/Graph/HighPrio, and cumulative vs. per-dispatch isolation
+for f in keepalive_sweep gap_diag gap_raw_aql gap_cumulative; do
   "$ROCM_PATH/bin/hipcc" -O3 --offload-arch=gfx1201 "${f}.hip" -o "build/${f}"
 done
+HIP_VISIBLE_DEVICES=0 ./build/keepalive_sweep
 HIP_VISIBLE_DEVICES=0 ./build/gap_diag
 HIP_VISIBLE_DEVICES=0 ./build/gap_raw_aql
 HIP_VISIBLE_DEVICES=0 ./build/gap_cumulative
 
 # 3. Raw HSA AQL direct ring-packet isolation (gap_hsa_direct & test_hsa_prio)
+#    Note: pure-HSA tools use ROCR_VISIBLE_DEVICES (not HIP_VISIBLE_DEVICES)
 "$ROCM_PATH/bin/hipcc" --genco --offload-arch=gfx1201 -O3 raw_kernels.hip -o build/raw_kernels.hsaco
 "$ROCM_PATH/lib/llvm/bin/clang-offload-bundler" --type=o \
   --targets=hipv4-amdgcn-amd-amdhsa--gfx1201 \
@@ -54,17 +58,17 @@ for f in gap_hsa_direct test_hsa_prio; do
   g++ -O2 "${f}.cpp" -I"$ROCM_PATH/include" -L"$ROCM_PATH/lib" \
     -lhsa-runtime64 -Wl,-rpath,"$ROCM_PATH/lib" -o "build/${f}"
 done
-HIP_VISIBLE_DEVICES=0 ./build/gap_hsa_direct build/raw_kernels.elf
-HIP_VISIBLE_DEVICES=0 ./build/test_hsa_prio build/raw_kernels.elf
+ROCR_VISIBLE_DEVICES=0 ./build/gap_hsa_direct build/raw_kernels.elf
+ROCR_VISIBLE_DEVICES=0 ./build/test_hsa_prio build/raw_kernels.elf
 
-# 4. bar=0 + in-kernel atomic flag ordering (strictly sequential L=1500us -> P1 -> P2 -> P3)
+# 4. 1-block co-resident bar=0 + in-kernel atomic diagnostic (strictly sequential L=1500us -> P1 -> P2 -> P3)
 "$ROCM_PATH/bin/hipcc" --genco --offload-arch=gfx1201 -O3 raw_bar_kernels.hip -o build/raw_bar_kernels.hsaco
 "$ROCM_PATH/lib/llvm/bin/clang-offload-bundler" --type=o \
   --targets=hipv4-amdgcn-amd-amdhsa--gfx1201 \
   --input=build/raw_bar_kernels.hsaco --output=build/raw_bar_kernels.elf --unbundle
 g++ -O2 test_bar_and.cpp -I"$ROCM_PATH/include" -L"$ROCM_PATH/lib" \
   -lhsa-runtime64 -Wl,-rpath,"$ROCM_PATH/lib" -o build/test_bar_and
-HIP_VISIBLE_DEVICES=0 ./build/test_bar_and build/raw_bar_kernels.elf
+ROCR_VISIBLE_DEVICES=0 ./build/test_bar_and build/raw_bar_kernels.elf
 
 # 5. 8192^3 FP8 GEMM raw HSA AQL fence/signal matrix (gemm_aql_bar0)
 "$ROCM_PATH/bin/hipcc" --genco --offload-arch=gfx1201 -O3 ../fp8-gemm/fp8_gemm_gfx1201.hip -o build/fp8_gemm.hsaco
@@ -95,6 +99,7 @@ Archived raw logs (1-to-1 with Quick Start `# 1`–`# 6`) and summary diagram un
 - [`4_hsa_aql_bar0_atomic.log`](../../logs/9070xt-1222-dispatch-stall/4_hsa_aql_bar0_atomic.log) — Quick Start `# 4` (`test_bar_and`, `bar=0` + in-kernel atomic flag ordering)
 - [`5_gemm_8192_aql_fence_matrix.log`](../../logs/9070xt-1222-dispatch-stall/5_gemm_8192_aql_fence_matrix.log) — Quick Start `# 5` (`gemm_aql_bar0`, `8192³` `fence=NONE/AGENT/SYSTEM` & `sig=0/1`)
 - [`6_gemm_8192_mitigations_and_trace.log`](../../logs/9070xt-1222-dispatch-stall/6_gemm_8192_mitigations_and_trace.log) — Quick Start `# 6` (`gemm_gap_check` unprofiled/`rocprofv3` + `gemm_sub1ms_mitigation` + `fork_join_bench`)
+- [`7_keepalive_and_threshold_sweep.log`](../../logs/9070xt-1222-dispatch-stall/7_keepalive_and_threshold_sweep.log) — Keep-alive period sweep (`keepalive_sweep.hip`, `T = 0..140 ms`) + `stall_repro` fine cutoff sweep (`980..1500 µs`)
 - [`gfx1201-dispatch-stall-summary.svg`](../../logs/9070xt-1222-dispatch-stall/gfx1201-dispatch-stall-summary.svg) — 4-panel visual summary diagram
 - [`gfx1201-mes-mec-aql-cp-architecture.svg`](../../logs/9070xt-1222-dispatch-stall/gfx1201-mes-mec-aql-cp-architecture.svg) — `gfx1201` AQL / KFD / MES / `CP_MEC1` (2 Pipes × 4 HQDs) architecture & real AI workload mapping
 - [`gfx1201-mec-aql-animations.html`](../../logs/9070xt-1222-dispatch-stall/gfx1201-mec-aql-animations.html) — Interactive 4-tab browser explainer comparing Control+Fast Path, `TheRock#9228/#9297`, and PR #10 (`#13775`)

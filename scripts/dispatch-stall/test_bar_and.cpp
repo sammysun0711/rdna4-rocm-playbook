@@ -12,12 +12,14 @@
   const char* _str = nullptr; hsa_status_string(_hs, &_str); \
   fprintf(stderr, "HSA err %d (%s) at line %d\n", (int)_hs, _str ? _str : "?", __LINE__); exit(1); } } while (0)
 
-struct Ctx { hsa_agent_t gpu{}; hsa_amd_memory_pool_t ka{}; bool hg=false, hk=false; };
+struct Ctx { hsa_agent_t gpu{}; hsa_amd_memory_pool_t ka{}; char name[64]{}; uint32_t dom=0, bdf=0; bool hg=false, hk=false; };
 static hsa_status_t fg(hsa_agent_t a, void* d) {
     auto* c=(Ctx*)d; hsa_device_type_t t;
     if (hsa_agent_get_info(a, HSA_AGENT_INFO_DEVICE, &t)==HSA_STATUS_SUCCESS && t==HSA_DEVICE_TYPE_GPU) {
-        char n[64]={}; hsa_agent_get_info(a, HSA_AGENT_INFO_NAME, n);
-        if (strstr(n,"gfx1201")) { c->gpu=a; c->hg=true; return HSA_STATUS_INFO_BREAK; }
+        hsa_agent_get_info(a, HSA_AGENT_INFO_NAME, c->name);
+        hsa_agent_get_info(a, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_DOMAIN, &c->dom);
+        hsa_agent_get_info(a, (hsa_agent_info_t)HSA_AMD_AGENT_INFO_BDFID, &c->bdf);
+        c->gpu=a; c->hg=true; return HSA_STATUS_INFO_BREAK;
     } return HSA_STATUS_SUCCESS;
 }
 static hsa_status_t fk(hsa_agent_t a, void* d) {
@@ -47,9 +49,15 @@ static void wait_signal_zero(hsa_signal_t sig, int timeout_sec = 30) {
 }
 
 int main(int argc, char** argv) {
+    if (argc < 2) {
+        fprintf(stderr, "Usage: %s <raw_bar_kernels.elf>\n", argv[0]);
+        return 1;
+    }
     HSA_CK(hsa_init());
     Ctx c; hsa_iterate_agents(fg, &c); hsa_iterate_agents(fk, &c);
-    if (!c.hg || !c.hk) { fprintf(stderr, "Missing gfx1201 or kernarg pool\n"); return 1; }
+    if (!c.hg || !c.hk) { fprintf(stderr, "Missing visible GPU agent or kernarg pool (check ROCR_VISIBLE_DEVICES)\n"); return 1; }
+    printf("HSA GPU agent: %s (%04x:%02x:%02x.%x)\n",
+           c.name, c.dom, (c.bdf >> 8) & 0xff, (c.bdf >> 3) & 0x1f, c.bdf & 0x7);
     std::ifstream ifs(argv[1], std::ios::binary);
     std::vector<char> bin((std::istreambuf_iterator<char>(ifs)), {});
     hsa_code_object_reader_t rdr; HSA_CK(hsa_code_object_reader_create_from_memory(bin.data(), bin.size(), &rdr));
@@ -82,7 +90,7 @@ int main(int argc, char** argv) {
         Args a{ (uint64_t)(ts + 2*i), ticks, (i>0 ? (uint64_t)flag : 0ULL), i, 0, (uint64_t)flag, i+1, 0 };
         memcpy(ka + i*64, &a, sizeof(a));
         auto* p = ((hsa_kernel_dispatch_packet_t*)q->base_address) + ((bidx+i) & (q->size-1));
-        memset(p, 0, sizeof(*p)); p->setup = 1;
+        memset((char*)p + sizeof(p->header), 0, sizeof(*p) - sizeof(p->header)); p->setup = 1;
         p->workgroup_size_x=32; p->workgroup_size_y=1; p->workgroup_size_z=1;
         p->grid_size_x=32; p->grid_size_y=1; p->grid_size_z=1;
         p->kernel_object = ko; p->kernarg_address = ka + i*64;
@@ -93,7 +101,7 @@ int main(int argc, char** argv) {
         __atomic_store_n(&p->header, hdr, __ATOMIC_RELEASE);
     }
     auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + M) & (q->size - 1));
-    memset(bp, 0, sizeof(*bp));
+    memset((char*)bp + sizeof(bp->header), 0, sizeof(*bp) - sizeof(bp->header));
     bp->completion_signal = sig;
     uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
                   | (1 << HSA_PACKET_HEADER_BARRIER)

@@ -67,6 +67,10 @@ static hsa_status_t fk(hsa_agent_t a, void* d) {
 }
 
 int main(int argc, char** argv) {
+    if (argc < 2) {
+        fprintf(stderr, "Usage: %s <fp8_gemm.elf>\n", argv[0]);
+        return 1;
+    }
     const int M = 8192, N = 8192, K = 8192, ns = 2, ns_c = 8;
     size_t ba = (size_t)M * K, bb = (size_t)N * K, bc = (size_t)M * N * 2;
     uint8_t* dB_tmp = nullptr; CK(hipMalloc(&dB_tmp, bb));
@@ -202,7 +206,8 @@ int main(int argc, char** argv) {
         uint64_t cur = 0;
         for (int i = 0; i < ITERS; ++i) {
             auto* p = ((hsa_kernel_dispatch_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
-            memset(p, 0, sizeof(*p));
+            // Clear only bytes after header so header stays INVALID (1) until release-store
+            memset((char*)p + sizeof(p->header), 0, sizeof(*p) - sizeof(p->header));
             p->setup = 1;
             p->workgroup_size_x = 256; p->workgroup_size_y = 1; p->workgroup_size_z = 1;
             p->grid_size_x = blocks * 256; p->grid_size_y = 1; p->grid_size_z = 1;
@@ -220,7 +225,7 @@ int main(int argc, char** argv) {
             // For bar=0, insert an inter-batch barrier every ns_c dispatches so <= 8 C slots are in flight
             if (cf.batch8 && ((i + 1) % ns_c == 0) && (i + 1 < ITERS)) {
                 auto* mb = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
-                memset(mb, 0, sizeof(*mb));
+                memset((char*)mb + sizeof(mb->header), 0, sizeof(*mb) - sizeof(mb->header));
                 uint16_t mbhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
                                | (1 << HSA_PACKET_HEADER_BARRIER)
                                | (HSA_FENCE_SCOPE_NONE << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE)
@@ -230,7 +235,7 @@ int main(int argc, char** argv) {
             }
         }
         auto* bp = ((hsa_barrier_and_packet_t*)q->base_address) + ((bidx + cur) & (q->size - 1));
-        memset(bp, 0, sizeof(*bp));
+        memset((char*)bp + sizeof(bp->header), 0, sizeof(*bp) - sizeof(bp->header));
         bp->completion_signal = sig;
         uint16_t bhdr = (HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE)
                       | (1 << HSA_PACKET_HEADER_BARRIER)

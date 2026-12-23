@@ -1,0 +1,23 @@
+### keepalive_sweep (LPPP L=1500 us on S0 while independent S1 runs period T helper spins)
+Device: AMD Radeon RX 9070 XT (gfx1201), wall_clock=100.00 MHz
+S1 T=     0 us (n=  0) | S0 L=1500.1 us | P+1= 16.3 us | P+2= 265.7 us | grp=1789.7 us | stalls=30/30
+S1 T=   250 us (n=320) | S0 L=1500.1 us | P+1=  2.7 us | P+2=   3.3 us | grp=1513.0 us | stalls= 0/30
+S1 T=   500 us (n=160) | S0 L=1500.0 us | P+1=  2.5 us | P+2=   3.0 us | grp=1511.8 us | stalls= 0/30
+S1 T=   750 us (n=107) | S0 L=1500.0 us | P+1= 10.6 us | P+2=   2.9 us | grp=1519.4 us | stalls= 0/30
+S1 T=   900 us (n= 89) | S0 L=1500.0 us | P+1=  2.2 us | P+2=   2.7 us | grp=1510.4 us | stalls= 0/30
+S1 T=  1000 us (n= 80) | S0 L=1500.0 us | P+1= 10.4 us | P+2=   2.5 us | grp=1518.0 us | stalls= 0/30
+S1 T=  1100 us (n= 73) | S0 L=1500.0 us | P+1= 10.7 us | P+2=   2.7 us | grp=1519.1 us | stalls=12/30
+S1 T=  1500 us (n= 54) | S0 L=1500.0 us | P+1=  6.9 us | P+2=   2.7 us | grp=1515.1 us | stalls= 0/30
+S1 T=  2000 us (n= 40) | S0 L=1500.0 us | P+1= 17.0 us | P+2= 261.4 us | grp=1786.2 us | stalls=20/30
+S1 T=140000 us (n=  1) | S0 L=1500.0 us | P+1= 17.1 us | P+2= 264.7 us | grp=1789.3 us | stalls=30/30
+
+### stall_repro fine threshold sweep (980..1500 us)
+Device: AMD Radeon RX 9070 XT (gfx1201), wall_clock=100.00 MHz
+L=  980 us (actual=  980.0 us) | P+1 dur=  0.0 gap= 11.0 us | P+2 gap=   3.1 us | grp= 1000.6 us | OK
+L= 1000 us (actual= 1000.0 us) | P+1 dur=  0.0 gap= 10.8 us | P+2 gap=   2.8 us | grp= 1019.4 us | OK
+L= 1010 us (actual= 1010.0 us) | P+1 dur=  0.0 gap= 10.7 us | P+2 gap=   2.8 us | grp= 1029.1 us | OK
+L= 1012 us (actual= 1012.0 us) | P+1 dur=  0.0 gap= 10.7 us | P+2 gap=   2.7 us | grp= 1031.0 us | OK
+L= 1014 us (actual= 1014.0 us) | P+1 dur=  0.0 gap= 10.7 us | P+2 gap=   2.7 us | grp= 1033.0 us | OK
+L= 1020 us (actual= 1020.0 us) | P+1 dur=  0.0 gap= 10.8 us | P+2 gap= 295.2 us | grp= 1331.3 us | STALL_PRESENT
+L= 1050 us (actual= 1050.0 us) | P+1 dur=  0.0 gap= 15.9 us | P+2 gap= 265.1 us | grp= 1336.0 us | STALL_PRESENT
+L= 1500 us (actual= 1500.0 us) | P+1 dur=  0.0 gap= 15.8 us | P+2 gap= 265.6 us | grp= 1786.9 us | STALL_PRESENT

@@ -61,25 +61,25 @@
 
   <text x="64" y="391" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#991B1B">gfx1201 L=1500 µs (Docker / Bare)</text>
   <rect x="470" y="371" width="427" height="28" rx="5" fill="#DC2626"/>
-  <text x="887" y="391" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">266.9 / 265.6 µs (P+2)</text>
+  <text x="887" y="391" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">266.2 / 265.6 µs (P+2)</text>
   <text x="907" y="391" font-family="'DejaVu Sans', sans-serif" font-size="14" font-weight="bold" fill="#DC2626">STALL</text>
 
   <text x="64" y="436" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1E293B">gfx1201 HSA bar=1 fence=NONE</text>
-  <rect x="470" y="416" width="424" height="28" rx="5" fill="#EF4444"/>
-  <text x="884" y="436" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">265.0 µs (P+2)</text>
-  <text x="904" y="436" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B">not cache</text>
+  <rect x="470" y="416" width="425" height="28" rx="5" fill="#EF4444"/>
+  <text x="885" y="436" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">265.4 µs (P+2)</text>
+  <text x="905" y="436" font-family="'DejaVu Sans', sans-serif" font-size="13.5" fill="#64748B">LPPP counterex</text>
 
   <text x="64" y="481" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#92400E">gfx1201 HSA sig=1 (rocprofv3)</text>
-  <rect x="470" y="461" width="460" height="28" rx="5" fill="#D97706"/>
-  <text x="920" y="481" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">287.5 µs (shifted → P+1)</text>
+  <rect x="470" y="461" width="453" height="28" rx="5" fill="#D97706"/>
+  <text x="913" y="481" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF" text-anchor="end">283.1 µs (shifted → P+1)</text>
 
   <text x="64" y="526" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#047857">gfx1201 HSA bar=0 + atomic ★</text>
   <rect x="470" y="506" width="8" height="28" rx="4" fill="#059669"/>
-  <text x="488" y="526" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">3.2–3.4 µs  (1-blk co-resident diag)</text>
+  <text x="488" y="526" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#047857">3.3–4.2 µs  (1-blk co-resident diag)</text>
 
   <text x="64" y="571" font-family="'DejaVu Sans Mono', monospace" font-size="14.5" font-weight="bold" fill="#1D4ED8">MI308X (gfx942 · HWS) L=1500 µs</text>
   <rect x="470" y="551" width="5" height="28" rx="3" fill="#2563EB"/>
-  <text x="488" y="571" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#1D4ED8">0.0 µs  (OK — no MES, .pftrace verified)</text>
+  <text x="488" y="571" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#1D4ED8">1.8 µs  (OK — no MES, actual 1500.0 µs)</text>
 
   <!-- Isolation Callout Box -->
   <rect x="64" y="630" width="988" height="136" rx="10" ry="10" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
@@ -148,12 +148,12 @@
 
   <!-- Bottom note inside Panel 2 -->
   <rect x="1140" y="700" width="996" height="64" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
-  <text x="1158" y="726" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#065F46">Key AQL &amp; Profiling Finding (verified 8/8 byte-for-byte vs HIP):</text>
-  <text x="1158" y="750" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#064E3B">Only acquire scope (AGT/SYS) or sig=1 stalls; release fences (NONE/SYS) do not. Unprofiled pause hits inside next GEMM; sig=1 shifts it before.</text>
+  <text x="1158" y="726" font-family="'DejaVu Sans', sans-serif" font-size="14.5" font-weight="bold" fill="#065F46">Key AQL &amp; Profiling Finding (8192³ GEMM LLLL · constant inputs):</text>
+  <text x="1158" y="750" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#064E3B">On 8192³ LLLL, acq=NONE (with rel=SYS) overlaps the window; LPPP (fence=NONE) still stalls 265 µs at P+2.</text>
 
-  <!-- ==================== PANEL 3 (BOTTOM-LEFT): AMDGPU HYPOTHESIS ==================== -->
+  <!-- ==================== PANEL 3 (BOTTOM-LEFT): CANDIDATE HYPOTHESES ==================== -->
   <rect x="36" y="818" width="1044" height="526" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
-  <text x="64" y="864" font-family="'DejaVu Sans', sans-serif" font-size="21" font-weight="bold" fill="#0F172A">3. Leading Driver Hypothesis: ROCm/amdgpu@f818e1c3fa05 (Pending Host Test)</text>
+  <text x="64" y="864" font-family="'DejaVu Sans', sans-serif" font-size="21" font-weight="bold" fill="#0F172A">3. Candidate Hypotheses: CP/MEC Inactivity Timer vs. MES 1 ms Quantum</text>
   <line x1="64" y1="882" x2="1052" y2="882" stroke="#E2E8F0" stroke-width="2"/>
 
   <!-- Box 1: KFD add_queue_mes -->
@@ -181,7 +181,7 @@
   <text x="86" y="1228" font-family="'DejaVu Sans', sans-serif" font-size="17" font-weight="bold" fill="#38BDF8">Hypothesized Mechanism (Pending Patched-Host Verification in §6.2)</text>
   <text x="86" y="1258" font-family="'DejaVu Sans', sans-serif" font-size="15" fill="#E2E8F0">1. Dispatch runs &gt; ~1 ms (with no other dispatch &lt; 1 ms on pipe) → expires 1 ms gang_quantum or FW timer.</text>
   <text x="86" y="1285" font-family="'DejaVu Sans', sans-serif" font-size="15" fill="#E2E8F0">2. Next AQL acquire fence (AGT/SYS) or completion_signal → ~230–290 µs stall (release fence alone does not).</text>
-  <text x="86" y="1309" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#94A3B8">MI308X (gfx942, legacy HWS runlists, no MES) shows 0.0 µs stall under the exact same stall_repro binary.</text>
+  <text x="86" y="1309" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#94A3B8">MI308X (gfx942, legacy HWS runlists, no MES) shows 1.8 µs P+2 gap at actual 1500.0 µs (OK).</text>
 
   <!-- ==================== PANEL 4 (BOTTOM-RIGHT): FIXES & WORKAROUNDS ==================== -->
   <rect x="1112" y="818" width="1052" height="526" rx="16" ry="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
@@ -210,5 +210,5 @@
   <rect x="1140" y="1224" width="996" height="94" rx="10" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
   <text x="1162" y="1254" font-family="'DejaVu Sans', sans-serif" font-size="16" font-weight="bold" fill="#9A3412">D. Narrow Userspace Mitigations (No General Workaround for Single-Stream Dependent LLM)</text>
   <text x="1162" y="1280" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#7C2D12">• Single-stream dependent LLM (&gt;~1 ms): requires upstream amdgpu/MES/MEC fix (bar=0+atomic is diagnostic only).</text>
-  <text x="1162" y="1304" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#7C2D12">• Independent batches: 2 streams (-62%) · Chunking: avoid 1–2 ms · Raw HSA: bar=1, acq=NONE, rel=SYS (no stall).</text>
+  <text x="1162" y="1304" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#7C2D12">• Independent batches: 2 streams (-62%) · Chunking: avoid 1–2 ms · Raw HSA acq=NONE: diagnostic only (untested on dep chains).</text>
 </svg>

@@ -1,4 +1,4 @@
-### 11. 8192x8192x8192 FP8 GEMM: Unprofiled vs rocprofv3 kernel_dur & gap_to_next (gemm_gap_check, 40 iters)
+### 1. 8192x8192x8192 FP8 GEMM: Unprofiled vs rocprofv3 kernel_dur & gap_to_next (gemm_gap_check, 40 iters)
 --- Unprofiled ---
 per-iter-sync (40 iters): event = 4.088 ms | host = 4.371 ms
 back-to-back  (40 iters): event = 4.353 ms (delta = +0.265 ms) | host = 4.360 ms
@@ -14,13 +14,13 @@ b2b+per-ev    (40 iters): mean = 4.443 ms (delta = +0.040 ms)
   rocprofv3 b2b+per-ev    : kernel_dur= 4153.4 us | gap_to_next=  289.8 us
   rocprofv3 2-stream-pp   : kernel_dur= 4087.5 us | gap_to_next=  291.1 us
 
-### 6. Userspace Sub-1ms M-Chunking Comparison on 8192x8192x8192 FP8 GEMM (gemm_sub1ms_mitigation)
+### 2. Userspace Sub-1ms M-Chunking Comparison on 8192x8192x8192 FP8 GEMM (gemm_sub1ms_mitigation)
 1x 8192x8192x8192 (per-iter-sync) :  4.092 ms (268.71 TFLOPS)
 1x 8192x8192x8192 (back-to-back)  :  4.350 ms (252.75 TFLOPS)
 4x 2048x8192x8192 (back-to-back)  :  4.911 ms (223.89 TFLOPS, 1.228 ms/chunk amortized)
 8x 1024x8192x8192 (back-to-back)  :  4.286 ms (256.55 TFLOPS, 0.536 ms/chunk amortized)
 
-### 10. 2-Stream Fork/Join Overhead Benchmark (fork_join_bench, 8192x8192x8192, 100 launches)
+### 3. 2-Stream Fork/Join Overhead Benchmark (fork_join_bench, 8192x8192x8192, 100 launches)
 Pure fork + 2x nop_k + join (200 iters): 53.06 us per fork/join cycle
 
 A. 1-stream per-iter-sync              : 4.117 ms (267.08 TFLOPS)

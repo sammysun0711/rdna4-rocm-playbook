@@ -1,4 +1,4 @@
-### 1. amdgpu module parameters (host kernel 7.0.0-44-generic)
+### 1. amdgpu module parameters (host kernel 7.0.0-44-generic, amdgpu 7.2.3.31700100)
   cwsr_enable                    = 1
   uni_mes                        = 1
   sched_policy                   = 0
@@ -7,65 +7,83 @@
   ppfeaturemask                  = 0xfff7bfff
   runpm                          = -1
 
-### 2. Two independent streams & LPPP (gap_diag)
+### 2. Full gap_diag output (TEST 1 LLLL sweep + TEST 2 LPPP + TEST 3 two streams)
 Device: AMD Radeon RX 9070 XT (gfx1201), 32 CUs, wall_clock=100.00 MHz
+
+=== TEST 1: Back-to-back LLLL duration sweep (single stream, 32 blocks, N=40) ===
+  req_us |   dur_p50 |   gap_p50 |   s2s_p50 | event_ms/it
+     500 |   500.8 us |     3.9 us |   504.7 us |     555.7 us
+     800 |   800.8 us |    12.6 us |   813.3 us |     813.5 us
+     950 |   950.8 us |    12.6 us |   963.4 us |     963.4 us
+     980 |   980.8 us |    12.0 us |   992.8 us |     993.0 us
+    1000 |  1000.8 us |    11.9 us |  1012.7 us |    1012.9 us
+    1020 |  1020.8 us |    12.0 us |  1032.8 us |    1033.0 us
+    1050 |  1050.8 us |    12.1 us |  1062.8 us |    1065.6 us
+    1100 |  1100.8 us |    16.7 us |  1117.5 us |    1115.8 us
+    1500 |  1500.8 us |    17.2 us |  1517.9 us |    1518.2 us
+    2000 |  2000.8 us |    17.2 us |  2017.9 us |    2018.1 us
+    4000 |  4000.8 us |    17.2 us |  4017.9 us |    4018.1 us
+
 === TEST 2: LPPP pattern (1 long + 3 1-thread probes, 10 groups) ===
   L=900 us:
-    P+1: dur_p50=    0.0 us | gap_before_p50=   15.5 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=  271.4 us
-    P+3: dur_p50=    0.0 us | gap_before_p50=    2.4 us
+    L  : dur_p50=  900.8 us | gap_before_p50=    4.1 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   12.0 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=    4.0 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    3.8 us
   L=2000 us:
-    P+1: dur_p50=    0.0 us | gap_before_p50=   15.5 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=  266.5 us
-    P+3: dur_p50=    0.0 us | gap_before_p50=    2.5 us
+    L  : dur_p50= 2000.8 us | gap_before_p50=    4.0 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   17.2 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  265.3 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    4.1 us
+
 === TEST 3: Two independent streams (S0: 2000 us x 10, S1: 500 us x 30, 16 blocks each) ===
-  S0 (2000 us): dur_p50= 3000.8 us | gap_p50=   15.9 us
-  S1 ( 500 us): dur_p50=  500.6 us | gap_p50=    2.2 us | gap_max=    2.4 us
+  S0 (2000 us): dur_p50= 2000.6 us | gap_p50=   16.2 us
+  S1 ( 500 us): dur_p50=  500.8 us | gap_p50=    2.2 us | gap_max=   16.4 us
 
 ### 3. HIP Eager vs Graph vs High-Priority Stream (1 block, gap_raw_aql)
 === (A) HIP Eager LPPP (1 block, 32 threads) ===
   [HIP Eager L=900us]
-    L  : dur_p50=  900.0 us | gap_before_p50=    3.2 us
-    P+1: dur_p50=    0.0 us | gap_before_p50=   11.1 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=    3.1 us
-    P+3: dur_p50=    0.0 us | gap_before_p50=    3.1 us
+    L  : dur_p50=  900.0 us | gap_before_p50=    3.1 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   11.0 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=    3.0 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    3.0 us
   [HIP Eager L=1500us]
-    L  : dur_p50= 1500.0 us | gap_before_p50=    2.9 us
-    P+1: dur_p50=    0.0 us | gap_before_p50=   15.9 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=  268.4 us
+    L  : dur_p50= 1500.0 us | gap_before_p50=    3.0 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   15.8 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  266.2 us
     P+3: dur_p50=    0.0 us | gap_before_p50=    2.8 us
 
 === (B) HIP Graph LPPP (1 block, L=1500 us) ===
   [HIP Graph L=1500us]
-    L  : dur_p50= 1500.0 us | gap_before_p50=    2.6 us
+    L  : dur_p50= 1500.0 us | gap_before_p50=    2.5 us
     P+1: dur_p50=    0.0 us | gap_before_p50=   16.0 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=  264.8 us
-    P+3: dur_p50=    0.0 us | gap_before_p50=    2.6 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  264.6 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.4 us
 
 === (C) HIP High-Priority NonBlocking Stream (L=1500 us) ===
   [HIP HighPrio Stream L=1500us]
-    L  : dur_p50= 1500.0 us | gap_before_p50=    2.8 us
-    P+1: dur_p50=    0.0 us | gap_before_p50=   15.9 us
-    P+2: dur_p50=    0.0 us | gap_before_p50=  266.3 us
-    P+3: dur_p50=    0.0 us | gap_before_p50=    2.8 us
+    L  : dur_p50= 1500.0 us | gap_before_p50=    2.9 us
+    P+1: dur_p50=    0.0 us | gap_before_p50=   16.0 us
+    P+2: dur_p50=    0.0 us | gap_before_p50=  265.0 us
+    P+3: dur_p50=    0.0 us | gap_before_p50=    2.9 us
 
-### 5. Cumulative vs Per-Dispatch 1ms Timer (gap_cumulative)
-Seq  600 us x 32 | gaps(us): 12.2 12.0 11.5 11.6 11.6 11.5 11.6 11.6 11.5 11.6 11.6 11.6 | gt100=0/31 max=12.2
-Seq  900 us x 32 | gaps(us): 11.4 11.4 11.2 11.3 11.4 11.3 11.4 11.4 11.3 11.3 11.3 11.3 | gt100=0/31 max=11.4
-Seq 1020 us x 32 | gaps(us): 11.4 11.4 11.2 11.2 11.2 11.2 11.2 11.2 11.2 11.2 11.2 11.2 | gt100=0/31 max=11.4
-Seq 1050 us x 32 | gaps(us): 11.3 11.2 16.2 11.1 16.2 11.1 17.8 11.1 11.1 11.0 11.2 11.0 | gt100=0/31 max=18.2
-Seq 1100 us x 32 | gaps(us): 16.1 11.1 15.9 10.9 15.9 10.9 15.9 10.9 15.8 10.9 15.8 10.8 | gt100=0/31 max=16.1
+### 4. Cumulative vs Per-Dispatch 1 ms Timer (gap_cumulative)
+Seq  600 us x 32 | gaps(us): 11.6 11.5 11.0 11.0 10.9 11.0 11.0 11.0 10.9 11.0 11.1 11.0 | gt100=0/31 max=11.6
+Seq  900 us x 32 | gaps(us): 10.8 10.7 10.6 10.6 10.7 10.7 10.7 10.7 10.7 10.7 10.6 10.7 | gt100=0/31 max=10.8
+Seq 1020 us x 32 | gaps(us): 10.9 11.1 2.1 10.8 10.7 10.8 10.7 10.8 10.8 10.8 10.7 10.9 | gt100=0/31 max=11.1
+Seq 1050 us x 32 | gaps(us): 10.9 10.8 10.8 10.8 15.8 10.8 16.6 10.8 15.9 10.8 19.2 10.8 | gt100=0/31 max=20.8
+Seq 1100 us x 32 | gaps(us): 16.1 10.9 15.7 10.7 15.7 10.6 15.8 10.7 15.8 10.7 15.8 10.7 | gt100=0/31 max=16.1
 
 === Test C: (600us + 600us + P1 + P2) x 8 ===
-  grp 2: gaps = [600a:3.1, 600b:10.8, P1:10.8, P2:3.0]
-  grp 3: gaps = [600a:3.2, 600b:10.8, P1:10.8, P2:3.2]
-  grp 4: gaps = [600a:3.0, 600b:10.8, P1:10.8, P2:3.1]
-  grp 5: gaps = [600a:3.1, 600b:10.8, P1:10.8, P2:3.0]
+  grp 2: gaps = [600a:2.6, 600b:10.6, P1:10.6, P2:2.6]
+  grp 3: gaps = [600a:3.0, 600b:10.6, P1:10.6, P2:2.8]
+  grp 4: gaps = [600a:2.6, 600b:10.7, P1:10.7, P2:2.7]
+  grp 5: gaps = [600a:2.7, 600b:10.7, P1:10.6, P2:2.7]
   Test C probe stalls (>100 us across grps 1..7): 0/7
 
 === Test D: (1500us + 500us + P1 + P2) x 8 ===
-  grp 2: gaps = [1500:3.0, 500:15.8, P1:2.5, P2:5.6] | durs=[1500.1, 500.0, 0.0, 0.0]
-  grp 3: gaps = [1500:3.0, 500:15.8, P1:2.5, P2:3.0] | durs=[1500.0, 500.1, 0.0, 0.0]
-  grp 4: gaps = [1500:3.0, 500:15.8, P1:2.4, P2:3.0] | durs=[1500.0, 500.0, 0.0, 0.0]
-  grp 5: gaps = [1500:3.0, 500:15.8, P1:2.4, P2:3.0] | durs=[1500.1, 500.1, 0.0, 0.0]
+  grp 2: gaps = [1500:2.6, 500:15.8, P1:2.0, P2:5.6] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 3: gaps = [1500:3.0, 500:15.7, P1:2.0, P2:2.5] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 4: gaps = [1500:2.8, 500:15.8, P1:1.9, P2:2.5] | durs=[1500.0, 500.0, 0.0, 0.0]
+  grp 5: gaps = [1500:2.6, 500:15.8, P1:2.0, P2:2.7] | durs=[1500.0, 500.0, 0.0, 0.0]
   Test D probe stalls (>100 us across grps 1..7): 0/7
