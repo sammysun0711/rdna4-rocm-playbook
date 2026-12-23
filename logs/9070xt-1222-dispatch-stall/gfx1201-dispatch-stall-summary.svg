@@ -208,7 +208,7 @@
 
   <!-- Card D: Userspace Today -->
   <rect x="1140" y="1224" width="996" height="94" rx="10" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
-  <text x="1162" y="1254" font-family="'DejaVu Sans', sans-serif" font-size="16.5" font-weight="bold" fill="#9A3412">D. Temporary Userspace Workarounds (Available Today on Unpatched amdgpu)</text>
-  <text x="1162" y="1280" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#7C2D12">• Benchmarking: report event, host &amp; profiled times separately  ·  Production HIP: avoid 1–2 ms chunks; test &lt;1 ms vs unsplit.</text>
-  <text x="1162" y="1304" font-family="'DejaVu Sans', sans-serif" font-size="14.5" fill="#7C2D12">• Independent batches: 2 non-blocking streams (-62% stall, fork+join hidden)  ·  Raw HSA: acq=NONE, rel=SYS (no stall).</text>
+  <text x="1162" y="1254" font-family="'DejaVu Sans', sans-serif" font-size="16" font-weight="bold" fill="#9A3412">D. Narrow Userspace Mitigations (No General Workaround for Single-Stream Dependent LLM)</text>
+  <text x="1162" y="1280" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#7C2D12">• Single-stream dependent LLM (&gt;~1 ms): requires upstream amdgpu/MES/MEC fix (bar=0+atomic is diagnostic only).</text>
+  <text x="1162" y="1304" font-family="'DejaVu Sans', sans-serif" font-size="14" fill="#7C2D12">• Independent batches: 2 streams (-62%) · Chunking: avoid 1–2 ms · Raw HSA: bar=1, acq=NONE, rel=SYS (no stall).</text>
 </svg>
