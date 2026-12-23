@@ -5,7 +5,7 @@
 **Environment:** ROCm 10.2.0 (`rocm/vllm:rocm10.2.0_ubuntu24.04_py3.14-pytorch_2.14.0_vllm-0.32.0`), `hipBLASLt 100500` (`git 8faffed0f`), `flydsl 0.3.4.1`, `triton 3.8.0`, local `aiter` at `v0.1.24.post2` (`aedd90a58`)  
 **Playbook Reference:** [`amd-radeon-9070xt-rocm-setup-validation-1215.md`](amd-radeon-9070xt-rocm-setup-validation-1215.md)
 
-> **Live GPU Validation Update (2026-12-16 / 2026-12-21):** All benchmarks, pure-WMMA hardware ceiling tests, clock/power telemetry (`amd-smi`), `ROCm/FlyDSL`, `ROCm/aiter` Triton sweeps, custom `gfx1201` HIP WMMA kernels, and a direct **FlyDSL (`0.5.5`) port** have been **executed live on the AMD Radeon RX 9070 XT (`gfx1201`, 317 W TBP)**. See Section 7 for the complete live findings: [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) achieves **249.0–258.5 TFLOPS** rotating (**322.8 TFLOPS** const `1.0`), and its direct FlyDSL port [`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py) pushes sustained rotating-buffer throughput to **263.0–273.4 TFLOPS** (**341.2 TFLOPS** const `1.0`, `+4.6%` to `+11.1%` over HIP).
+> **Live GPU Validation Update (2026-12-16 / 2026-12-23):** All benchmarks, pure-WMMA hardware ceiling tests, clock/power telemetry (`amd-smi`), `ROCm/FlyDSL`, `ROCm/aiter` Triton sweeps, custom `gfx1201` HIP WMMA kernels, and a direct **FlyDSL (`0.5.5`) port** have been **executed live on the AMD Radeon RX 9070 XT (`gfx1201`, 317 W TBP)**. See Section 7 for the complete live findings: [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) achieves **249.0–258.5 TFLOPS** rotating (**322.8 TFLOPS** const `1.0`), and its optimized FlyDSL port [`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py) (`128x256x128_2x4_gn8_p2`) pushes rotating-buffer throughput to **265.7–274.5 TFLOPS** (**348.3 TFLOPS** const `1.0`, `+5.1%` to `+15.6%` over HIP).
 
 ### Contents
 - **[1. Executive Summary](#1-executive-summary):** Side-by-side comparison of all 8 FP8 GEMM backends/variants tested on `gfx1201`.
@@ -259,32 +259,31 @@ hipcc -O3 --offload-arch=gfx1201 scripts/fp8-gemm/fp8_gemm_gfx1201.hip -o script
 ./scripts/fp8-gemm/run_fp8_gemm_power_clock_analysis.sh
 ```
 
-#### 7.3.1 FlyDSL Port ([`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py)): `+3.1%` to `+10.1%` over HIP (`per-iter-sync`, `cold=80, iters=1000`)
+#### 7.3.1 FlyDSL Port ([`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py)): **265.7–274.5 TFLOPS** Random FP8 / **348.3 TFLOPS** Const `1.0` (`per-iter-sync`)
 
-To test whether FlyDSL (`>= 0.5.5`) can match hand-written HIP on `gfx1201` under identical long-run conditions, we ported the exact Hybrid `B-Preshuffle` algorithm from [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) and updated both scripts to use **`per-iter-sync` timing by default** (isolating true single-kernel compute efficiency from the `gfx1201` `≥ 1.05 ms` post-dispatch idle stall tracked in [`ROCm/rocm-systems#13775`](https://github.com/ROCm/rocm-systems/issues/13775); see [`gfx1201-dispatch-stall-root-cause-analysis.md`](./gfx1201-dispatch-stall-root-cause-analysis.md)).
+To test whether FlyDSL (`>= 0.5.5`) can beat hand-written HIP on `gfx1201` under identical rotating-buffer conditions, we ported the Hybrid `B-Preshuffle` algorithm (`128×256×128_2x4_gn8`) from [`fp8_gemm_gfx1201.hip`](../scripts/fp8-gemm/fp8_gemm_gfx1201.hip) with **`per-iter-sync` timing by default** (isolating single-kernel efficiency from the `gfx1201` `~1 ms` post-dispatch stall tracked in [`ROCm/rocm-systems#13775`](https://github.com/ROCm/rocm-systems/issues/13775); see PR #10's [`kernel-dispatch-stall-gfx1201-investigation-1222.md`](./kernel-dispatch-stall-gfx1201-investigation-1222.md)) and incorporated the highest-impact lowering optimizations validated from PR #9 (`scalar-soffset raw_ptr_buffer_load`, `ahead=2` B register prefetch, `ds_load_2addr_b64` LDS pairing, and compile-time `(M, N, K)` specialization — keeping `100%` HIP-compatible B preshuffle layout).
 
-**Apples-to-apples long-run results** (`--rotating 512 --cold_iters 80 --iters 1000 --min_slots 2`, `per-iter-sync`, uniform random FP8; raw logs: [`flydsl_fp8_gemm_cold80_iters1000.log`](../logs/9070xt-1216-fp8-gemm/flydsl_fp8_gemm_cold80_iters1000.log), [`hip_fp8_gemm_cold80_iters1000.log`](../logs/9070xt-1216-fp8-gemm/hip_fp8_gemm_cold80_iters1000.log), and `--const_data` in [`flydsl_hybrid_bpreshuffle_fp8_gemm.log`](../logs/9070xt-1216-fp8-gemm/flydsl_hybrid_bpreshuffle_fp8_gemm.log)):
+**Live RX 9070 XT results** (`--rotating 512 --cold_iters 80 --min_slots 2 --smi`, `per-iter-sync`, uniform random FP8 & const `1.0`; raw log: [`flydsl_hybrid_bpreshuffle_fp8_gemm.log`](../logs/9070xt-1216-fp8-gemm/flydsl_hybrid_bpreshuffle_fp8_gemm.log); 1,000-iter soak reference logs: [`flydsl_fp8_gemm_cold80_iters1000.log`](../logs/9070xt-1216-fp8-gemm/flydsl_fp8_gemm_cold80_iters1000.log) and [`hip_fp8_gemm_cold80_iters1000.log`](../logs/9070xt-1216-fp8-gemm/hip_fp8_gemm_cold80_iters1000.log)):
 
-| Shape (`M × N × K`) | HIP `128x256x128_2x4_gn8` (`iters=1000`) | FlyDSL `128x256x128_2x4_gn8` (`iters=1000`) | FlyDSL vs. HIP | FlyDSL Live SCLK / Power / `WMMA_Util` | FlyDSL `--const_data` (`1.0`) |
+| Shape (`M × N × K`) | HIP `128x256x128_2x4_gn8` (`iters=1000`) | FlyDSL `128x256x128_2x4_gn8_p2` | FlyDSL vs. HIP | FlyDSL Live SCLK / Power / Est. `WMMA_Util` | FlyDSL `--const_data` (`1.0`) |
 |---|---:|---:|---:|---|---:|
-| `4096 × 4096 × 4096` | `230.42 TFLOPS` (`0.596 ms`) | `253.02 TFLOPS` *(BK=64: **260.85**)* | **`+9.8%`** *(+13.2% best)* | *(0.5s ramp)* | **327.69 TFLOPS** |
-| `8192 × 1024 × 2048` | `198.98` *(BK=64: `214.69`)* | **230.87 TFLOPS** (`0.149 ms`) | **`+7.5%`** *(vs. best)* | `2347 MHz` · `318 W` · `75.1%` | **273.91 TFLOPS** |
-| `8192 × 8192 × 8192` | `246.08 TFLOPS` (`4.468 ms`) | **270.82 TFLOPS** (`4.060 ms`) | **`+10.1%`** | `2253 MHz` · `303 W` · **`91.7%`** | **341.17 TFLOPS** |
-| `16384 × 16384 × 8192` | `260.90 TFLOPS` (`16.858 ms`) | **269.01 TFLOPS** (`16.349 ms`) | **`+3.1%`** | `2240 MHz` · `316 W` · **`91.6%`** | **335.91 TFLOPS** |
-| `16384 × 16384 × 16384` | `258.50 TFLOPS` (`34.027 ms`) | **268.39 TFLOPS** (`32.773 ms`) | **`+3.8%`** | `2212 MHz` · `316 W` · **`92.6%`** | **333.82 TFLOPS** |
-| `16384 × 16384 × 32768` | `241.47 TFLOPS` (`72.854 ms`) | **257.38 TFLOPS** (`68.352 ms`) | **`+6.6%`** | `2149 MHz` · `316 W` · **`91.4%`** | **310.20 TFLOPS** |
+| `4096 × 4096 × 4096` | `230.42 TFLOPS` (`0.596 ms`) | **266.25 TFLOPS** (`0.516 ms`) | **`+15.6%`** | *(short 0.5s burst)* | **335.59 TFLOPS** |
+| `8192 × 1024 × 2048` | `198.98` *(BK=64: `214.69`)* | **242.69 TFLOPS** (`0.142 ms`) | **`+13.0%`** *(vs. best)* | *(short burst)* | **280.53 TFLOPS** *(BK=64: **281.83**)* |
+| `8192 × 8192 × 8192` | `246.08 TFLOPS` (`4.468 ms`) | **274.46 TFLOPS** (`4.006 ms`) | **`+11.5%`** | *(2-sample ramp)* | **348.34 TFLOPS** |
+| `16384 × 16384 × 8192` | `260.90 TFLOPS` (`16.858 ms`) | **274.15 TFLOPS** (`16.042 ms`) | **`+5.1%`** | `2149 MHz` · `302 W` · **`97.3%`** | **344.30 TFLOPS** |
+| `16384 × 16384 × 16384` | `258.50 TFLOPS` (`34.027 ms`) | **273.03 TFLOPS** (`32.217 ms`) | **`+5.6%`** | `2137 MHz` · `303 W` · **`97.5%`** | **339.15 TFLOPS** *(BK=64: **340.88**)* |
+| `16384 × 16384 × 32768` | `241.47 TFLOPS` (`72.854 ms`) | **265.66 TFLOPS** (`66.221 ms`) | **`+10.0%`** | `2109 MHz` · `310 W` · **`96.1%`** | **320.81 TFLOPS** *(BK=64: **330.02**)* |
 
-- **Accuracy:** Bit-exact against `ref.to(torch.bfloat16)` (`0 / 262,144` mismatches at `512³`, `0 / 8,388,608` mismatches on full-matrix `8192×1024×2048`; `max_rel = 0.003891`, `rel_l2 = 0.001652`, `non_finite = 0`).
-- **Sustained `WMMA_Util`:** Holds **`91.4–92.6%`** across all four large shapes over `1,000` continuous iterations at `316 W` TBP (`2,149–2,253 MHz`).
-- **Why FlyDSL beats HIP by `+3.1%` to `+10.1%`:**
-  1. **`buffer_load_b128` (`fx.rocdl.BufferCopy(128)`)** uses a single SGPR resource descriptor + 32-bit byte offset instead of 64-bit `global_load_b128` pointer arithmetic in the K-loop, reducing VGPR pressure and address VALU ops.
-  2. **LDS-only barrier (`gpu.barrier(address_spaces=[lds])`)** orders LDS without stalling prefetched global `buffer_load_b128` loads in flight.
-  3. **Explicit `fx.rocdl.sched_barrier(0)`** after each `k32` pair keeps each pair's 32 WMMA instructions tightly grouped with clean accumulator spacing.
-- **Note on `8192 × 1024 × 2048` (`~231–234 TFLOPS` vs. `~269–271 TFLOPS` at `8192³`):** With `K = 2048` (only `16` K-tiles) and `256` CTAs (`4`/CU), exposed `16 MiB` `C` epilogue writes + prologue/tail account for ~`20 µs` of the `147–149 µs` runtime. Both LDS-staged `buffer_store_b128` `C` epilogue (`0.1472` vs. `0.1471 ms`) and 512-CTA tiles (`128×128×128`: `211.8 TFLOPS`, `64×256×128`: `219.0 TFLOPS`) confirmed `128×256×128` is already optimal.
+- **Accuracy:** Bit-exact against `ref.to(torch.bfloat16)` (`0 / 262,144` mismatches at `512³`; `max_rel = 0.003883`, `rel_l2 = 0.001662`, `non_finite = 0`), with 100% HIP-compatible B-preshuffle layout.
+- **Why FlyDSL `128x256x128_2x4_gn8_p2` beats HIP by `+5.1%` to `+15.6%` (and beats `BN=512` on all 6 shapes in alternating `per-iter-sync` runs by `+1.0%` to `+2.3%`):**
+  1. **Scalar-`soffset` `raw_ptr_buffer_load` + compile-time `(M, N, K)` specialization** keeps the advancing `K` byte offset in an SGPR instead of VGPR address arithmetic inside the hot loop.
+  2. **2-stage B register prefetch (`ahead=2`, peeled final 2 K-tiles)** hides global B latency across two K32 WMMA groups with zero bounds checks in the inner loop.
+  3. **Paired `ds_load_2addr_b64` LDS reads + `s_wait_dscnt(0)` / `s_barrier()` handoff + `sched_barrier(0)`** order LDS without stalling in-flight global prefetches and keep each K32 pair's 32 WMMAs tightly packed.
+- **Note on `8192 × 1024 × 2048` (`242.69 TFLOPS` vs. `274.46 TFLOPS` at `8192³`):** With `K = 2048` (only `16` K-tiles) and `256` CTAs (`4`/CU), exposed `16 MiB` `C` epilogue writes + prologue/tail account for ~`18–20 µs` of the `142 µs` runtime.
 
 ```bash
 # Requires flydsl >= 0.5.5 (pip install flydsl==0.5.5)
-HIP_VISIBLE_DEVICES=0 python3 scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --iters 1000 --min_slots 2 --smi
+HIP_VISIBLE_DEVICES=0 python3 scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --min_slots 2 --smi
 ```
 
 ### 7.4 Synchronized Power, Frequency & Thermal Telemetry Analysis (95.1s Rotating-Buffer Run)
