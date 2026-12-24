@@ -270,7 +270,7 @@
   <text x="1859" y="1275" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Shader Engine 3</text>
   <text x="1859" y="1298" font-family="monospace" font-size="12.5" fill="#94A3B8" text-anchor="middle">2 SA · 16 CUs · 32 SIMD32</text>
 
-  <text x="754" y="1346" font-family="monospace" font-size="13.5" fill="#34D399">• Wave32 · 16 waves/SIMD (2,048 max waves) · FP8 WMMA: 2,048 FLOPs/cycle/CU (131.072 TFLOPS @ 1 GHz)</text>
+  <text x="754" y="1346" font-family="monospace" font-size="13.5" fill="#34D399">• Wave32 · 16 waves/SIMD (2,048 max waves) · FP8 WMMA: 2,048 FLOPs/cycle/CU (389.3 TFLOPS @ 2.97 GHz)</text>
   <text x="754" y="1367" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#94A3B8">• Once waves land on CUs, FP8 GEMM runs at ~90–92% estimated WMMA_Util; both #13775 and #9228 originate upstream in CP_MEC1 / MES.</text>
 
   <!-- ==================== LAYER 4: REAL AI WORKLOAD -> ISSUE MAPPING ==================== -->

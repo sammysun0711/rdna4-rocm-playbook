@@ -103,7 +103,7 @@ This **sampled-clock estimate** helps separate **SMU clock droop** (where estima
 
 Both kernels use the exact same `128×256×128_2x4_gn8` Hybrid B-Preshuffle algorithm and uniform random FP8 inputs (`--rotating 512`, `cold=80`).
 
-### 3.1 FlyDSL ([`flydsl_fp8_gemm_gfx1201.py`](https://github.com/sammysun0711/rdna4-rocm-playbook/pull/8))
+### 3.1 FlyDSL ([`flydsl_fp8_gemm_gfx1201.py`](../scripts/fp8-gemm/flydsl_fp8_gemm_gfx1201.py))
 
 | Shape                | Timing Mode     | `cold / iters` | Mean Latency              | TFLOPS     | Live SCLK | Power / `V_gfx`  | Hotspot / Mem | `WMMA_Util` |
 | -------------------- | --------------- | -------------- | ------------------------: | ---------: | --------: | ---------------- | ------------- | ----------: |
