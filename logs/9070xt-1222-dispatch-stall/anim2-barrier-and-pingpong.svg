@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 680" width="1320" height="680">
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; }
+    .mono { font-family: monospace; }
+  </style>
+
+  <!-- Background & Header -->
+  <rect width="1320" height="680" fill="#F8FAFC"/>
+  <rect width="1320" height="72" fill="#0F172A"/>
+  <text x="30" y="34" font-size="22" font-weight="bold" fill="#FFFFFF">Animation 2: TheRock #9228 / #9297 — Where the BARRIER_AND Block &amp; Ping-Pong Happen</text>
+  <text x="30" y="57" font-size="13.5" fill="#94A3B8">Control Path (MES maps 5+ queues across 2 pipes) + Fast Path (CP_MEC1 ping-pongs HQD 0 ↔ blocked HQD 1) work together.</text>
+
+  <!-- LEFT PANEL: PIPE 0 COLLISION -->
+  <rect x="30" y="92" width="760" height="398" rx="12" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+  <rect x="30" y="92" width="760" height="34" rx="12" fill="#FEF3C7"/>
+  <rect x="30" y="112" width="760" height="14" fill="#FEF3C7"/>
+  <text x="48" y="115" font-size="15" font-weight="bold" fill="#92400E">MEC Pipe 0 Collision (Same Pipe): Busy HQD 0 vs. Blocked HQD 1</text>
+
+  <!-- HQD 0 Status Card -->
+  <rect x="50" y="142" width="335" height="118" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <text x="66" y="166" font-size="14" class="mono" font-weight="bold" fill="#065F46">User HQD 0 — Main Stream (Busy)</text>
+  <text x="66" y="188" font-size="12.5" fill="#1E293B">• Running small kernels: K1 → K2 → K3</text>
+  <text x="66" y="208" font-size="12.5" fill="#1E293B">• HIP sets AQL bar=1 on every kernel</text>
+  <text x="66" y="228" font-size="12.5" font-weight="bold" fill="#991B1B">• At bar=1 wait, sees HQD 1 wake up →</text>
+  <text x="66" y="246" font-size="12" class="mono" font-weight="bold" fill="#991B1B">  calls AqlBarrierBitOffload()!</text>
+
+  <!-- HQD 1 Status Card (EXPLICIT BLOCK LOCATION) -->
+  <rect x="405" y="142" width="365" height="118" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5"/>
+  <text x="421" y="166" font-size="14" class="mono" font-weight="bold" fill="#991B1B">User HQD 1 — Aux Stream [BLOCKED HERE]</text>
+  <text x="421" y="188" font-size="12.5" fill="#1E293B">• Blocked on hipStreamWaitEvent(E_main)</text>
+  <text x="421" y="208" font-size="12.5" class="mono" font-weight="bold" fill="#991B1B">• AQL BARRIER_AND = UNSATISFIED</text>
+  <text x="421" y="228" font-size="12.5" fill="#92400E">• barrier_retry=1, sleeps QUE_SLEEP=0x40</text>
+  <text x="421" y="246" font-size="12.5" font-weight="bold" fill="#B45309">• Timer expires → reconnects → FAILS again</text>
+
+  <!-- ANIMATED PIPE 0 TIMELINE (Shows exact execution vs wasted switch time!) -->
+  <text x="50" y="286" font-size="13.5" font-weight="bold" fill="#0F172A">Pipe 0 Active Execution Timeline (Notice the red wasted switch gap between K1 and K2):</text>
+
+  <!-- Timeline Track Background -->
+  <rect x="50" y="298" width="720" height="58" rx="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Segment 1: K1 runs on HQD 0 (3 us) -->
+  <rect x="54" y="304" width="0" height="46" rx="4" fill="#10B981">
+    <animate attributeName="width" values="0;95;95;95;95;0" keyTimes="0;0.14;0.88;0.92;0.98;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="101" y="332" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">K1 (3µs)</text>
+
+  <!-- Segment 2: HQD 0 Disconnects + HQD 1 Connects & FAILS BARRIER_AND + HQD 0 Reconnects (+18-47 us STALL!) -->
+  <rect x="153" y="304" width="0" height="46" rx="4" fill="#DC2626">
+    <animate attributeName="width" values="0;0;155;155;155;0" keyTimes="0;0.14;0.34;0.88;0.98;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="230" y="324" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1. Offload HQD 0</text>
+  <text x="230" y="340" font-size="11" fill="#FEE2E2" text-anchor="middle">Disconnect</text>
+
+  <rect x="312" y="304" width="0" height="46" rx="4" fill="#D97706">
+    <animate attributeName="width" values="0;0;0;175;175;0" keyTimes="0;0.14;0.34;0.56;0.98;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="399" y="324" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2. HQD 1 Re-Probes</text>
+  <text x="399" y="340" font-size="11" fill="#FEF3C7" text-anchor="middle">BARRIER_AND BLOCKED!</text>
+
+  <rect x="491" y="304" width="0" height="46" rx="4" fill="#DC2626">
+    <animate attributeName="width" values="0;0;0;0;155;0" keyTimes="0;0.14;0.34;0.56;0.76;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="568" y="324" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3. Reconnect HQD 0</text>
+  <text x="568" y="340" font-size="11" fill="#FEE2E2" text-anchor="middle">QueueConnect</text>
+
+  <!-- Segment 3: K2 finally runs on HQD 0 -->
+  <rect x="650" y="304" width="0" height="46" rx="4" fill="#10B981">
+    <animate attributeName="width" values="0;0;0;0;0;114;0" keyTimes="0;0.14;0.34;0.56;0.76;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="707" y="332" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">K2 (3µs)</text>
+
+  <!-- Bracket showing wasted ping-pong cost -->
+  <line x1="153" y1="366" x2="646" y2="366" stroke="#DC2626" stroke-width="2"/>
+  <line x1="153" y1="360" x2="153" y2="372" stroke="#DC2626" stroke-width="2"/>
+  <line x1="646" y1="360" x2="646" y2="372" stroke="#DC2626" stroke-width="2"/>
+  <text x="400" y="386" font-size="13" font-weight="bold" fill="#991B1B" text-anchor="middle">Total Round Trip (Steps 1–3: 2 Full HQD Switches) = +7–47 µs/kernel (3–15× Slowdown!)</text>
+
+  <!-- Causal Proof & Kernel HQD note -->
+  <rect x="50" y="402" width="720" height="72" rx="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="66" y="424" font-size="12.5" font-weight="bold" fill="#92400E">Control Path + Fast Path Interaction (Why LLM Decode Drops ~2× on gfx1201):</text>
+  <text x="66" y="444" font-size="12.5" fill="#78350F">• Control (MES) maps both streams to Pipe 0 (2 User HQDs/pipe) → Fast Path (CP_MEC1) ping-pongs.</text>
+  <text x="66" y="464" font-size="12.5" class="mono" fill="#78350F">• Causal proof: QUE_SLEEP 0x01→35.1 µs | 0x40 (default)→18.6 µs | 0xff→3.5 µs</text>
+
+  <!-- RIGHT PANEL: SEPARATE PIPES (WORKAROUND) -->
+  <rect x="812" y="92" width="478" height="398" rx="12" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+  <rect x="812" y="92" width="478" height="34" rx="12" fill="#DCFCE7"/>
+  <rect x="812" y="112" width="478" height="14" fill="#DCFCE7"/>
+  <text x="830" y="115" font-size="15" font-weight="bold" fill="#065F46">Workaround: GPU_MAX_HW_QUEUES=2 (Separate Pipes)</text>
+
+  <!-- Pipe 0 clean -->
+  <rect x="832" y="142" width="438" height="114" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <text x="848" y="166" font-size="13.5" class="mono" font-weight="bold" fill="#065F46">Pipe 0: User HQD 0 (Busy ONLY)</text>
+  <rect x="848" y="180" width="84" height="30" rx="4" fill="#10B981"/><text x="890" y="200" font-size="12" font-weight="bold" fill="#FFF" text-anchor="middle">K1 (3µs)</text>
+  <rect x="938" y="180" width="84" height="30" rx="4" fill="#10B981"/><text x="980" y="200" font-size="12" font-weight="bold" fill="#FFF" text-anchor="middle">K2 (3µs)</text>
+  <rect x="1028" y="180" width="84" height="30" rx="4" fill="#10B981"/><text x="1070" y="200" font-size="12" font-weight="bold" fill="#FFF" text-anchor="middle">K3 (3µs)</text>
+  <rect x="1118" y="180" width="84" height="30" rx="4" fill="#10B981"/><text x="1160" y="200" font-size="12" font-weight="bold" fill="#FFF" text-anchor="middle">K4 (3µs)</text>
+  <text x="848" y="236" font-size="12.5" font-weight="bold" fill="#047857">No competing queue → 2.35–3.4 µs/kernel!</text>
+
+  <!-- Pipe 1 isolated waiter -->
+  <rect x="832" y="272" width="438" height="106" rx="8" fill="#F0FDF4" stroke="#10B981" stroke-width="2"/>
+  <text x="848" y="296" font-size="13.5" class="mono" font-weight="bold" fill="#065F46">Pipe 1: User HQD 2 (Blocked ONLY)</text>
+  <text x="848" y="320" font-size="12.5" fill="#1E293B">• Blocked on BARRIER_AND, alone on Pipe 1</text>
+  <text x="848" y="340" font-size="12.5" fill="#047857" font-weight="bold">• SubAqlCheckActiveQueues() == 0</text>
+  <text x="848" y="360" font-size="12.5" fill="#047857" font-weight="bold">• IQ timer NEVER arms; zero cross-queue switch!</text>
+
+  <!-- Proper FW Fix -->
+  <rect x="832" y="394" width="438" height="80" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="848" y="418" font-size="13" font-weight="bold" fill="#1E3A8A">Proper CP_MEC1 Firmware Fix (In Progress):</text>
+  <text x="848" y="440" font-size="12.5" fill="#1E293B">1. Port IqTimerRetryOffload (no HQD reconnect)</text>
+  <text x="848" y="460" font-size="12.5" fill="#1E293B">2. Bounded skip of barrier_retry + backoff</text>
+
+  <!-- BOTTOM PANEL: REVIEWER EVALUATION CHECKLIST -->
+  <rect x="30" y="508" width="1260" height="152" rx="12" fill="#0F172A"/>
+  <text x="50" y="536" font-size="15.5" font-weight="bold" fill="#38BDF8">How to Evaluate TheRock #9228 / #9297 (Reviewer Checklist)</text>
+  <text x="50" y="564" font-size="13" class="mono" fill="#E2E8F0">1. Reproduce:  queue_repro.hip / pipe_probe.hip (2+ streams, 1 blocked on hipStreamWaitEvent) → 10–50 µs/kernel.</text>
+  <text x="50" y="588" font-size="13" class="mono" fill="#34D399">2. Isolate:    Re-run with GPU_MAX_HW_QUEUES=2 → drops to ~2.4–3.4 µs/kernel (confirms pipe collision, NOT PR #10).</text>
+  <text x="50" y="612" font-size="13" class="mono" fill="#FDE68A">3. HQD Proof:  hqdsnap.py (/sys/kernel/debug/kfd/hqds) → slow runs show same pipe + barrier_retry=1 + IQ timer active.</text>
+  <text x="50" y="636" font-size="13" class="mono" fill="#94A3B8">4. Pass Gate:  Patched MEC FW matches ~3 µs/kernel with default queues &amp; vLLM TPOT drops 31–35 ms → ~17.6 ms.</text>
+</svg>

@@ -1,0 +1,12 @@
+### gemm_aql_bar0 (HIP_VISIBLE_DEVICES=0, 8192x8192x8192 FP8 GEMM, 200 iters, split acquire/release + 8/8 C ok)
+1. HIP per-iter-sync  (200 iters)      :  4.105 ms (267.85 TFLOPS) [HIP event]
+2. HIP back-to-back   (200 iters)      :  4.345 ms (253.03 TFLOPS) [HIP event]
+3a.HSA AQL bar=1 acq=NONE rel=NONE s=0 :  4.119 ms (266.94 TFLOPS) [host, 8/8 C ok]
+3b.HSA AQL bar=1 acq=NONE rel=AGT  s=0 :  4.126 ms (266.46 TFLOPS) [host, 8/8 C ok]
+3c.HSA AQL bar=1 acq=NONE rel=SYS  s=0 :  4.143 ms (265.37 TFLOPS) [host, 8/8 C ok]
+4a.HSA AQL bar=1 acq=AGT  rel=NONE s=0 :  4.374 ms (251.39 TFLOPS) [host, 8/8 C ok]
+4b.HSA AQL bar=1 acq=SYS  rel=NONE s=0 :  4.380 ms (251.00 TFLOPS) [host, 8/8 C ok]
+4c.HSA AQL bar=1 acq=SYS  rel=SYS  s=0 :  4.392 ms (250.34 TFLOPS) [host, 8/8 C ok]
+5. HSA AQL bar=0 (8-slot batched)  s=0 :  4.182 ms (262.88 TFLOPS) [host, 8/8 C ok]
+6. HSA AQL bar=1 acq=SYS  rel=SYS  s=1 :  4.369 ms (251.68 TFLOPS) [host, 8/8 C ok]
+7. HSA AQL bar=1 acq=NONE rel=NONE s=1 :  4.371 ms (251.56 TFLOPS) [host, 8/8 C ok]

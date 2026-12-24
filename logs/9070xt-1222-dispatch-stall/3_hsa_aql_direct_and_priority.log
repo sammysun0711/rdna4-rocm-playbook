@@ -1,0 +1,33 @@
+### gap_hsa_direct (ROCR_VISIBLE_DEVICES=0, raw HSA AQL direct ring packets)
+HSA GPU agent: gfx1201 (0000:03:00.0)
+[RAW HSA: L=900us  bar=1 fence=SYS  sig=0]
+  L  : dur_p50=  900.0 us | gap_before_p50=    5.4 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   13.8 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    5.5 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    5.4 us
+[RAW HSA: L=1500us bar=1 fence=SYS  sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    4.8 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   18.3 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=  264.8 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    4.8 us
+[RAW HSA: L=1500us bar=1 fence=NONE sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    3.4 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=   17.0 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=  265.4 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    3.3 us
+[RAW HSA: L=1500us bar=0 fence=NONE sig=0]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    1.4 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=-1498.6 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    1.4 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    1.4 us
+[RAW HSA: L=1500us bar=1 fence=SYS  sig=1]
+  L  : dur_p50= 1500.0 us | gap_before_p50=    7.3 us
+  P+1: dur_p50=    0.0 us | gap_before_p50=  283.1 us
+  P+2: dur_p50=    0.0 us | gap_before_p50=    7.6 us
+  P+3: dur_p50=    0.0 us | gap_before_p50=    7.2 us
+
+### test_hsa_prio (ROCR_VISIBLE_DEVICES=0, LOW / NORMAL / HIGH, L=1500 us)
+HSA GPU agent: gfx1201 (0000:03:00.0)
+PRIORITY_LOW     | P+1 gap=  15.5 us | P+2 gap= 266.3 us
+PRIORITY_NORMAL  | P+1 gap=  15.2 us | P+2 gap= 265.1 us
+PRIORITY_HIGH    | P+1 gap=  15.2 us | P+2 gap= 265.1 us
