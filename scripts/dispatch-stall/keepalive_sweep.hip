@@ -72,18 +72,19 @@ int main() {
         CK(hipDeviceSynchronize());
         CK(hipMemcpy(h0.data(), d_s0, 2 * M * sizeof(unsigned long long), hipMemcpyDeviceToHost));
 
-        std::vector<double> dl, gp1, gp2, grp;
+        std::vector<double> dl, dp1, gp1, gp2, grp;
         int stalls = 0;
         for (int g = 2; g < G; ++g) {
             dl.push_back((double)(h0[2*(4*g+0)+1] - h0[2*(4*g+0)]) / tpu);
+            double d1 = (double)(h0[2*(4*g+1)+1] - h0[2*(4*g+1)]) / tpu;
             double g1 = (double)((long long)h0[2*(4*g+1)] - (long long)h0[2*(4*g+0)+1]) / tpu;
             double g2 = (double)((long long)h0[2*(4*g+2)] - (long long)h0[2*(4*g+1)+1]) / tpu;
-            gp1.push_back(g1); gp2.push_back(g2);
-            if (g1 > 100.0 || g2 > 100.0) stalls++;
+            dp1.push_back(d1); gp1.push_back(g1); gp2.push_back(g2);
+            if (d1 > 100.0 || g1 > 100.0 || g2 > 100.0) stalls++;
             if (g + 1 < G) grp.push_back((double)((long long)h0[2*(4*(g+1)+0)] - (long long)h0[2*(4*g+0)]) / tpu);
         }
-        printf("S1 T=%6d us (n=%3d) | S0 L=%6.1f us | P+1=%5.1f us | P+2=%6.1f us | grp=%6.1f us | stalls=%2d/%d\n",
-               T, n1, med(dl), med(gp1), med(gp2), med(grp), stalls, G - 2);
+        printf("S1 T=%6d us (n=%3d) | S0 L=%6.1f us | P+1 dur=%4.1f gap=%5.1f us | P+2=%6.1f us | grp=%6.1f us | stalls=%2d/%d\n",
+               T, n1, med(dl), med(dp1), med(gp1), med(gp2), med(grp), stalls, G - 2);
     }
 
     CK(hipStreamDestroy(s0));
