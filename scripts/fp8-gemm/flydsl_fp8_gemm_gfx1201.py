@@ -51,7 +51,7 @@ def _check_flydsl_version() -> str:
     return ver
 
 
-FLYDSL_VER = _check_flydsl_version()
+FLYDSL_VER = "unknown"
 
 import flydsl.compiler as flyc  # noqa: E402
 import flydsl.expr as fx  # noqa: E402
@@ -72,16 +72,24 @@ def compile_fp8_gemm(M: int, N: int, K: int,
                      BM: int = 128, BN: int = 256, BK: int = 128,
                      WM: int = 2, WN: int = 4, GROUP_SIZE: int = 8,
                      PAD: int = 2, AHEAD: int = 2):
+    # Note: BK=128 uses 255 VGPRs (0 spills); epilogue/prefetch changes should check VGPR count.
     assert BK in (64, 128), "BK must be 64 or 128"
+    assert BM == WM * 64 and BN == WN * 64, (
+        f"Each wave computes a fixed 64x64 output tile; expected BM=WM*64, BN=WN*64 "
+        f"(got BM={BM}, BN={BN}, WM={WM}, WN={WN})"
+    )
     assert M % BM == 0 and N % BN == 0 and K % (2 * BK) == 0, (
         f"Shape {M}x{N}x{K} must be divisible by {BM}x{BN}x{2 * BK}"
     )
     assert max(M * K, N * K, M * N * 2) < 2**31, "Matrix byte offsets must fit signed 32-bit"
 
     THREADS = WM * WN * 32
+    assert (BM * BK) % (16 * THREADS) == 0 and (THREADS * 16) % BK == 0, (
+        f"A-tile load geometry ({BM}x{BK}) must divide evenly across {THREADS} threads"
+    )
     GM, GN = M // BM, N // BN
     GROUP = min(GROUP_SIZE, GN)
-    assert GN % GROUP == 0, f"GN={GN} must be divisible by GROUP={GROUP}"
+    assert GROUP >= 1, "GROUP_SIZE must be >= 1"
     PAIRS = BK // 32
     assert 1 <= AHEAD <= PAIRS, f"AHEAD must be in [1, {PAIRS}]"
     STRIDE = BM + PAD              # in 8-byte units
@@ -95,8 +103,15 @@ def compile_fp8_gemm(M: int, N: int, K: int,
                         scale_a: fx.Tensor, scale_b: fx.Tensor):
         tid = fx.Uint32(gpu.thread_id("x"))
         pid = fx.Uint32(gpu.block_id("x"))
-        by = pid // (GROUP * GM) * GROUP + pid % GROUP
-        bx = (pid // GROUP) % GM
+        # Matches fp8_gemm_gfx1201.hip partial-last-group N-swizzle (handles GN % GROUP != 0)
+        num_pid_in_group = GROUP * GM
+        group_id = pid // num_pid_in_group
+        first_pid_n = group_id * GROUP
+        rem_n = fx.Uint32(GN) - first_pid_n
+        group_size_n = (rem_n < GROUP).select(rem_n, fx.Uint32(GROUP))
+        pid_in_grp = pid % num_pid_in_group
+        by = first_pid_n + (pid_in_grp % group_size_n)
+        bx = pid_in_grp // group_size_n
 
         lane = tid % 32
         lo, hi = lane % 16, lane // 16
@@ -177,7 +192,8 @@ def compile_fp8_gemm(M: int, N: int, K: int,
         mid = compute(result, K - 2 * BK, 0, 1)
         acc = compute(mid, K - BK, 1, 0)
 
-        # Round-to-nearest-even FP32 -> BF16 matching fp8_gemm_gfx1201.hip
+        # Round-to-nearest-even FP32 -> BF16 (intentionally bit-identical to fp8_gemm_gfx1201.hip
+        # f32_to_bf16 for finite inputs; add an explicit NaN guard if NaN payloads must be preserved).
         def to_bf16(val):
             bits = val.bitcast(fx.Uint32)
             rounded = bits + 32767 + ((bits >> 16) & 1)
@@ -206,7 +222,7 @@ def compile_fp8_gemm(M: int, N: int, K: int,
 
 def run_kernel(launcher, *args):
     if not hasattr(launcher, "_cf"):
-        launcher._cf = flyc.compile(launcher, *args)
+        launcher._cf = flyc.compile(launcher, *args, compile_only=True)
     launcher._cf(*args)
 
 
@@ -221,16 +237,44 @@ def make_fp8_tensor(shape, seed: int, const_data: bool = False) -> torch.Tensor:
     return (sign | exp | mant).view(torch.float8_e4m3fn)
 
 
-def _sample_amd_smi(stop_ev: threading.Event, samples: list[str]):
+def _resolve_amd_smi_gpu(explicit_gpu: int = -1) -> int | None:
+    """Match active PyTorch CUDA device 0 to its amd-smi GPU index by PCI domain:bus:dev."""
+    if explicit_gpu >= 0:
+        return explicit_gpu
+    try:
+        props = torch.cuda.get_device_properties(0)
+        dom = getattr(props, "pci_domain_id", 0)
+        bus = getattr(props, "pci_bus_id", -1)
+        dev = getattr(props, "pci_device_id", -1)
+        if bus < 0 or dev < 0:
+            return 0
+        target_bdf = f"{dom:04x}:{bus:02x}:{dev:02x}.0"
+        out = subprocess.check_output(["amd-smi", "list"], text=True, timeout=3)
+        cur_gpu = None
+        for line in out.splitlines():
+            gm = re.search(r"GPU:\s*(\d+)", line)
+            if gm:
+                cur_gpu = int(gm.group(1))
+            bm = re.search(r"BDF:\s*([0-9a-fA-F:]+)\.(\d+)", line)
+            if bm and cur_gpu is not None:
+                if f"{bm.group(1).lower()}.{bm.group(2)}" == target_bdf:
+                    return cur_gpu
+    except Exception:
+        pass
+    return None
+
+
+def _sample_amd_smi(gpu_id: int, stop_ev: threading.Event, samples: list[str]):
     while not stop_ev.is_set():
         try:
             out = subprocess.check_output(
-                ["amd-smi", "metric", "-g", "0", "-p", "-c", "-t"], text=True, timeout=2
+                ["amd-smi", "metric", "-g", str(gpu_id), "-p", "-c", "-t"], text=True, timeout=2
             )
-            samples.append(out)
+            if not stop_ev.is_set():
+                samples.append(out)
         except Exception:
             pass
-        time.sleep(0.5)
+        stop_ev.wait(0.2)
 
 
 def _parse_amd_smi(samples: list[str]):
@@ -250,16 +294,22 @@ def _parse_amd_smi(samples: list[str]):
 
 
 def accuracy_check():
-    M, N, K = 512, 512, 512
-    A = make_fp8_tensor((M, K), 1234, const_data=False)
-    B = make_fp8_tensor((N, K), 5678, const_data=False)
-    sa = torch.rand(M, device="cuda", dtype=torch.float32) + 0.5
-    sb = torch.rand(N, device="cuda", dtype=torch.float32) + 0.5
-    B_shuf = preshuffle_b_n64k32(B.view(torch.uint8))
-    ref = (A.float() @ B.float().T) * sa[:, None] * sb[None, :]
-    ref_bf16 = ref.to(torch.bfloat16)
     stream = torch.cuda.current_stream()
-    for bk in (128, 64):
+    cases = [
+        (512, 512, 512, 128),
+        (512, 512, 512, 64),
+        (2048, 2048, 512, 128),    # exercises GROUP=8 swizzle
+        (8192, 1024, 2048, 128),   # exercises benchmark shape (GROUP=4)
+        (128, 2304, 256, 128),     # exercises partial last N-group (GN=9, GROUP=8)
+    ]
+    for M, N, K, bk in cases:
+        A = make_fp8_tensor((M, K), 1234, const_data=False)
+        B = make_fp8_tensor((N, K), 5678, const_data=False)
+        sa = torch.rand(M, device="cuda", dtype=torch.float32) + 0.5
+        sb = torch.rand(N, device="cuda", dtype=torch.float32) + 0.5
+        B_shuf = preshuffle_b_n64k32(B.view(torch.uint8))
+        ref = (A.float() @ B.float().T) * sa[:, None] * sb[None, :]
+        ref_bf16 = ref.to(torch.bfloat16)
         C = torch.empty((M, N), device="cuda", dtype=torch.bfloat16)
         kern = compile_fp8_gemm(M, N, K, 128, 256, bk, 2, 4, 8, 2, 2)
         run_kernel(kern, C, A.view(torch.int32), B_shuf, sa, sb, stream)
@@ -268,12 +318,12 @@ def accuracy_check():
         diff = (C.float() - ref).abs()
         mask = ref.abs() > 1.0
         max_abs = diff.max().item()
-        max_rel = (diff[mask] / ref.abs()[mask]).max().item()
+        max_rel = (diff[mask] / ref.abs()[mask]).max().item() if mask.any() else 0.0
         rel_l2 = (diff.norm() / ref.norm()).item()
         bf16_mm = (C != ref_bf16).sum().item()
-        ok = (non_finite == 0) and (max_rel < 0.01)
+        ok = (non_finite == 0) and (bf16_mm == 0) and (max_rel < 0.01)
         print(
-            f"Accuracy check (512x512x512, BK={bk}, ahead=2, random FP8 + per-tok/ch scales): "
+            f"Accuracy check ({M}x{N}x{K}, BK={bk}, ahead=2, random FP8 + per-tok/ch scales): "
             f"max_abs={max_abs:.6f}, max_rel={max_rel:.6f}, rel_l2={rel_l2:.6f}, "
             f"bf16_mismatches={bf16_mm}/{M*N}, non_finite={non_finite} {'PASS' if ok else 'FAIL'}",
             flush=True,
@@ -310,9 +360,16 @@ def main():
     p.add_argument("--const_data", action="store_true", help="Fill A/B with constant 1.0 (0x38) instead of random FP8")
     p.add_argument("--shapes", nargs="*", default=[], help="Shapes as MxNxK (default: 6-shape suite)")
     p.add_argument("--smi", action="store_true", help="Sample amd-smi power/SCLK/temp during timed loop")
+    p.add_argument("--smi_gpu", type=int, default=-1, help="Explicit amd-smi GPU index (-1 = auto-match by PCI BDF)")
     p.add_argument("--back_to_back", action="store_true",
                    help="Use queued back-to-back aggregate timing (default: per-iter-sync for single-kernel efficiency)")
     args = p.parse_args()
+
+    global FLYDSL_VER
+    FLYDSL_VER = _check_flydsl_version()
+    smi_gpu = _resolve_amd_smi_gpu(args.smi_gpu) if args.smi else None
+    if args.smi and smi_gpu is None:
+        print("WARNING: could not match active CUDA device to amd-smi GPU index; disabling --smi", file=sys.stderr)
 
     print(
         f"FlyDSL Hybrid B-Preshuffle FP8 GEMM | GPU: {torch.cuda.get_device_name(0)} | "
@@ -376,8 +433,9 @@ def main():
             samples: list[str] = []
             stop_ev = threading.Event()
             th = None
-            if args.smi:
-                th = threading.Thread(target=_sample_amd_smi, args=(stop_ev, samples), daemon=True)
+            t_wall0 = time.monotonic()
+            if smi_gpu is not None:
+                th = threading.Thread(target=_sample_amd_smi, args=(smi_gpu, stop_ev, samples), daemon=True)
                 th.start()
 
             times = []
@@ -389,7 +447,7 @@ def main():
                 e.record()
                 e.synchronize()
                 mean_ms = s.elapsed_time(e) / iters
-                med_ms = p10 = p90 = mean_ms
+                med_str = "med     N/A (   N/A TFLOPS) | p10=  N/A p90=  N/A ms"
             else:
                 for i in range(iters):
                     s.record()
@@ -401,20 +459,26 @@ def main():
                 med_ms = statistics.median(times)
                 st = sorted(times)
                 p10, p90 = st[len(st) // 10], st[(len(st) * 9) // 10]
+                med_str = f"med {med_ms:7.3f} ms ({flops/(med_ms*1e-3)/1e12:6.2f} TFLOPS) | p10={p10:.3f} p90={p90:.3f} ms"
 
+            elapsed_s = time.monotonic() - t_wall0
             smi_str = ""
             if th is not None:
                 stop_ev.set()
                 th.join(timeout=2)
                 pwr, sclk, temp, ns = _parse_amd_smi(samples)
                 if ns > 0:
-                    util_str = f" util={100.0 * (flops/(mean_ms*1e-3)/1e12) / (131.072 * (sclk/1000.0)):.1f}%" if sclk > 0 else ""
-                    smi_str = f" | smi({ns}): {pwr:.0f}W {sclk:.0f}MHz {temp:.0f}C{util_str}"
+                    util_val = 100.0 * (flops / (mean_ms * 1e-3) / 1e12) / (131.072 * (sclk / 1000.0)) if sclk > 0 else 0.0
+                    util_str = (
+                        f" util={util_val:.1f}%"
+                        if (ns >= 5 and elapsed_s >= 2.0 and 0.0 < util_val <= 100.0)
+                        else " util=N/A"
+                    )
+                    smi_str = f" | smi(g{smi_gpu},n={ns}): {pwr:.0f}W {sclk:.0f}MHz {temp:.0f}C{util_str}"
 
             print(
                 f"  {name} | slots={num_slots:2d} | mean {mean_ms:7.3f} ms ({flops/(mean_ms*1e-3)/1e12:6.2f} TFLOPS) | "
-                f"med {med_ms:7.3f} ms ({flops/(med_ms*1e-3)/1e12:6.2f} TFLOPS) | "
-                f"p10={p10:.3f} p90={p90:.3f} ms{smi_str}",
+                f"{med_str}{smi_str}",
                 flush=True,
             )
 

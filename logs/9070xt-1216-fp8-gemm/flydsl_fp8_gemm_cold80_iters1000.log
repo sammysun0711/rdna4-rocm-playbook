@@ -1,28 +1,31 @@
-### FlyDSL: HIP_VISIBLE_DEVICES=0 python3 flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --iters 1000 --min_slots 2 --smi
+### FlyDSL (per-iter-sync): HIP_VISIBLE_DEVICES=0 python3 flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --iters 1000 --min_slots 2 --smi
 FlyDSL Hybrid B-Preshuffle FP8 GEMM | GPU: AMD Radeon RX 9070 XT | torch 2.14.0+rocm10.2.0 | flydsl 0.5.5 | data=random_fp8
-Accuracy check (512x512x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249718, max_rel=0.003891, rel_l2=0.001652, bf16_mismatches=0/262144, non_finite=0 PASS
-Accuracy check (512x512x512, BK=64, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249718, max_rel=0.003891, rel_l2=0.001652, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (512x512x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249809, max_rel=0.003890, rel_l2=0.001655, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (512x512x512, BK=64, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249390, max_rel=0.003891, rel_l2=0.001661, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (2048x2048x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249931, max_rel=0.003891, rel_l2=0.001659, bf16_mismatches=0/4194304, non_finite=0 PASS
+Accuracy check (8192x1024x2048, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.499969, max_rel=0.003891, rel_l2=0.001658, bf16_mismatches=0/8388608, non_finite=0 PASS
+Accuracy check (128x2304x256, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.248299, max_rel=0.003890, rel_l2=0.001654, bf16_mismatches=0/294912, non_finite=0 PASS
 
 === Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 8 | mean   0.612 ms (224.52 TFLOPS) | med   0.528 ms (260.51 TFLOPS) | p10=0.493 p90=0.771 ms | smi(2): 166W 1561MHz 57C util=109.7%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 8 | mean   0.523 ms (262.98 TFLOPS) | med   0.524 ms (262.21 TFLOPS) | p10=0.500 p90=0.540 ms | smi(1): 87W 1090MHz 67C util=184.1%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 8 | mean   0.518 ms (265.34 TFLOPS) | med   0.520 ms (264.27 TFLOPS) | p10=0.496 p90=0.533 ms | smi(g0,n=2): 196W 1578MHz 54C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 8 | mean   0.527 ms (260.83 TFLOPS) | med   0.528 ms (260.51 TFLOPS) | p10=0.510 p90=0.542 ms | smi(g0,n=2): 276W 2014MHz 64C util=N/A
 
 === Shape 8192x1024x2048 | problem=34 MiB | rotating=512 MiB => 16 slots (total 544 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots=16 | mean   0.145 ms (237.02 TFLOPS) | med   0.145 ms (236.54 TFLOPS) | p10=0.140 p90=0.148 ms | smi(1): 274W 2090MHz 69C util=86.5%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots=16 | mean   0.147 ms (233.09 TFLOPS) | med   0.147 ms (233.42 TFLOPS) | p10=0.144 p90=0.150 ms | smi(1): 122W 1321MHz 64C util=134.6%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots=16 | mean   0.145 ms (237.16 TFLOPS) | med   0.145 ms (236.48 TFLOPS) | p10=0.141 p90=0.148 ms | smi(g0,n=1): 306W 2476MHz 65C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots=16 | mean   0.147 ms (233.32 TFLOPS) | med   0.148 ms (232.54 TFLOPS) | p10=0.143 p90=0.150 ms | smi(g0,n=1): 252W 2083MHz 65C util=N/A
 
 === Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean   4.027 ms (273.05 TFLOPS) | med   4.022 ms (273.37 TFLOPS) | p10=3.979 p90=4.080 ms | smi(8): 301W 2208MHz 73C util=94.3%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean   4.059 ms (270.87 TFLOPS) | med   4.059 ms (270.91 TFLOPS) | p10=4.028 p90=4.089 ms | smi(8): 306W 2217MHz 76C util=93.2%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean   4.021 ms (273.46 TFLOPS) | med   4.018 ms (273.65 TFLOPS) | p10=3.980 p90=4.068 ms | smi(g0,n=16): 315W 2294MHz 75C util=91.0%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean   4.071 ms (270.11 TFLOPS) | med   4.068 ms (270.27 TFLOPS) | p10=4.025 p90=4.115 ms | smi(g0,n=16): 315W 2272MHz 78C util=90.7%
 
 === Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  16.286 ms (270.05 TFLOPS) | med  16.287 ms (270.03 TFLOPS) | p10=16.126 p90=16.446 ms | smi(30): 315W 2203MHz 81C util=93.5%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  16.441 ms (267.50 TFLOPS) | med  16.369 ms (268.68 TFLOPS) | p10=16.327 p90=16.734 ms | smi(30): 314W 2186MHz 86C util=93.3%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  16.289 ms (270.01 TFLOPS) | med  16.278 ms (270.19 TFLOPS) | p10=16.190 p90=16.407 ms | smi(g0,n=62): 316W 2219MHz 84C util=92.8%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  16.375 ms (268.59 TFLOPS) | med  16.365 ms (268.74 TFLOPS) | p10=16.320 p90=16.446 ms | smi(g0,n=62): 316W 2197MHz 86C util=93.3%
 
 === Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  32.424 ms (271.28 TFLOPS) | med  32.421 ms (271.31 TFLOPS) | p10=32.351 p90=32.501 ms | smi(58): 316W 2185MHz 87C util=94.7%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  32.743 ms (268.64 TFLOPS) | med  32.733 ms (268.73 TFLOPS) | p10=32.676 p90=32.815 ms | smi(59): 316W 2173MHz 86C util=94.3%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  32.455 ms (271.03 TFLOPS) | med  32.452 ms (271.05 TFLOPS) | p10=32.379 p90=32.531 ms | smi(g0,n=122): 317W 2201MHz 86C util=93.9%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  32.673 ms (269.22 TFLOPS) | med  32.671 ms (269.23 TFLOPS) | p10=32.610 p90=32.740 ms | smi(g0,n=122): 317W 2184MHz 87C util=94.0%
 
 === Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=1000 ===
-  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  66.664 ms (263.89 TFLOPS) | med  66.586 ms (264.20 TFLOPS) | p10=66.285 p90=67.151 ms | smi(118): 316W 2122MHz 85C util=94.9%
-  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  67.174 ms (261.89 TFLOPS) | med  67.140 ms (262.02 TFLOPS) | p10=67.006 p90=67.330 ms | smi(119): 316W 2108MHz 85C util=94.8%
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  66.671 ms (263.86 TFLOPS) | med  66.694 ms (263.77 TFLOPS) | p10=66.462 p90=66.811 ms | smi(g0,n=248): 316W 2134MHz 86C util=94.3%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  67.037 ms (262.42 TFLOPS) | med  67.030 ms (262.45 TFLOPS) | p10=66.935 p90=67.151 ms | smi(g0,n=249): 316W 2115MHz 86C util=94.7%

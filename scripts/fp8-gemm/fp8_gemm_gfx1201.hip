@@ -419,6 +419,7 @@ int main(int argc, char** argv) {
     int min_slots = 1;
     bool const_data = false;
     bool back_to_back = false;
+    int filt_m = 0, filt_n = 0, filt_k = 0;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--rotating") == 0 && i + 1 < argc) rotating_mib = atoi(argv[++i]);
         else if (strcmp(argv[i], "--cold_iters") == 0 && i + 1 < argc) cold_iters = atoi(argv[++i]);
@@ -426,6 +427,7 @@ int main(int argc, char** argv) {
         else if (strcmp(argv[i], "--min_slots") == 0 && i + 1 < argc) min_slots = atoi(argv[++i]);
         else if (strcmp(argv[i], "--const_data") == 0) const_data = true;
         else if (strcmp(argv[i], "--back_to_back") == 0) back_to_back = true;
+        else if (strcmp(argv[i], "--shape") == 0 && i + 1 < argc) sscanf(argv[++i], "%dx%dx%d", &filt_m, &filt_n, &filt_k);
     }
 
     // 1. Accuracy check with random FP8 + random per-token/per-channel scales
@@ -482,6 +484,7 @@ int main(int argc, char** argv) {
     // 2. Rotating-buffer benchmark matching hipblaslt-bench (--rotating, --cold_iters, --iters)
     int shapes[][3] = {
         {4096, 4096, 4096},
+        {8192, 1024, 2048},
         {8192, 8192, 8192},
         {16384, 16384, 8192},
         {16384, 16384, 16384},
@@ -489,6 +492,7 @@ int main(int argc, char** argv) {
     };
     for (auto& s : shapes) {
         int M = s[0], N = s[1], K = s[2];
+        if (filt_m > 0 && (M != filt_m || N != filt_n || K != filt_k)) continue;
         size_t bytes_a = (size_t)M * K;
         size_t bytes_b = (size_t)N * K;
         size_t bytes_c = (size_t)M * N * 2;

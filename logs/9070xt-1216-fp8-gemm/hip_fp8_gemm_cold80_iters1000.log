@@ -1,57 +1,68 @@
-### HIP: ./fp8_gemm_gfx1201 --rotating 512 --cold_iters 80 --iters 1000 --min_slots 2
+### HIP (per-iter-sync): HIP_VISIBLE_DEVICES=0 ./build/fp8_gemm_gfx1201 --rotating 512 --cold_iters 80 --iters 1000 --min_slots 2
 Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=0.123688, max_rel_err=0.003784, non_finite=0 PASS
 
 === Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
-  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.593 ms (231.59 TFLOPS) | med   0.591 ms (232.42 TFLOPS) | p10=0.565 p90=0.615 ms
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.583 ms (235.76 TFLOPS) | med   0.576 ms (238.49 TFLOPS) | p10=0.543 p90=0.645 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
-  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.596 ms (230.42 TFLOPS) | med   0.603 ms (227.98 TFLOPS) | p10=0.578 p90=0.611 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.551 ms (249.46 TFLOPS) | med   0.555 ms (247.66 TFLOPS) | p10=0.539 p90=0.561 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
-  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.619 ms (222.15 TFLOPS) | med   0.617 ms (222.69 TFLOPS) | p10=0.605 p90=0.632 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.567 ms (242.26 TFLOPS) | med   0.567 ms (242.36 TFLOPS) | p10=0.546 p90=0.577 ms
+
+=== Shape 8192x1024x2048 | problem=34 MiB | rotating=512 MiB => 16 slots (total 544 MiB) | cold=80 iters=1000 ===
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+  B-Preshuffle 128x256x128_2x4_gm8     | slots=16 | mean   0.151 ms (226.89 TFLOPS) | med   0.152 ms (225.87 TFLOPS) | p10=0.148 p90=0.155 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+  B-Preshuffle 128x256x128_2x4_gn8     | slots=16 | mean   0.152 ms (226.25 TFLOPS) | med   0.152 ms (226.59 TFLOPS) | p10=0.149 p90=0.155 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+  B-Preshuffle 128x256x64_2x4_gn8      | slots=16 | mean   0.157 ms (218.24 TFLOPS) | med   0.157 ms (218.91 TFLOPS) | p10=0.155 p90=0.160 ms
 
 === Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=1000 ===
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
-  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.538 ms (242.30 TFLOPS) | med   4.541 ms (242.11 TFLOPS) | p10=4.463 p90=4.605 ms
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.319 ms (254.58 TFLOPS) | med   4.316 ms (254.77 TFLOPS) | p10=4.269 p90=4.370 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
-  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   4.468 ms (246.08 TFLOPS) | med   4.468 ms (246.07 TFLOPS) | p10=4.392 p90=4.545 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   4.210 ms (261.18 TFLOPS) | med   4.205 ms (261.46 TFLOPS) | p10=4.159 p90=4.262 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
-  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   4.700 ms (233.95 TFLOPS) | med   4.701 ms (233.86 TFLOPS) | p10=4.639 p90=4.760 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   4.329 ms (253.98 TFLOPS) | med   4.324 ms (254.27 TFLOPS) | p10=4.250 p90=4.415 ms
 
 === Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=1000 ===
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
-  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  17.721 ms (248.18 TFLOPS) | med  17.717 ms (248.24 TFLOPS) | p10=17.559 p90=17.893 ms
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  17.531 ms (250.87 TFLOPS) | med  17.532 ms (250.86 TFLOPS) | p10=17.415 p90=17.652 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
-  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  16.858 ms (260.90 TFLOPS) | med  16.848 ms (261.05 TFLOPS) | p10=16.787 p90=16.947 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  17.237 ms (255.15 TFLOPS) | med  17.261 ms (254.80 TFLOPS) | p10=17.036 p90=17.424 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
-  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  17.875 ms (246.04 TFLOPS) | med  17.868 ms (246.14 TFLOPS) | p10=17.598 p90=18.174 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  17.940 ms (245.16 TFLOPS) | med  17.958 ms (244.91 TFLOPS) | p10=17.693 p90=18.162 ms
 
 === Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=1000 ===
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
-  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  39.507 ms (222.65 TFLOPS) | med  39.509 ms (222.64 TFLOPS) | p10=39.077 p90=39.926 ms
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  39.513 ms (222.61 TFLOPS) | med  39.534 ms (222.49 TFLOPS) | p10=38.953 p90=40.049 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
-  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  34.027 ms (258.50 TFLOPS) | med  33.995 ms (258.74 TFLOPS) | p10=33.849 p90=34.251 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  34.318 ms (256.31 TFLOPS) | med  34.317 ms (256.32 TFLOPS) | p10=34.146 p90=34.500 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
-  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  34.922 ms (251.88 TFLOPS) | med  34.947 ms (251.70 TFLOPS) | p10=34.474 p90=35.304 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  34.674 ms (253.68 TFLOPS) | med  34.653 ms (253.83 TFLOPS) | p10=34.470 p90=34.906 ms
 
 === Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=1000 ===
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
-  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  79.242 ms (222.01 TFLOPS) | med  79.226 ms (222.05 TFLOPS) | p10=78.802 p90=79.690 ms
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  79.653 ms (220.86 TFLOPS) | med  79.640 ms (220.90 TFLOPS) | p10=79.226 p90=80.125 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
-  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  72.854 ms (241.47 TFLOPS) | med  72.789 ms (241.69 TFLOPS) | p10=72.043 p90=73.798 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  73.176 ms (240.41 TFLOPS) | med  73.284 ms (240.06 TFLOPS) | p10=71.991 p90=74.402 ms
 [BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
 [END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
-  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  75.388 ms (233.35 TFLOPS) | med  75.593 ms (232.72 TFLOPS) | p10=73.971 p90=76.538 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  76.816 ms (229.02 TFLOPS) | med  77.185 ms (227.92 TFLOPS) | p10=74.079 p90=78.635 ms
