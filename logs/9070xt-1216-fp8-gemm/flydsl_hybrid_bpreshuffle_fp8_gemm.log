@@ -1,0 +1,63 @@
+### 1. Random FP8: HIP_VISIBLE_DEVICES=0 python3 flydsl_fp8_gemm_gfx1201.py --rotating 512 --cold_iters 80 --min_slots 2 --smi
+FlyDSL Hybrid B-Preshuffle FP8 GEMM | GPU: AMD Radeon RX 9070 XT | torch 2.14.0+rocm10.2.0 | flydsl 0.5.5 | data=random_fp8
+Accuracy check (512x512x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249252, max_rel=0.003890, rel_l2=0.001663, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (512x512x512, BK=64, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249985, max_rel=0.003889, rel_l2=0.001662, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (2048x2048x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249901, max_rel=0.003891, rel_l2=0.001659, bf16_mismatches=0/4194304, non_finite=0 PASS
+Accuracy check (8192x1024x2048, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.499985, max_rel=0.003891, rel_l2=0.001659, bf16_mismatches=0/8388608, non_finite=0 PASS
+Accuracy check (128x2304x256, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.241982, max_rel=0.003890, rel_l2=0.001664, bf16_mismatches=0/294912, non_finite=0 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 8 | mean   0.510 ms (269.31 TFLOPS) | med   0.516 ms (266.19 TFLOPS) | p10=0.488 p90=0.523 ms | smi(g0,n=2): 194W 1576MHz 42C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 8 | mean   0.517 ms (266.08 TFLOPS) | med   0.522 ms (263.05 TFLOPS) | p10=0.494 p90=0.528 ms | smi(g0,n=2): 229W 1780MHz 48C util=N/A
+
+=== Shape 8192x1024x2048 | problem=34 MiB | rotating=512 MiB => 16 slots (total 544 MiB) | cold=80 iters=200 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots=16 | mean   0.144 ms (239.39 TFLOPS) | med   0.143 ms (240.04 TFLOPS) | p10=0.138 p90=0.147 ms
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots=16 | mean   0.144 ms (239.26 TFLOPS) | med   0.143 ms (241.02 TFLOPS) | p10=0.140 p90=0.146 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean   3.976 ms (276.56 TFLOPS) | med   3.971 ms (276.87 TFLOPS) | p10=3.950 p90=4.011 ms | smi(g0,n=3): 278W 2089MHz 61C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean   4.015 ms (273.88 TFLOPS) | med   4.013 ms (273.97 TFLOPS) | p10=3.997 p90=4.041 ms | smi(g0,n=3): 282W 2091MHz 63C util=N/A
+
+=== Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=150 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  16.066 ms (273.75 TFLOPS) | med  16.068 ms (273.72 TFLOPS) | p10=16.024 p90=16.100 ms | smi(g0,n=9): 311W 2203MHz 67C util=94.8%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  16.238 ms (270.85 TFLOPS) | med  16.237 ms (270.86 TFLOPS) | p10=16.207 p90=16.273 ms | smi(g0,n=9): 312W 2195MHz 70C util=94.1%
+
+=== Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=60 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  32.208 ms (273.10 TFLOPS) | med  32.206 ms (273.12 TFLOPS) | p10=32.152 p90=32.272 ms | smi(g0,n=7): 312W 2197MHz 73C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  32.431 ms (271.22 TFLOPS) | med  32.430 ms (271.23 TFLOPS) | p10=32.376 p90=32.487 ms | smi(g0,n=8): 314W 2188MHz 76C util=N/A
+
+=== Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=60 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  66.334 ms (265.20 TFLOPS) | med  66.345 ms (265.16 TFLOPS) | p10=66.280 p90=66.383 ms | smi(g0,n=15): 315W 2142MHz 77C util=94.5%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  66.347 ms (265.16 TFLOPS) | med  66.335 ms (265.20 TFLOPS) | p10=66.290 p90=66.407 ms | smi(g0,n=15): 316W 2134MHz 81C util=94.8%
+
+### 2. Constant 1.0: HIP_VISIBLE_DEVICES=0 python3 flydsl_fp8_gemm_gfx1201.py --const_data --rotating 512 --cold_iters 80 --min_slots 2 --smi
+FlyDSL Hybrid B-Preshuffle FP8 GEMM | GPU: AMD Radeon RX 9070 XT | torch 2.14.0+rocm10.2.0 | flydsl 0.5.5 | data=const_1.0
+Accuracy check (512x512x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249016, max_rel=0.003884, rel_l2=0.001664, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (512x512x512, BK=64, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249748, max_rel=0.003887, rel_l2=0.001659, bf16_mismatches=0/262144, non_finite=0 PASS
+Accuracy check (2048x2048x512, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.249931, max_rel=0.003891, rel_l2=0.001659, bf16_mismatches=0/4194304, non_finite=0 PASS
+Accuracy check (8192x1024x2048, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.661530, max_rel=0.003891, rel_l2=0.001659, bf16_mismatches=0/8388608, non_finite=0 PASS
+Accuracy check (128x2304x256, BK=128, ahead=2, random FP8 + per-tok/ch scales): max_abs=0.245636, max_rel=0.003891, rel_l2=0.001667, bf16_mismatches=0/294912, non_finite=0 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 8 | mean   0.411 ms (334.66 TFLOPS) | med   0.418 ms (329.02 TFLOPS) | p10=0.394 p90=0.420 ms | smi(g0,n=2): 199W 1944MHz 77C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 8 | mean   0.415 ms (331.32 TFLOPS) | med   0.420 ms (327.27 TFLOPS) | p10=0.396 p90=0.422 ms | smi(g0,n=2): 294W 2604MHz 82C util=N/A
+
+=== Shape 8192x1024x2048 | problem=34 MiB | rotating=512 MiB => 16 slots (total 544 MiB) | cold=80 iters=200 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots=16 | mean   0.117 ms (294.30 TFLOPS) | med   0.116 ms (296.20 TFLOPS) | p10=0.114 p90=0.119 ms
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots=16 | mean   0.123 ms (279.36 TFLOPS) | med   0.126 ms (273.35 TFLOPS) | p10=0.112 p90=0.128 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean   3.164 ms (347.52 TFLOPS) | med   3.162 ms (347.76 TFLOPS) | p10=3.155 p90=3.174 ms | smi(g0,n=3): 302W 2723MHz 80C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean   3.194 ms (344.23 TFLOPS) | med   3.193 ms (344.36 TFLOPS) | p10=3.181 p90=3.207 ms | smi(g0,n=3): 305W 2740MHz 82C util=N/A
+
+=== Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=150 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  12.843 ms (342.44 TFLOPS) | med  12.843 ms (342.44 TFLOPS) | p10=12.826 p90=12.862 ms | smi(g0,n=8): 314W 2776MHz 85C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  12.920 ms (340.40 TFLOPS) | med  12.919 ms (340.44 TFLOPS) | p10=12.904 p90=12.939 ms | smi(g0,n=8): 315W 2763MHz 87C util=N/A
+
+=== Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=60 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  26.074 ms (337.34 TFLOPS) | med  26.073 ms (337.36 TFLOPS) | p10=26.032 p90=26.121 ms | smi(g0,n=6): 315W 2790MHz 88C util=N/A
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  25.765 ms (341.40 TFLOPS) | med  25.769 ms (341.35 TFLOPS) | p10=25.720 p90=25.820 ms | smi(g0,n=6): 315W 2769MHz 88C util=N/A
+
+=== Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=60 ===
+  FlyDSL B-Preshuffle 128x256x128_2x4_gn8_p2 | slots= 2 | mean  54.870 ms (320.61 TFLOPS) | med  54.865 ms (320.65 TFLOPS) | p10=54.784 p90=54.964 ms | smi(g0,n=13): 316W 2751MHz 85C util=88.9%
+  FlyDSL B-Preshuffle 128x256x64_2x4_gn8_p2  | slots= 2 | mean  53.231 ms (330.49 TFLOPS) | med  53.235 ms (330.46 TFLOPS) | p10=53.186 p90=53.273 ms | smi(g0,n=12): 316W 2695MHz 85C util=93.6%

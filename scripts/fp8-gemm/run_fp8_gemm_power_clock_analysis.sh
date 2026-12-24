@@ -53,7 +53,7 @@ if [[ ! -x "$BENCH_BIN" || ( -f "$SRC_HIP" && "$SRC_HIP" -nt "$BENCH_BIN" ) ]]; 
     hipcc -O3 --offload-arch=gfx1201 "$SRC_HIP" -o "$BENCH_BIN"
 fi
 
-BENCH_ARGS=(--rotating "$ROTATING_MIB" --cold_iters "$COLD_ITERS" --min_slots "$MIN_SLOTS")
+BENCH_ARGS=(--rotating "$ROTATING_MIB" --cold_iters "$COLD_ITERS" --min_slots "$MIN_SLOTS" --back_to_back)
 if [[ "$ITERS_OVERRIDE" -gt 0 ]]; then
     BENCH_ARGS+=(--iters "$ITERS_OVERRIDE")
 fi
