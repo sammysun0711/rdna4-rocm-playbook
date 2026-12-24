@@ -1,0 +1,11 @@
+W1221 07:31:02.238177  111156 queue_controller.cpp:221] [queue-intercept] replacing hsa_amd_queue_create queue with a system-memory InterceptQueue for agent 528198352; priority and CU mask from the descriptor are not preserved
+(16384, 16384, 8192) PASS, checked 2 slot(s)
+fly_128x512x128_gn4_p2_f1_pp_v4_pad7 267.38 TFLOPS
+(16384, 16384, 16384) PASS, checked 2 slot(s)
+fly_128x512x128_gn4_p2_f1_v4_pad7 264.44 TFLOPS
+(4096, 4096, 4096) PASS, checked 8 slot(s)
+fly_128x512x128_gn4_p2_f1_pp_v4_pad7 245.94 TFLOPS
+(8192, 8192, 8192) PASS, checked 2 slot(s)
+fly_128x512x128_gn4_p2_f1_pp_v4_pad7 245.99 TFLOPS
+(16384, 16384, 32768) PASS, checked 2 slot(s)
+fly_128x512x128_gn2_p2_f1_pp_pad7 260.44 TFLOPS

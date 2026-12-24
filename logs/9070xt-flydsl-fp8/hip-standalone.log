@@ -1,0 +1,30 @@
+[*] Running benchmark: /tmp/fp8rd/compare_gpu/original --rotating 512 --cold_iters 80 --min_slots 2
+[*] Monitoring GPU 0 via amd-smi every 0.5s -> /tmp/fp8rd/compare_gpu/unchanged.md
+Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=0.123688, max_rel_err=0.003784, non_finite=0 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.530 ms (259.35 TFLOPS) | med   0.536 ms (256.30 TFLOPS) | p10=0.532 p90=0.545 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.526 ms (261.23 TFLOPS) | med   0.530 ms (259.28 TFLOPS) | p10=0.526 p90=0.536 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.544 ms (252.54 TFLOPS) | med   0.543 ms (253.18 TFLOPS) | p10=0.537 p90=0.558 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.500 ms (244.33 TFLOPS) | med   4.478 ms (245.53 TFLOPS) | p10=4.427 p90=4.573 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   4.320 ms (254.49 TFLOPS) | med   4.342 ms (253.24 TFLOPS) | p10=4.311 p90=4.436 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   4.490 ms (244.86 TFLOPS) | med   4.540 ms (242.17 TFLOPS) | p10=4.464 p90=4.646 ms
+
+=== Shape 16384x16384x8192 | problem=768 MiB | rotating=512 MiB => 2 slots (total 1536 MiB) | cold=80 iters=150 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  17.276 ms (254.57 TFLOPS) | med  17.230 ms (255.26 TFLOPS) | p10=17.117 p90=17.480 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  16.708 ms (263.24 TFLOPS) | med  16.751 ms (262.55 TFLOPS) | p10=16.692 p90=16.818 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  17.231 ms (255.24 TFLOPS) | med  17.283 ms (254.47 TFLOPS) | p10=17.212 p90=17.379 ms
+
+=== Shape 16384x16384x16384 | problem=1024 MiB | rotating=512 MiB => 2 slots (total 2048 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  39.392 ms (223.30 TFLOPS) | med  39.450 ms (222.97 TFLOPS) | p10=38.950 p90=39.874 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  34.394 ms (255.75 TFLOPS) | med  34.462 ms (255.24 TFLOPS) | p10=34.318 p90=34.656 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  35.752 ms (246.03 TFLOPS) | med  35.897 ms (245.03 TFLOPS) | p10=35.731 p90=36.058 ms
+
+=== Shape 16384x16384x32768 | problem=1536 MiB | rotating=512 MiB => 2 slots (total 3072 MiB) | cold=80 iters=60 ===
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean  78.137 ms (225.15 TFLOPS) | med  77.934 ms (225.73 TFLOPS) | p10=77.637 p90=78.384 ms
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean  75.093 ms (234.27 TFLOPS) | med  75.458 ms (233.14 TFLOPS) | p10=75.258 p90=75.727 ms
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean  77.897 ms (225.84 TFLOPS) | med  77.954 ms (225.67 TFLOPS) | p10=77.700 p90=78.194 ms
+
+[*] Report successfully written to: /tmp/fp8rd/compare_gpu/unchanged.md

@@ -1,0 +1,23 @@
+Accuracy check (512x512x512, random FP8 + per-tok/ch scales): max_abs_err=0.123688, max_rel_err=0.003784, non_finite=0 PASS
+
+=== Shape 4096x4096x4096 | problem=64 MiB | rotating=512 MiB => 8 slots (total 512 MiB) | cold=80 iters=1000 ===
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 8 | mean   0.559 ms (245.93 TFLOPS) | med   0.545 ms (252.33 TFLOPS) | p10=0.539 p90=0.555 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 8 | mean   0.526 ms (261.23 TFLOPS) | med   0.528 ms (260.54 TFLOPS) | p10=0.523 p90=0.554 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 8 | mean   0.545 ms (252.35 TFLOPS) | med   0.555 ms (247.59 TFLOPS) | p10=0.541 p90=0.575 ms
+
+=== Shape 8192x8192x8192 | problem=256 MiB | rotating=512 MiB => 2 slots (total 512 MiB) | cold=80 iters=200 ===
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gm8
+  B-Preshuffle 128x256x128_2x4_gm8     | slots= 2 | mean   4.491 ms (244.81 TFLOPS) | med   4.475 ms (245.69 TFLOPS) | p10=4.428 p90=4.557 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x128_2x4_gn8
+  B-Preshuffle 128x256x128_2x4_gn8     | slots= 2 | mean   4.304 ms (255.47 TFLOPS) | med   4.323 ms (254.33 TFLOPS) | p10=4.283 p90=4.371 ms
+[BEGIN_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+[END_KERNEL] B-Preshuffle 128x256x64_2x4_gn8
+  B-Preshuffle 128x256x64_2x4_gn8      | slots= 2 | mean   4.457 ms (246.67 TFLOPS) | med   4.504 ms (244.12 TFLOPS) | p10=4.432 p90=4.564 ms

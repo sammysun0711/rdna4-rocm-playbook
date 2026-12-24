@@ -15,6 +15,7 @@
 - **[5. Alternative FP8 GEMM Kernels: `ROCm/FlyDSL` & `ROCm/aiter`](#5-alternative-fp8-gemm-kernels-on-gfx1201-rocmflydsl--rocmaiter):** Architecture, Triton configs, and CK/ASM/FlyDSL `gfx1201` vs. `gfx1250` coverage.
 - **[6. Standalone Reproduction Scripts & Collected Logs](#6-standalone-reproduction-scripts--collected-logs-scriptsfp8-gemm-logs9070xt-1216-fp8-gemm):** Consolidated HIP/Python/bash benchmarks, telemetry tools, and raw logs.
 - **[7. Live RX 9070 XT Measurements, True Hardware Ceiling & Max-TFLOPS Kernel](#7-live-rx-9070-xt-measurements-true-hardware-ceiling--max-tflops-kernel):** Pure WMMA ceiling, head-to-head rotating-buffer results, `B-Preshuffle` kernel design, 95.1s power/clock/thermal analysis, and ROCm blog comparison.
+- **[8. Local FlyDSL FP8 GEMM on gfx1201](#8-local-flydsl-fp8-gemm-on-gfx1201)** — Tuned performance by shape, WMMA instructions per tile, and benchmark commands.
 
 ---
 
@@ -395,3 +396,44 @@ HIPBLASLT_TENSILE_LIBPATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_libr
 - Use the **ROCm blog `kernel.hip`** as a reference when you need **standard `T, N` layout with zero weight preshuffling** (`f32_r` output).
 - Use **`fp8_gemm_gfx1201.hip`** when you want **offline `B-Preshuffle` + fused per-token/per-channel scaling → `bf16_r`** (LLM inference / vLLM pattern) validated under sustained rotating-buffer load.
 
+---
+
+## 8. Local FlyDSL FP8 GEMM on gfx1201
+
+### 8.1 Tuned performance by shape
+
+Both kernels compute scaled FP8 GEMM with FP32 accumulation and BF16 output on the RX 9070 XT. The HIP column uses the original December 16 rotating-buffer means for the 128 × 256 × 128 GN8 kernel. The FlyDSL column uses the December 21 run of the benchmark below. [FlyDSL kernel](../scripts/fp8-gemm/fp8_gemm_gfx1201.py) · [Original HIP measurements](../logs/9070xt-1216-fp8-gemm/custom_hybrid_bpreshuffle_fp8_gemm_power_clock_analysis.log) · [FlyDSL and same-run HIP timings](../logs/9070xt-flydsl-fp8/tuned.csv)
+
+| M × N × K | FlyDSL BM × BN × BK | Original HIP (TFLOPS) | Tuned FlyDSL (TFLOPS) | Change vs original HIP |
+|---|---|---:|---:|---:|
+| 4096 × 4096 × 4096 | 128 × 512 × 128 | 255.00 | 270.71 | +6.16% |
+| 8192 × 8192 × 8192 | 128 × 512 × 128 | 249.02 | 261.76 | +5.12% |
+| 16384 × 16384 × 8192 | 128 × 512 × 128 | 258.46 | 272.37 | +5.38% |
+| 16384 × 16384 × 16384 | 128 × 512 × 128 | 254.37 | 266.96 | +4.95% |
+| 16384 × 16384 × 32768 | 128 × 512 × 128 | 236.78 | 263.55 | +11.31% |
+
+All five shapes share A tiles across waves through two LDS buffers and prefetch preshuffled B directly into registers two K32 blocks ahead. LDS rows have 16 bytes of padding at 4096³ and 8192³ and 56 bytes at M = N = 16384. Ping-pong staging writes the next A tile halfway through the current tile on four shapes. At 16384³ the write happens at tile end. Vector stores write four adjacent BF16 outputs per lane in one 64-bit instruction on all shapes except K = 32768, which uses scalar stores.
+
+### 8.2 WMMA instructions per tile
+
+Counts are per wave and per K128 tile, averaged over the two tiles in the compiled inner loop. The denominator includes loads, stores, waits, barriers and loop control. [BN 256 and BN 512 instruction counts](../logs/9070xt-flydsl-fp8/pipeline/isa.csv) · [Selected configurations' instruction counts](../logs/9070xt-flydsl-fp8/lds-padding/isa.csv)
+
+| FlyDSL tile BM × BN × BK | FP8 WMMA / total instructions | WMMA ratio | Selected shapes |
+|---|---:|---:|---|
+| 128 × 256 × 128 | 128 / 213 | 60.09% | Tuning candidate only |
+| 128 × 512 × 128 | 128 / 208 | 61.54% | All five above |
+
+### 8.3 Run the benchmark
+
+From the repository root, use ROCm PyTorch, FlyDSL 0.3.4.1 and `hipcc`. The benchmark looks up the tuned tile, schedule and B packing for the specified M, N and K. Omit `--mnk` to run all five shapes.
+
+```bash
+cd scripts/fp8-gemm
+export HIP_VISIBLE_DEVICES=0 FLYDSL_GPU_ARCH=gfx1201
+mkdir -p build
+hipcc -O3 --offload-arch=gfx1201 -shared -fPIC flydsl_bench_reference.hip -o build/libfp8_ref.so
+python bench_flydsl_gfx1201.py --mnk 16384 16384 8192
+python bench_flydsl_gfx1201.py
+```
+
+The benchmark checks every rotating output buffer bit-for-bit against HIP before timing. By default it times both kernels in two rounds and reverses their order in the second round. Each block uses 80 warmups and 1000, 200, 150, 60 or 60 timed launches in table order, rotating at least 512 MiB. Throughput is `2 × M × N × K / (mean_ms × 10⁹)` from GPU events, excluding packing, compilation and validation. [Benchmark script](../scripts/fp8-gemm/bench_flydsl_gfx1201.py)

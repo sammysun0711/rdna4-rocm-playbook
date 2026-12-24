@@ -1,0 +1,18 @@
+paired, (16384, 16384, 8192), depths [2, 1, 3, 4], 2 rounds
+(16384, 16384, 8192) PASS, all 2 slots match HIP for [2, 1, 3, 4]
+
+paired, (4096, 4096, 4096), depths [2, 1, 3, 4], 2 rounds
+512^3 PASS, packed B and BF16 bits match HIP, max_abs=0.2489700, max_scaled_error=0.0038899
+(4096, 4096, 4096) PASS, checked 8 slot(s)
+
+paired, (8192, 8192, 8192), depths [2, 1, 3, 4], 2 rounds
+512^3 PASS, packed B and BF16 bits match HIP, max_abs=0.2489700, max_scaled_error=0.0038899
+(8192, 8192, 8192) PASS, checked 2 slot(s)
+
+confirmation, (16384, 16384, 8192), depths [3, 2], 2 rounds
+512^3 PASS, packed B and BF16 bits match HIP, max_abs=0.2489700, max_scaled_error=0.0038899
+(16384, 16384, 8192) PASS, checked 2 slot(s)
+
+confirmation, (4096, 4096, 4096), depths [3, 2], 6 rounds
+512^3 PASS, packed B and BF16 bits match HIP, max_abs=0.2489700, max_scaled_error=0.0038899
+(4096, 4096, 4096) PASS, checked 8 slot(s)
