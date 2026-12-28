@@ -1691,8 +1691,9 @@ class W4A8MoE:
             if slot_fp8:   # half-size slot halves make the LDS down + dbuf pay off (-4% at 1024)
                 c.update(per_launch=True, ldsd=True, CWD=64, dbuf=True)
         elif rows <= 16384:
+            # two [rows, 512] slot buffers fit the cache (2 x 16.8 MB in BF16 at 2048 tokens)
             c = dict(direct=False, BM=32, CW=64, per_launch=True, lds=False, ldsd=True, CWD=64,
-                     dbuf=slot_fp8, w13cm=MALL_NT, w2cm=MALL_NT)
+                     dbuf=True, w13cm=MALL_NT, w2cm=MALL_NT)
         else:
             # two [rows, 256] slot buffers fit the cache: 2 x 16.8 MB at 4096 tokens in BF16,
             # 2 x 17.8 MB at 8192 tokens in FP8

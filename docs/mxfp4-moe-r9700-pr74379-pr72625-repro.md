@@ -495,7 +495,7 @@ The top-k sum runs in the down kernel: down writes BF16 slot rows (router weight
 | 16 (≤ 128) | 1 | split-K, 4 per slot row | 32 columns per workgroup |
 | 32–512 (≤ 4,096) | 3: quant with the routing sort, gate_up, down | 16-row blocks, X loaded from global, two 64-K chunks in flight | 16-row blocks × 512 columns in one launch |
 | 1024 (≤ 8,192) | 3 | 32-row blocks | 32-row blocks |
-| 2048 (≤ 16,384) | 6 | 32-row blocks | the block's hq rows in LDS, one launch per 512 columns |
+| 2048 (≤ 16,384) | 6 | 32-row blocks | the block's hq rows in LDS, one launch per 512 columns; two `[rows, 512]` slot buffers (2 × 16.8 MB), launches alternating between two streams |
 | 4096–8192 | 10 | 64-row blocks, X double-buffered in LDS, padding row tiles skipped | 64-row blocks, one launch per 256 columns, so the `[rows, 256]` slot buffer stays in the Infinity Cache; at M=4096 two such buffers, with the launches alternating between two streams so that two run at once |
 
 The routing sort runs in the quant launch: its first workgroups, one per 2,048 slots, build the layout of vLLM's `moe_align_block_size` (section 11.4). From M=2048 the weight code loads of gate_up and down carry the gfx12 load hint `TH_LOAD_RT_NT` (regular in L0 and L2, non-temporal in the Infinity Cache), which makes M=4096–8192 2–3% faster (section 11.4).
@@ -598,7 +598,7 @@ The runner prints the table of section 11.3 against `logs/pr74379-pr72625-mxfp4-
 - One process run per M; the PR arms are medians of two.
 - Shapes: intermediate size 256 per GPU (8 waves × 32 rows), hidden size a multiple of 512, top-k up to 8, SiLU, BF16 input. As in the reference, E8M0 scales more than 11 steps below their row's maximum are flushed to zero.
 - The kernel for M≤16, the routing sort, and the arrival counters rely on spin-waits and self-resetting counters, which assume workgroups are dispatched in order, as persistent kernels do.
-- The M=4096 down launches use a second stream (with FP8 slot rows, M=1024–8192). On this ROCm build, CUDA graphs with a second stream can run with about 15 µs between kernels depending on the process's queue assignment (section 11.4); it did not happen in these runs.
+- The down launches at M=1025–4096 use a second stream (with FP8 slot rows, M=513–8192). On this ROCm build, CUDA graphs with a second stream can run with about 15 µs between kernels depending on the process's queue assignment (section 11.4); it did not happen in these runs.
 - Not wired into vLLM's modular MoE kernel.
 
 ### 11.8 Option: FP8 slot rows
@@ -632,6 +632,6 @@ Paired runs, three rounds alternating between BF16 and FP8 slots, 16 weight sets
   | slot rows folded onto 1,024 rows (same instructions, footprint in L2) | 72.6 | 81.2 | 75.0 |
 
   Only 11.8 µs of a BF16 launch depend on the slot rows' 67 MB passing through the Infinity Cache, not the 40 µs their bandwidth would take: the stores and the sums' loads mostly overlap the GEMMs and the `w2` stream of other workgroups. FP8 removes that part (folding its rows changes nothing), but its instructions cost time: the down's SIMDs are about half busy with WMMAs and decode (9.65 GFLOP per launch, 27–39 µs at 358–250 TFLOPS). The first version converted FP8 to f32 as the compiler lowers `.to(Float32)`: each byte extracted, shifted, and converted by a two-value `v_cvt_pk_f32_fp8` with one result unused, 3,192 instructions in the sum part instead of 1,324 for BF16, 6.2 µs per launch. One `v_cvt_f32_fp8` with a byte select per value removes it (`v_cvt_pk_f32_fp8` called directly is emitted in a VOP1 form that does not assemble for gfx1201); the remaining 2.4 µs are the epilogue's amax, scale, and packing and the scale loads. Per workgroup (wave 0's clock, first version), the store phase (epilogue, stores, fence, barrier) went from 2.8 to 2.0 µs and the GEMM phase from 3.9 to 4.4 µs, as more workgroups then share the SIMDs and the `w2` stream.
-- At M=2048 two buffers also help BF16 slots: 563.5 → 552.9 µs (2 × 16.8 MB). Not adopted in the default configuration yet.
+- At M=2048 two buffers also help BF16 slots: 563.5 → 552.9 µs (2 × 16.8 MB). Adopted for BF16 too from M=1025 (rows > 8192): paired, 16 weight sets, M=1536 516.7 → 508.0 µs, M=2048 563.1 → 552.8 µs; outputs unchanged.
 - Other configurations with FP8 slots (three rounds each, generic conversion): M=8192 with one buffer 1,472 µs (two: 1,425), with 512-column launches 1,503 (one buffer) and 1,525 (two); M=3072 and 4096 with one buffer 721 and 849 (two: 651 and 785), with 512-column launches 669 and 816 (two buffers), 708 and 845 (one); M=2048 with 256-column launches 527 (32-row blocks) and 534 (the large-M configuration), against 519; M=1024 with the single-launch down 460, with the LDS down and 512-column launches 469 (one buffer) and 442 (two).
 - In the run of all M (two weight sets): M=2048 513.6 µs (0.87× mem + compute), M=4096 771.5 µs (0.93×), M=8192 1,397.7 µs (1.08×, 1.69× the compute bound).
