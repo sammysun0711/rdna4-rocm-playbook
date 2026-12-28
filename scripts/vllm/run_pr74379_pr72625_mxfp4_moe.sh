@@ -72,20 +72,40 @@ done
 
 # Per arm and M: median of the two process runs, both runs, and the speedup over the fastest FP8 arm.
 python3 - "$OUT/summary.jsonl" "$FP8_SUMMARY" "$OUT/74379.jsonl" "$OUT/72625.jsonl" <<'PY'
-import json, statistics, sys
+import json, os, statistics, sys
 
-fp8 = {}
-for line in open(sys.argv[2]):
-    r = json.loads(line)
-    arms = {k[: -len("_median_us")]: v for k, v in r.items() if k.endswith("_median_us")}
-    best = min(arms, key=arms.get)
-    fp8[r["M"]] = (best, arms[best])
 
-runs = {}
+def workload(rows):
+    """E, N, K, top-k, routings and weight sets of a log's rows, which must agree (rows without
+    the shape fields ran the default problem)."""
+    w = {tuple(r.get(k, d) for k, d in (("E", 256), ("N", 256), ("K", 2048), ("topk", 8)))
+         + (r["routings"], r["weight_sets"]) for r in rows}
+    if len(w) != 1:
+        raise SystemExit(f"mixed workloads: {w}")
+    return w.pop()
+
+
+runs, rows = {}, []
 for arm, path in zip(("74379", "72625"), sys.argv[3:]):
     for line in open(path):
         r = json.loads(line)
+        if r["mode"] != "graph":
+            raise SystemExit(f"{arm} M={r['M']} did not run as a CUDA graph: {r['mode']}")
+        rows.append(r)
         runs.setdefault(arm, {}).setdefault(r["M"], []).append(r["median_us"])
+
+# the FP8 arms' logs are next to their summary: compare only runs of the same workload
+fp8 = {}
+fp8_wl = workload(json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[2]), "base.jsonl")))
+if fp8_wl != workload(rows):
+    print(f"no FP8 comparison: {sys.argv[2]} is for {fp8_wl}, this run for {workload(rows)} "
+          "(E, N, K, top-k, routings, weight sets)", file=sys.stderr)
+else:
+    for line in open(sys.argv[2]):
+        r = json.loads(line)
+        arms = {k[: -len("_median_us")]: v for k, v in r.items() if k.endswith("_median_us")}
+        best = min(arms, key=arms.get)
+        fp8[r["M"]] = (best, arms[best])
 
 with open(sys.argv[1], "w") as f:
     for M in sorted(set(runs["74379"]) & set(runs["72625"])):

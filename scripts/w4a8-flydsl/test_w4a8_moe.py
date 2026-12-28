@@ -103,9 +103,11 @@ for M in Ms:
     # intermediates: xq/xs must be bit-exact; hq/hs from the kernel's xq (fp32 sum order differs)
     L = moe.last
     xq_e, xs_e = m.quant_rows(x.float())
-    if "xq" not in L:  # small-M path quantizes x inside gate_up
+    xq_ok = None  # the small-M kernels quantize x inside gate_up: checked through hq below
+    if "xq" in L:
+        xq_ok = bool((L["xq"].float() == xq_e).all()) and bool((L["xs"] == xs_e).all())
+    else:
         L = dict(L, xq=xq_e.to(torch.float8_e4m3fn), xs=xs_e)
-    xq_ok = bool((L["xq"].float() == xq_e).all()) and bool((L["xs"] == xs_e).all())
     hrow = torch.empty((M * TOPK, I), device="cuda")
     flat = ids.view(-1).long()
     tokv = torch.arange(M * TOPK, device="cuda") // TOPK
@@ -119,13 +121,16 @@ for M in Ms:
     hq_k = L["hq"].float()
     nflip = int((hq_k != hq_e).sum())
     hs_rel = ((L["hs"] - hs_e).abs() / hs_e).max().item()
-    print(f"M={M:5d}  xq/xs exact {xq_ok}  hq mismatches {nflip}/{hq_e.numel()} "
-          f"(max |d| {(hq_k - hq_e).abs().max().item():.3g})  hs max rel {hs_rel:.2e}")
-    check(xq_ok, f"M={M}: xq/xs not bit-exact")
-    # the fp32 sum order of gate_up differs from torch's: rare one-step FP8 flips of hq (0-1 in
-    # 4.2M values at M=2048, 2-4 in 33.5M at M=16384) and hs within a bf16 step of the row max
-    check(nflip <= max(1, hq_e.numel() // 10**6), f"M={M}: {nflip} hq mismatches")
-    check(hs_rel <= 2**-7, f"M={M}: hs max rel {hs_rel:.2e}")
+    hs_rows = int((L["hs"] != hs_e).sum())
+    print(f"M={M:5d}  xq/xs exact {'n/a' if xq_ok is None else xq_ok}  hq mismatches {nflip}/{hq_e.numel()} "
+          f"(max |d| {(hq_k - hq_e).abs().max().item():.3g})  hs max rel {hs_rel:.2e} in {hs_rows} rows")
+    check(xq_ok is not False, f"M={M}: xq/xs not bit-exact")
+    # the fp32 sum order of gate_up differs from torch's: rare one-step FP8 flips of hq (0-12 in
+    # 2-34M values, H=2048-8192), and rare rows whose maximum lands a bf16 step apart, which
+    # moves their hs by 2^-8 and can flip more of their values (one row, 16 flips at H=4096)
+    check(hs_rel <= 2**-7 and hs_rows <= max(1, hs_e.numel() // 10**4),
+          f"M={M}: hs max rel {hs_rel:.2e} in {hs_rows} rows")
+    check(nflip <= max(1, hq_e.numel() // 10**6) + I * hs_rows, f"M={M}: {nflip} hq mismatches")
     if L.get("sort") is not None:  # routing sort vs vLLM's (any order within an expert)
         from vllm.model_executor.layers.fused_moe.moe_align_block_size import moe_align_block_size
         S, BM = L["sort"], L["sort"]["BM"]
@@ -145,9 +150,9 @@ for M in Ms:
           f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {e_ref:.4f} "
           f"(emu vs ref {rel(emu, ref):.4f})  first call {t1 - t0:.1f}s", flush=True)
     check(bool(torch.isfinite(out).all()), f"M={M}: non-finite output")
-    # 0 unless hq flips (8.6e-6 at M=16384); the fp32 reference differs by the quantization
-    # error (0.035-0.053)
-    check(e_emu <= 1e-4, f"M={M}: vs emulation rel {e_emu:.2e}")
+    # 0 unless hq flips (at most 9.9e-5: H=4096, M=3000); the fp32 reference differs by the
+    # quantization error (0.035-0.053)
+    check(e_emu <= 1e-3, f"M={M}: vs emulation rel {e_emu:.2e}")
     check(e_ref <= 0.1, f"M={M}: vs fp32 reference rel {e_ref:.4f}")
     # the instance on two streams at once (each stream has its own counters): the outputs of
     # one-stream calls.  Both streams wait behind a GPU sleep while the calls are queued, so

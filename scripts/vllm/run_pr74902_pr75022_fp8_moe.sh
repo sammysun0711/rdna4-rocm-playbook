@@ -102,6 +102,8 @@ runs = {}
 for arm, path in zip(("base", "74902", "75022", "72047"), sys.argv[2:]):
     for line in open(path):
         r = json.loads(line)
+        if r["mode"] != "graph":
+            raise SystemExit(f"{arm} M={r['M']} did not run as a CUDA graph: {r['mode']}")
         runs.setdefault(arm, {}).setdefault(r["M"], []).append(r["median_us"])
 
 with open(sys.argv[1], "w") as f:

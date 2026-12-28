@@ -35,7 +35,7 @@ for name, cfg in CONFIGS.items():
     code = f"""
 import sys; sys.path.insert(0, {here!r})
 import w4a8_moe_rdna4 as m
-m.W4A8MoE.config = staticmethod(lambda M, k: {cfg!r})
+m.W4A8MoE.config = staticmethod(lambda M, k, slot_fp8=False: {cfg!r})
 sys.argv = ['bench'] + {sum((['--M', str(M)] for M in Ms), [])!r} + ['--no-check', '--trials', '5', '--out', '/tmp/tune.jsonl']
 exec(open({os.path.join(here, 'bench_w4a8_flydsl_moe.py')!r}).read(), {{'__file__': {os.path.join(here, 'bench_w4a8_flydsl_moe.py')!r}, '__name__': '__main__'}})
 """

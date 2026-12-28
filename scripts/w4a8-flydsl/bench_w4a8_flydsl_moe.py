@@ -3,7 +3,8 @@
 scripts/vllm/bench_pr74379_pr72625_mxfp4_moe.py (docs/mxfp4-moe-r9700-pr74379-pr72625-repro.md):
 
   E=256, top-k 8, hidden 2048, intermediate 256; MXFP4 weights drawn N(0, 0.05^2) per weight set
-  (seed 1000 + s, 16 experts at a time) and quantized by the OCP MX rule; BF16 hidden states and
+  (seed 1000 + s, 16 experts at a time) and quantized by the OCP MX rule (exact midpoints to the
+  smaller value: 35 of 402.7M values per weight set differ from ties-to-even); BF16 hidden states and
   random routings from seed 100_000 * M + r.  One timed round = --routings calls alternating over
   --weight-sets weight sets, captured in one CUDA graph; per-call time = replay time / calls,
   median of --trials trials of at least --trial-ms each.
@@ -169,9 +170,10 @@ with torch.no_grad():
         med = statistics.median(times)
         row = {"arm": ARM, "M": M, "median_us": med, "min_us": min(times), "max_us": max(times),
                "trials": len(times), "routings": args.routings, "weight_sets": args.weight_sets,
+               "E": E, "N": N, "K": K, "topk": TOPK,
                "experts_per_call": experts, "roofline_us": roof_us, "roofline_frac": roof_us / med,
                "mem_us": mem_us, "compute_us": compute_us, "vs_mem_plus_compute": med / (mem_us + compute_us),
-               "path": w4a8.W4A8MoE.path_name(M, TOPK, args.slot_fp8), "rel_err": err,
+               "path": w4a8.W4A8MoE.path_name(M, TOPK, args.slot_fp8, K, N), "rel_err": err,
                "rel_err_vs_emulation": err_emu}
         with open(args.out, "a") as f:
             f.write(json.dumps(row) + "\n")

@@ -240,6 +240,7 @@ with torch.no_grad(), set_current_vllm_config(VllmConfig()):
             "arm": args.arm, "M": M,
             "median_us": statistics.median(times), "min_us": min(times), "max_us": max(times),
             "trials": len(times), "mode": mode, "routings": args.routings, "weight_sets": args.weight_sets,
+            "E": args.E, "N": args.N, "K": args.K, "topk": args.topk,
             "footprint_mb": round(len(touched) * EXPERT_BYTES / 2**20, 1),
             "experts_class": cls.__name__,
             "kernel_hit": bool(hip.results) if hip else None,

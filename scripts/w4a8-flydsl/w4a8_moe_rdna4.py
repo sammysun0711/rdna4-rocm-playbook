@@ -502,8 +502,10 @@ def compile_quant(H: int, NG: int, E: int = 256, BM: int = 16):
             row = (bid - KS) * 8 + wave
             bx, bq, bs, bc = buf(x), buf(xq), buf(xs), buf(ctr)
             if row < M:
-                if lane < NG:
-                    g_st(bc, lane * M + row, vec([fx.Int32(0)], fx.Int32), 1, fx.Int32)
+                for g0 in range_constexpr((NG + 31) // 32):   # one counter per column group
+                    if lane + g0 * 32 < NG:
+                        g_st(bc, (lane + g0 * 32) * M + row, vec([fx.Int32(0)], fx.Int32), 1,
+                             fx.Int32)
                 vals = []
                 for j in range_constexpr(NJ):
                     v = g_ld(bx, row * H + (j * 32 + lane) * 8, 8, fx.BFloat16)
@@ -1723,7 +1725,7 @@ class W4A8MoE:
         if rows <= 128:
             return dict(small=True, KS=4, CWT=32, fused=True)
         if rows <= 4096:
-            c = dict(direct=False, BM=16, CW=64, per_launch=False, lds=False)
+            c = dict(W4A8MoE.SORTED_SMALL)
         elif rows <= 8192:
             c = dict(direct=False, BM=32, CW=64, per_launch=False, lds=False)
             if slot_fp8:   # half-size slot halves make the LDS down + dbuf pay off (-4% at 1024)
@@ -1740,9 +1742,23 @@ class W4A8MoE:
         c["slot8"] = slot_fp8
         return c
 
+    # the sorted path's config up to 4096 slot rows
+    SORTED_SMALL = dict(direct=False, BM=16, CW=64, per_launch=False, lds=False)
+
     @staticmethod
-    def path_name(M, top_k, slot_fp8=False):
-        c = W4A8MoE.config(M, top_k, slot_fp8)
+    def fit(c, H, I, top_k, slot_fp8=False):
+        """A config() entry for a layer's shapes.  The small-M kernels need H a multiple of 8 I
+        (2048 at I = 256), the fused one also top-k = I / 32 (one wave per slot); other shapes
+        take the unfused small-M kernels, or the sorted path."""
+        if c.get("small") and H % (8 * I):
+            return dict(W4A8MoE.SORTED_SMALL, slot8=slot_fp8)
+        if c.get("fused") and top_k != I // 32:
+            return dict(c, fused=False)
+        return c
+
+    @staticmethod
+    def path_name(M, top_k, slot_fp8=False, H=2048, I=256):
+        c = W4A8MoE.fit(W4A8MoE.config(M, top_k, slot_fp8), H, I, top_k, slot_fp8)
         if c.get("small"):
             return f"small-ks{c['KS']}-cwt{c['CWT']}" + ("-fused" if c.get("fused") else "")
         return (("direct" if c["direct"] else f"sorted-bm{c['BM']}") + f"-cw{c['CW']}"
@@ -1801,7 +1817,7 @@ class W4A8MoE:
         M, H = x.shape
         TOPK, I, E = self.top_k, self.I, self.E
         numel = M * TOPK
-        cfg = self.config(M, TOPK, self.slot_fp8)
+        cfg = self.fit(self.config(M, TOPK, self.slot_fp8), H, I, TOPK, self.slot_fp8)
         if cfg.get("small"):
             return self._small(x, topk_weights, topk_ids, out, cfg)
         slot8 = cfg.get("slot8", False)

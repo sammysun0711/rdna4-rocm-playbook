@@ -18,7 +18,9 @@ make_mxfp4_moe_kernel builds the modular kernel that FusedMoEKernel.apply() runs
 
 Weights: each weight set draws N(0, --w-std^2) weights and quantizes them to MXFP4 by the OCP MX rule
 (E2M1 codes, one E8M0 scale 2^(floor(log2(amax)) - 2) per 32 values along K), in the checkpoint
-layout: codes [E, rows, K/2] uint8 (low nibble = even k), scales [E, rows, K/32] uint8.
+layout: codes [E, rows, K/2] uint8 (low nibble = even k), scales [E, rows, K/32] uint8.  Exact
+E2M1 midpoints go to the smaller value (OCP: 0.75, 1.75, 3.5 up to the even code), 35 of the
+402.7M values of a weight set at the default shapes.
 
 Timing: as in the FP8 benchmark. One round is --routings calls, each with its own hidden states and
 routing, alternating over --weight-sets weight sets so the touched expert weights do not stay in the
@@ -317,6 +319,7 @@ with torch.no_grad(), set_current_vllm_config(VllmConfig()):
             "arm": args.arm, "M": M,
             "median_us": statistics.median(times), "min_us": min(times), "max_us": max(times),
             "trials": len(times), "mode": mode, "routings": args.routings, "weight_sets": args.weight_sets,
+            "E": args.E, "N": args.N, "K": args.K, "topk": args.topk,
             "footprint_mb": round(len(touched) * EXPERT_BYTES / 2**20, 1),
             "backend": backend.name, "experts_class": cls.__name__,
             "kernel_hit": path != "other" and path != "emulation", "path": path, "kernel_calls": calls,

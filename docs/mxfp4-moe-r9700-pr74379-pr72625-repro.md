@@ -93,7 +93,7 @@ All arms use the FP8 report's problem:
 
 - `E=256` experts, `top-k=8`
 - `K=2048` hidden size, `N=256` intermediate size (`w13` is `[256, 512, 2048]`, `w2` is `[256, 2048, 256]`)
-- MXFP4 weights: E2M1 values with one E8M0 scale per 32 values along K, in the checkpoint layout (`[E, rows, K/2]` codes, low nibble first, and `[E, rows, K/32]` scales). Each weight set draws N(0, 0.05²) weights and quantizes them by the OCP MX rule (scale 2^(floor(log2 amax) − 2), nearest E2M1 value)
+- MXFP4 weights: E2M1 values with one E8M0 scale per 32 values along K, in the checkpoint layout (`[E, rows, K/2]` codes, low nibble first, and `[E, rows, K/32]` scales). Each weight set draws N(0, 0.05²) weights and quantizes them by the OCP MX rule (scale 2^(floor(log2 amax) − 2), nearest E2M1 value). Exact midpoints go to the smaller value, where the OCP rule rounds 0.75, 1.75 and 3.5 up to the even code; that affects 35 of the 402.7M values of a weight set.
 - BF16 hidden states. W4A8 quantizes them to FP8 E4M3 per token; W4A4 quantizes them to MXFP4, as vLLM's W4A4 emulation does; SiLU-and-mul
 - Random routing: each token picks 8 distinct experts with softmax weights. The seeds are the FP8 report's, so the hidden states and routings are identical
 
@@ -373,7 +373,7 @@ In every trace, the next kernel starts 3–12 µs after the previous one ends, e
 
 It is not specific to the PR kernels, to CUDA graphs, or to the tracer. A PyTorch elementwise kernel shows it, traced (0.88 ms kernel: 12.6 µs idle after it; 1.33 ms kernel: 276 µs) and timed without the tracer. A plain HIP program without PyTorch shows it too, 200–230 µs per kernel. Running the benchmark round eagerly instead of as a CUDA graph does not remove it. The cause was not identified; it may be specific to this driver and firmware. It costs W4A4 about 0.55 ms at M=8192 (19% of its latency), and W4A8 about 0.28 ms at M=4096 and 0.55 ms at M=8192.
 
-The [ROCm/rocm-systems#13775](https://github.com/ROCm/rocm-systems/issues/13775) reports & tracks the same issue.
+The [ROCm/rocm-systems#13775](https://github.com/ROCm/rocm-systems/issues/13775) reports & tracks the same issue, and [PR #10](https://github.com/sammysun0711/rdna4-rocm-playbook/pull/10) of this repository investigates it further.
 
 <details>
 <summary>Reproduce the idle time after long kernels</summary>
@@ -580,7 +580,10 @@ Tried and rejected (`µs` per call; the baseline at the time was 880–899 at M=
 
 - The output equals the torch emulation of the kernels' numerics (`emulate()` in the module: the same quantizations, BF16 roundings, and slot-order sum, with fp32 GEMMs in torch) at every M, except one token row at M=4096 in the run of section 11.3 (relative 1.0×10⁻⁵; M=1024 in other processes). There the emulation's GPU fp32 GEMMs round a BF16 value differently from its CPU version; the kernel output equals the CPU version at every M.
 - The relative L2 error against the FP32 reference is 0.040–0.046, as for W4A8 PR 74379 (0.040–0.046) and FP8 (0.041–0.045).
-- [`test_w4a8_moe.py`](../scripts/w4a8-flydsl/test_w4a8_moe.py) also checks every kernel path at M values that do not fill blocks (3, 5, 300, 3000), the intermediate `xq`/`xs` and `hq`/`hs`, the routing sort against vLLM's `moe_align_block_size` (the same block experts and slots per expert, padding after a block's rows), and the kernels' SiLU against torch's for every finite BF16 input. It exits with status 1 if any check fails. Tolerances cover the gate_up's fp32 sum order: up to one `hq` mismatch per million values (one FP8 step), error against the emulation up to 1e-4 (8.6e-6 at M=16384, else 0), and against the FP32 reference up to 0.1.
+- [`test_w4a8_moe.py`](../scripts/w4a8-flydsl/test_w4a8_moe.py) also checks every kernel path at M values that do not fill blocks (3, 5, 300, 3000), the intermediate `xq`/`xs` and `hq`/`hs`, the routing sort against vLLM's `moe_align_block_size` (the same block experts and slots per expert, padding after a block's rows), and the kernels' SiLU against torch's for every finite BF16 input. It exits with status 1 if any check fails. Tolerances cover the gate_up's fp32 sum order:
+  - up to one `hq` mismatch per million values (one FP8 step), plus the values of rows whose maximum lands a BF16 step apart (their `hs` moves by 2^-8; at most one row in 10,000);
+  - error against the emulation up to 1e-3 (0 without such mismatches; at most 9.9e-5 measured, at H=4096 and M=3000);
+  - error against the FP32 reference up to 0.1.
 
 ### 11.6 Reproduce
 
@@ -599,6 +602,9 @@ The runner prints the table of section 11.3 against `logs/pr74379-pr72625-mxfp4-
 
 - One process run per M; the PR arms are medians of two.
 - Shapes: intermediate size 256 per GPU (8 waves × 32 rows), hidden size a multiple of 512, top-k up to 8, SiLU, BF16 input. As in the reference, E8M0 scales more than 11 steps below their row's maximum are flushed to zero.
+  - The kernels for up to 128 slot rows need a hidden size that is a multiple of 2048; other hidden sizes take the sorted path there.
+  - The fused one also needs top-k 8 (one wave per slot); other top-k take its two-launch version.
+  - `test_w4a8_moe.py` passes at hidden sizes 1024, 1536, 2560, 4096, 8192 and 8704, and at top-k 1, 2, 4 and 6 (`--H`, `--topk`; 64 experts, M=1–8192; `logs/w4a8-flydsl-r9700/robustness/test_shapes.txt`).
 - Workgroups that wait for other workgroups:
   - **M≤16 kernel.** Its down workgroups spin until the gate_up workgroups of the same launch finish, which assumes in-order dispatch, as persistent kernels do. `W4A8MoE(..., ticket=True)` (`--ticket` in `test_w4a8_moe.py`) removes that assumption: each workgroup takes its role from an atomic ticket instead of its block index.
     - Cost with 16 weight sets: 0.2–1.4 µs (M=1: 20.4 → 21.8 µs; M=16: 150.0 → 151.0), so it is off by default.

@@ -17,11 +17,31 @@ docker exec -w /tmp "$CONTAINER" python3 /tmp/w4a8/bench_w4a8_flydsl_moe.py --ou
 docker cp -q "$CONTAINER:/tmp/w4a8/r.jsonl" "$OUT/flydsl-w4a8.jsonl"
 docker exec "$CONTAINER" rm -rf /tmp/w4a8
 python3 - "$OUT/flydsl-w4a8.jsonl" "$REPORT" <<'PY'
-import json, sys
-rep = {json.loads(l)["M"]: json.loads(l) for l in open(sys.argv[2])}
+import json, os, sys
+
+
+def workload(rows):
+    """E, N, K, top-k, routings and weight sets of a log's rows, which must agree (rows without
+    the shape fields ran the default problem)."""
+    w = {tuple(r.get(k, d) for k, d in (("E", 256), ("N", 256), ("K", 2048), ("topk", 8)))
+         + (r["routings"], r["weight_sets"]) for r in rows}
+    if len(w) != 1:
+        raise SystemExit(f"mixed workloads: {w}")
+    return w.pop()
+
+
+fly = [json.loads(l) for l in open(sys.argv[1])]
+# the report arms' logs are next to their summary: compare only runs of the same workload
+rep_wl = workload(json.loads(l) for l in open(os.path.join(os.path.dirname(sys.argv[2]), "74379.jsonl")))
+rep = {}
+if rep_wl != workload(fly):
+    print(f"no comparison: {sys.argv[2]} is for {rep_wl}, this run for {workload(fly)} (E, N, K, "
+          "top-k, routings, weight sets); set REPORT to a summary of the same setup, e.g. "
+          "logs/pr74379-pr72625-mxfp4-moe-r9700/ws16/summary.jsonl for 16 weight sets", file=sys.stderr)
+else:
+    rep = {json.loads(l)["M"]: json.loads(l) for l in open(sys.argv[2])}
 print(f"{'M':>5} {'roof':>8} {'mem+cmp':>8} {'flydsl':>9} {'%roof':>6} {'/sum':>5} | {'W4A8':>8} {'W4A4':>8} {'FP8best':>8} | {'vsW4A8':>6} {'vsW4A4':>6} {'vsFP8':>6}")
-for l in open(sys.argv[1]):
-    r = json.loads(l)
+for r in fly:
     q = rep.get(r["M"], {})
     w8, w4, f8 = q.get("74379_median_us"), q.get("72625_median_us"), q.get("fp8_best_us")
     us = r["median_us"]
