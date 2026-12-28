@@ -50,6 +50,15 @@ ARM = "flydsl-w4a8" + ("-s8" if args.slot_fp8 else "")
 E, N, K, TOPK, GROUP = args.E, args.N, args.K, args.topk, 32
 Ms = args.M or [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]
 EXPERT_BYTES = 3 * N * K // 2 + 3 * N * K // GROUP
+
+# Roofline references measured on this card, not spec peaks:
+# - BW: the measured copy (read + write) bandwidth, 94% of the 640 GB/s GDDR6 spec.  It is not a
+#   read ceiling (a streaming-read Triton kernel over 2 GiB reaches about 619 GB/s): calls that
+#   mostly read weights (M=32-128) run at 599-603 GB/s, so roofline_frac can be slightly above
+#   1.0.  Not from Infinity Cache reuse: the same holds with --weight-sets 16
+#   (logs/w4a8-flydsl-r9700/ws16/), where no weights stay in the 64 MB cache between calls.
+# - PEAK: sustained FP8 GEMM at the 317 W cap (docs/fp8-gemm-gfx1201-investigation-1216.md:
+#   249-259 TFLOPS for its HIP GEMM; 264-273 for the FlyDSL port on main), not the 389.3 spec.
 BW, PEAK = 599e9, 250e12
 E2M1_MIDPOINTS = torch.tensor([0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0], device="cuda")
 
