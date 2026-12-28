@@ -1,4 +1,5 @@
-"""Correctness check of w4a8_moe_rdna4 against its torch emulation and an fp32 reference."""
+"""Correctness check of w4a8_moe_rdna4 against its torch emulation and an fp32 reference.
+Exits with status 1 if any check fails."""
 import argparse
 import sys
 import time
@@ -23,16 +24,6 @@ def silu_launch(gin: fx.Tensor, out: fx.Tensor, stream: fx.Stream = fx.Stream(No
     silu_all(gin, out).launch(grid=(256,), block=(256,), stream=stream)
 
 
-# the kernels' SiLU (silu_mul with u = 1) vs torch's, rounded to bf16, for every finite bf16 g
-g_all = torch.arange(65536, dtype=torch.int32, device="cuda").to(torch.int16).view(torch.bfloat16).float()
-s_k = torch.empty_like(g_all)
-m.run(silu_launch, g_all, s_k, torch.cuda.current_stream())
-torch.cuda.synchronize()
-fin = torch.isfinite(g_all)
-s_t = torch.nn.functional.silu(g_all).to(torch.bfloat16).float()
-print(f"silu_mul vs torch silu over all {int(fin.sum())} finite bf16 inputs: "
-      f"{int(((s_k != s_t) & fin).sum())} mismatches", flush=True)
-
 p = argparse.ArgumentParser()
 p.add_argument("--M", type=int, action="append", default=[])
 p.add_argument("--E", type=int, default=256)
@@ -46,6 +37,27 @@ Ms = args.M or [1, 4, 8, 64, 512, 4096]
 E, H, I, TOPK = args.E, args.H, args.I, args.topk
 GROUP = 32
 MID = torch.tensor([0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0], device="cuda")
+fails = []
+
+
+def check(ok, what):
+    """Record a failed check; the script exits with status 1 at the end if any failed."""
+    if not ok:
+        fails.append(what)
+        print(f"FAIL: {what}", flush=True)
+
+
+# the kernels' SiLU (silu_mul with u = 1) vs torch's, rounded to bf16, for every finite bf16 g
+g_all = torch.arange(65536, dtype=torch.int32, device="cuda").to(torch.int16).view(torch.bfloat16).float()
+s_k = torch.empty_like(g_all)
+m.run(silu_launch, g_all, s_k, torch.cuda.current_stream())
+torch.cuda.synchronize()
+fin = torch.isfinite(g_all)
+s_t = torch.nn.functional.silu(g_all).to(torch.bfloat16).float()
+silu_mm = int(((s_k != s_t) & fin).sum())
+print(f"silu_mul vs torch silu over all {int(fin.sum())} finite bf16 inputs: {silu_mm} mismatches",
+      flush=True)
+check(silu_mm == 0, f"silu_mul: {silu_mm} mismatches")
 
 
 def quant_mxfp4(w):
@@ -109,6 +121,11 @@ for M in Ms:
     hs_rel = ((L["hs"] - hs_e).abs() / hs_e).max().item()
     print(f"M={M:5d}  xq/xs exact {xq_ok}  hq mismatches {nflip}/{hq_e.numel()} "
           f"(max |d| {(hq_k - hq_e).abs().max().item():.3g})  hs max rel {hs_rel:.2e}")
+    check(xq_ok, f"M={M}: xq/xs not bit-exact")
+    # the fp32 sum order of gate_up differs from torch's: rare one-step FP8 flips of hq (0-1 in
+    # 4.2M values at M=2048, 2-4 in 33.5M at M=16384) and hs within a bf16 step of the row max
+    check(nflip <= max(1, hq_e.numel() // 10**6), f"M={M}: {nflip} hq mismatches")
+    check(hs_rel <= 2**-7, f"M={M}: hs max rel {hs_rel:.2e}")
     if L.get("sort") is not None:  # routing sort vs vLLM's (any order within an expert)
         from vllm.model_executor.layers.fused_moe.moe_align_block_size import moe_align_block_size
         S, BM = L["sort"], L["sort"]["BM"]
@@ -122,9 +139,16 @@ for M in Ms:
         pad_last = bool(((S["sorted_ids"][:n] == M * TOPK).view(nb, BM).int().diff(dim=1) >= 0).all())
         print(f"M={M:5d}  sort vs moe_align_block_size: blocks {same_blocks}  slots per expert "
               f"{same_slots}  padding after the rows of a block {pad_last}")
-    print(f"M={M:5d}  vs emulation: rel {rel(out, emu):.2e} max|d| {d_emu.abs().max().item():.3e} "
-          f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {rel(out, ref):.4f} "
+        check(same_blocks and same_slots and pad_last, f"M={M}: routing sort differs from vLLM's")
+    e_emu, e_ref = rel(out, emu), rel(out, ref)
+    print(f"M={M:5d}  vs emulation: rel {e_emu:.2e} max|d| {d_emu.abs().max().item():.3e} "
+          f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {e_ref:.4f} "
           f"(emu vs ref {rel(emu, ref):.4f})  first call {t1 - t0:.1f}s", flush=True)
+    check(bool(torch.isfinite(out).all()), f"M={M}: non-finite output")
+    # 0 unless hq flips (8.6e-6 at M=16384); the fp32 reference differs by the quantization
+    # error (0.035-0.053)
+    check(e_emu <= 1e-4, f"M={M}: vs emulation rel {e_emu:.2e}")
+    check(e_ref <= 0.1, f"M={M}: vs fp32 reference rel {e_ref:.4f}")
     # the instance on two streams at once (each stream has its own counters): the outputs of
     # one-stream calls.  Both streams wait behind a GPU sleep while the calls are queued, so
     # that they overlap; every call has its own input (stale reads would go unnoticed otherwise)
@@ -139,3 +163,9 @@ for M in Ms:
     torch.cuda.synchronize()
     same = sum(torch.equal(a, b) for a, b in zip(got, want))
     print(f"M={M:5d}  two streams at once: {same}/{len(want)} outputs equal", flush=True)
+    check(same == len(want), f"M={M}: two streams at once: {len(want) - same} outputs differ")
+
+if fails:
+    print(f"{len(fails)} check(s) failed", flush=True)
+    sys.exit(1)
+print("all checks passed", flush=True)

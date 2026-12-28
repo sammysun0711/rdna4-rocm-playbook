@@ -578,7 +578,7 @@ Tried and rejected (`µs` per call; the baseline at the time was 880–899 at M=
 
 - The output equals the torch emulation of the kernels' numerics (`emulate()` in the module: the same quantizations, BF16 roundings, and slot-order sum, with fp32 GEMMs in torch) at every M, except one token row at M=4096 in the run of section 11.3 (relative 1.0×10⁻⁵; M=1024 in other processes). There the emulation's GPU fp32 GEMMs round a BF16 value differently from its CPU version; the kernel output equals the CPU version at every M.
 - The relative L2 error against the FP32 reference is 0.040–0.046, as for W4A8 PR 74379 (0.040–0.046) and FP8 (0.041–0.045).
-- [`test_w4a8_moe.py`](../scripts/w4a8-flydsl/test_w4a8_moe.py) also checks every kernel path at M values that do not fill blocks (3, 5, 300, 3000), the intermediate `xq`/`xs` and `hq`/`hs`, the routing sort against vLLM's `moe_align_block_size` (the same block experts and slots per expert, padding after a block's rows), and the kernels' SiLU against torch's for every finite BF16 input.
+- [`test_w4a8_moe.py`](../scripts/w4a8-flydsl/test_w4a8_moe.py) also checks every kernel path at M values that do not fill blocks (3, 5, 300, 3000), the intermediate `xq`/`xs` and `hq`/`hs`, the routing sort against vLLM's `moe_align_block_size` (the same block experts and slots per expert, padding after a block's rows), and the kernels' SiLU against torch's for every finite BF16 input. It exits with status 1 if any check fails. Tolerances cover the gate_up's fp32 sum order: up to one `hq` mismatch per million values (one FP8 step), error against the emulation up to 1e-4 (8.6e-6 at M=16384, else 0), and against the FP32 reference up to 0.1.
 
 ### 11.6 Reproduce
 
