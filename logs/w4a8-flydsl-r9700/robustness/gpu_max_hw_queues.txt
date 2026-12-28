@@ -1,0 +1,10 @@
+# Two-stream down (two slot buffers, M=2048 and 4096) under GPU_MAX_HW_QUEUES (ROCm/TheRock#9297 workaround)
+# bench_w4a8_flydsl_moe.py --M 2048 --M 4096 --weight-sets 16 --no-check --trials 5, 2 rounds, us per call
+[HWQ=unset] r1 M=2048 552.7  M=4096 815.4
+[HWQ=2]     r1 M=2048 552.6  M=4096 817.5
+[HWQ=1]     r1 M=2048 571.2  M=4096 856.5
+[HWQ=unset] r2 M=2048 554.6  M=4096 820.0
+[HWQ=2]     r2 M=2048 553.4  M=4096 820.8
+[HWQ=1]     r2 M=2048 572.4  M=4096 857.8
+# GPU_MAX_HW_QUEUES=1 puts both streams on one queue: the two down launches no longer overlap
+# (one slot buffer at M=4096, paired 16-set rounds of section 11.8: 853.8 us)
