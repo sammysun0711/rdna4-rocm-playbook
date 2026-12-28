@@ -375,7 +375,8 @@ def compile_quant(H: int, NG: int, E: int = 256, BM: int = 16):
     workgroup k takes slots k * SORT_SLOTS + j * 256 + tid (j < SORT_SLOTS / 256), ranks them
     within their expert by LDS atomics, and (KS > 1) adds its count of each expert to a global
     counter (sws[32 e], one 128-byte line per expert) to get its base there; after a barrier
-    among the KS workgroups (they are dispatched first, so all resident), each scans the
+    among the KS workgroups (they are dispatched first, and W4A8MoE keeps KS within two per
+    multiprocessor, so all are resident), each scans the
     padded expert counts and scatters its slots, and workgroup e % KS writes expert e's block
     ids and padding.  The last workgroup to finish resets the counters, so sws [32 E + 64]
     must start at zero."""
@@ -1448,13 +1449,17 @@ def compile_down_tok(H: int, I: int, TOPK: int, CWT: int):
 
 
 @functools.cache
-def compile_small_fused(H: int, I: int, TOPK: int, KS: int, CWT: int):
+def compile_small_fused(H: int, I: int, TOPK: int, KS: int, CWT: int, TICKET: bool = False):
     """compile_gate_up_sk and compile_down_tok in one launch: workgroups [0, G1) are the split-K
     gate_up (G1 = numel * KS), the rest the token-major down.  A down workgroup issues its W2
     loads, then waits (thread 0 spins on done[token], which the last gate_up workgroup of each
     of the token's slots increments after writing hq/hs) before it reads hq.  Workgroups are
     dispatched in order, so every gate_up workgroup is resident or done before a down one spins.
-    done/dcnt [2, Mmax] start at zero; the last down workgroup of a token resets both."""
+    done/dcnt [2, Mmax] start at zero; the last down workgroup of a token resets both.
+    TICKET: a workgroup's role comes from a ticket (atomic counter done[2 Mmax], reset by the
+    workgroup that takes the last of the NWG tickets) instead of its block index, so a down
+    workgroup only waits for gate_up work held by workgroups that are already running, whatever
+    the dispatch order."""
     N = 2 * I
     NW = I // 32
     THREADS = NW * 32
@@ -1477,22 +1482,37 @@ def compile_small_fused(H: int, I: int, TOPK: int, KS: int, CWT: int):
     class Storage:
         red: fx.Array[fx.Float32, max(NW, TOPK * CWT)]
         flag: fx.Array[fx.Int32, 1]
+        tkt: fx.Array[fx.Int32, 1]
 
     @flyc.kernel
     def w4a8_small(x: fx.Tensor, ids: fx.Tensor, q13: fx.Tensor, d13: fx.Tensor, s13: fx.Tensor,
                    part: fx.Tensor, cnt: fx.Tensor, hq: fx.Tensor, hs: fx.Tensor, q2: fx.Tensor,
                    d2: fx.Tensor, s2: fx.Tensor, topk_w: fx.Tensor, out: fx.Tensor,
-                   done: fx.Tensor, numel: fx.Int32, G1: fx.Int32, Mmax: fx.Int32):
+                   done: fx.Tensor, numel: fx.Int32, G1: fx.Int32, Mmax: fx.Int32, NWG: fx.Int32):
         tid = fx.thread_idx.x
         lane, wave = tid % 32, tid // 32
         l16, h = lane % 16, lane // 16
-        bid = fx.block_idx.x
         bx, bids, bq, bd, bs, bp, bhq, bhs = [buf(t) for t in (x, ids, q13, d13, s13, part, hq, hs)]
         bq2, bd2, bs2, btw, bout = [buf(t) for t in (q2, d2, s2, topk_w, out)]
         storage = fx.SharedAllocator().allocate(Storage).peek()
         pred, pflag = storage.red.ptr, storage.flag.ptr
         agent = fx.rocdl.SyncScope.Agent
         i32p = fx.PointerType.get(fx.Int32.ir_type, fx.AddressSpace.Global, 4)
+        if const_expr(TICKET):
+            ptkt = storage.tkt.ptr
+            if tid == 0:
+                tp = fx.inttoptr(i32p, fx.ptrtoint(fx.get_iter(done)) + fx.Int64(2 * Mmax) * 4)
+                tk_ = fx.atomic_add(tp, fx.Int32(1), syncscope=agent,
+                                    ordering=fx.AtomicOrdering.Monotonic)
+                if tk_ == NWG - 1:   # every ticket is taken: reset for the next call
+                    fx.atomic_add(tp, -NWG, syncscope=agent, ordering=fx.AtomicOrdering.Monotonic)
+                lds_st(ptkt, 0, vec([tk_], fx.Int32), 1, fx.Int32)
+            gpu.barrier()
+            # wave-uniform for LLVM: the role branches below hold barriers
+            bid = fx.Int32(fx.rocdl.readfirstlane(fx.Int32.ir_type,
+                                                  lds_ld(ptkt, 0, 1, fx.Int32)[0]))
+        else:
+            bid = fx.block_idx.x
         if bid < G1:
             slot, ks = bid // KS, bid % KS
             e = g_ld(bids, slot, 1, fx.Int32)[0]
@@ -1643,7 +1663,7 @@ def compile_small_fused(H: int, I: int, TOPK: int, KS: int, CWT: int):
                numel: fx.Int32, G1: fx.Int32, Mmax: fx.Int32, grid: fx.Int32,
                stream: fx.Stream = fx.Stream(None)):  # noqa: B008
         w4a8_small(x, ids, q13, d13, s13, part, cnt, hq, hs, q2, d2, s2, topk_w, out, done,
-                   numel, G1, Mmax).launch(grid=(grid,), block=(THREADS,), stream=stream)
+                   numel, G1, Mmax, grid).launch(grid=(grid,), block=(THREADS,), stream=stream)
 
     return launch
 
@@ -1657,21 +1677,39 @@ class W4A8MoE:
     slot_fp8: the down kernels store their slot rows as FP8 with one power-of-two scale per 64
     columns instead of BF16 (half the slot traffic; the top-k sum then no longer has vLLM's
     moe_sum numerics).  Applies above 128 slot rows (16 tokens at top-k 8); the small-M
-    kernels sum in LDS."""
+    kernels sum in LDS.
+    ticket: the fused small-M kernel (up to 16 tokens) assigns roles by ticket and no longer
+    relies on in-order workgroup dispatch (compile_small_fused; 0.2-1.4 us slower)."""
 
-    def __init__(self, w13, w13_scale, w2, w2_scale, top_k: int, slot_fp8: bool = False):
+    def __init__(self, w13, w13_scale, w2, w2_scale, top_k: int, slot_fp8: bool = False,
+                 ticket: bool = False):
         self.E, N, H2 = w13.shape
         self.H, self.I, self.top_k = H2 * 2, N // 2, top_k
-        self.slot_fp8 = slot_fp8
+        self.slot_fp8, self.ticket = slot_fp8, ticket
         self.w13 = prepare_weight(w13, w13_scale, gate_up_order=True)
         self.w2 = prepare_weight(w2, w2_scale)
-        # arrival counters of the split-K gate_up; each slot's last workgroup resets its own
-        self.cnt = torch.zeros(256, dtype=torch.int32, device=w13.device)
-        # per-token done / down-arrival counters of the fused small-M kernel (self-resetting)
         self.MMAX_SMALL = 32
-        self.done = torch.zeros(2 * self.MMAX_SMALL, dtype=torch.int32, device=w13.device)
-        # expert counters, arrive and depart of the routing sort in compile_quant (self-resetting)
-        self.sws = torch.zeros(32 * self.E + 64, dtype=torch.int32, device=w13.device)
+        self._ctrs = {}
+        # the routing sort's KS workgroups wait for each other, so all must be resident at once:
+        # at most two per multiprocessor (a WGP on RDNA, with room for two 256-thread
+        # workgroups at any VGPR count: one per CU in CU mode).  Larger KS: vLLM's sort
+        self.sort_wg_max = min(SORT_WG_MAX, 2 * torch.cuda.get_device_properties(
+            w13.device).multi_processor_count)
+
+    def _counters(self, stream, dev):
+        """The self-resetting counters of calls on `stream`: split-K arrivals (cnt), the fused
+        small-M kernel's per-token flags and ticket (done), and the routing sort's workspace
+        (sws).  Calls on one stream run in order and leave them at zero; calls on different
+        streams get their own, so concurrent calls cannot mix their counts.  A CUDA graph keeps
+        the counters of the stream it was captured on, so graphs captured on one stream must not
+        be replayed concurrently."""
+        st = self._ctrs.get(stream.cuda_stream)
+        if st is None:
+            st = self._ctrs[stream.cuda_stream] = dict(
+                cnt=torch.zeros(256, dtype=torch.int32, device=dev),
+                done=torch.zeros(2 * self.MMAX_SMALL + 32, dtype=torch.int32, device=dev),
+                sws=torch.zeros(32 * self.E + 64, dtype=torch.int32, device=dev))
+        return st
 
     @staticmethod
     def config(M, top_k, slot_fp8=False):
@@ -1739,17 +1777,19 @@ class W4A8MoE:
         if out is None:
             out = torch.empty((M, H), dtype=torch.bfloat16, device=dev)
         tw = topk_weights.float().contiguous().view(-1)
+        ctrs = self._counters(stream, dev)
+        assert numel <= ctrs["cnt"].numel(), "too many slot rows for the small-M kernels"
         if cfg.get("fused"):
             assert M <= self.MMAX_SMALL
             G1 = numel * KS
-            run(compile_small_fused(H, I, TOPK, KS, CWT), x.view(-1), ids, w13["q"], w13["d"],
-                w13["s"].view(-1), part, self.cnt, hq.view(-1), hs, w2["q"], w2["d"],
-                w2["s"].view(-1), tw, out.view(-1), self.done, numel, G1, self.MMAX_SMALL,
-                G1 + M * (H // CWT), stream)
+            run(compile_small_fused(H, I, TOPK, KS, CWT, cfg.get("ticket", self.ticket)), x.view(-1),
+                ids, w13["q"], w13["d"], w13["s"].view(-1), part, ctrs["cnt"], hq.view(-1), hs,
+                w2["q"], w2["d"], w2["s"].view(-1), tw, out.view(-1), ctrs["done"], numel, G1,
+                self.MMAX_SMALL, G1 + M * (H // CWT), stream)
             self.last = dict(hq=hq, hs=hs)
             return out
         run(compile_gate_up_sk(H, I, TOPK, KS), x.view(-1), ids, w13["q"], w13["d"],
-            w13["s"].view(-1), part, self.cnt, hq.view(-1), hs, numel, numel * KS, stream)
+            w13["s"].view(-1), part, ctrs["cnt"], hq.view(-1), hs, numel, numel * KS, stream)
         run(compile_down_tok(H, I, TOPK, CWT), hq.view(torch.int32).view(-1), hs, w2["q"],
             w2["d"], w2["s"].view(-1), ids, tw, out.view(-1), M * (H // CWT), stream)
         self.last = dict(hq=hq, hs=hs)
@@ -1779,7 +1819,7 @@ class W4A8MoE:
         ids = topk_ids.view(-1)
         assert ids.dtype == torch.int32
         KS = (numel + SORT_SLOTS - 1) // SORT_SLOTS
-        if not direct and BMD == BM and KS <= SORT_WG_MAX:
+        if not direct and BMD == BM and KS <= self.sort_wg_max:
             # the routing sort runs in the quant launch (its first KS workgroups), in the
             # layout of vLLM's moe_align_block_size
             npad = numel + E * (BM - 1)
@@ -1789,7 +1829,8 @@ class W4A8MoE:
             expert_ids = torch.empty(((npad + BM - 1) // BM,), dtype=torch.int32, device=dev)
             num_post = torch.empty((1,), dtype=torch.int32, device=dev)
             run(compile_quant(H, NG, E, BM), x.view(-1), xq.view(-1), xs, ctr, M, ids,
-                sorted_ids, expert_ids, num_post, self.sws, numel, KS, KS + (M + 7) // 8, stream)
+                sorted_ids, expert_ids, num_post, self._counters(stream, dev)["sws"], numel, KS,
+                KS + (M + 7) // 8, stream)
             aligned = [(sorted_ids, expert_ids, num_post)]
         else:
             if not direct:

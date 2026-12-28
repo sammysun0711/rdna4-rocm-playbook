@@ -40,6 +40,7 @@ p.add_argument("--H", type=int, default=2048)
 p.add_argument("--I", type=int, default=256)
 p.add_argument("--topk", type=int, default=8)
 p.add_argument("--slot-fp8", action="store_true", help="FP8 slot rows (W4A8MoE(slot_fp8=True))")
+p.add_argument("--ticket", action="store_true", help="small-M roles by ticket (W4A8MoE(ticket=True))")
 args = p.parse_args()
 Ms = args.M or [1, 4, 8, 64, 512, 4096]
 E, H, I, TOPK = args.E, args.H, args.I, args.topk
@@ -64,9 +65,10 @@ s2 = torch.empty((E, H, I // 32), dtype=torch.uint8, device="cuda")
 for e in range(0, E, 16):
     w13[e:e + 16], s13[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), 2 * I, H), device="cuda", generator=g) * 0.05)
     w2[e:e + 16], s2[e:e + 16] = quant_mxfp4(torch.randn((min(16, E - e), H, I), device="cuda", generator=g) * 0.05)
-moe = m.W4A8MoE(w13, s13, w2, s2, TOPK, slot_fp8=args.slot_fp8)
+moe = m.W4A8MoE(w13, s13, w2, s2, TOPK, slot_fp8=args.slot_fp8, ticket=args.ticket)
 W13 = m.dequant_prepared(w13, s13)
 W2 = m.dequant_prepared(w2, s2)
+streams = [torch.cuda.Stream(), torch.cuda.Stream()]
 
 for M in Ms:
     gi = torch.Generator(device="cuda").manual_seed(100_000 * M)
@@ -123,3 +125,17 @@ for M in Ms:
     print(f"M={M:5d}  vs emulation: rel {rel(out, emu):.2e} max|d| {d_emu.abs().max().item():.3e} "
           f"(|emu| max {emu.float().abs().max().item():.3f})  vs fp32 ref: rel {rel(out, ref):.4f} "
           f"(emu vs ref {rel(emu, ref):.4f})  first call {t1 - t0:.1f}s", flush=True)
+    # the instance on two streams at once (each stream has its own counters): the outputs of
+    # one-stream calls.  Both streams wait behind a GPU sleep while the calls are queued, so
+    # that they overlap; every call has its own input (stale reads would go unnoticed otherwise)
+    xs2 = [torch.randn((M, H), device="cuda", dtype=torch.bfloat16, generator=gi) for _ in range(12)]
+    want = [moe(xi, tw, ids) for xi in xs2]
+    torch.cuda._sleep(50_000_000)
+    got = []
+    for j, xi in enumerate(xs2):
+        streams[j % 2].wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(streams[j % 2]):
+            got.append(moe(xi, tw, ids))
+    torch.cuda.synchronize()
+    same = sum(torch.equal(a, b) for a, b in zip(got, want))
+    print(f"M={M:5d}  two streams at once: {same}/{len(want)} outputs equal", flush=True)
