@@ -373,6 +373,8 @@ In every trace, the next kernel starts 3–12 µs after the previous one ends, e
 
 It is not specific to the PR kernels, to CUDA graphs, or to the tracer. A PyTorch elementwise kernel shows it, traced (0.88 ms kernel: 12.6 µs idle after it; 1.33 ms kernel: 276 µs) and timed without the tracer. A plain HIP program without PyTorch shows it too, 200–230 µs per kernel. Running the benchmark round eagerly instead of as a CUDA graph does not remove it. The cause was not identified; it may be specific to this driver and firmware. It costs W4A4 about 0.55 ms at M=8192 (19% of its latency), and W4A8 about 0.28 ms at M=4096 and 0.55 ms at M=8192.
 
+The [ROCm/rocm-systems#13775](https://github.com/ROCm/rocm-systems/issues/13775) reports & tracks the same issue.
+
 <details>
 <summary>Reproduce the idle time after long kernels</summary>
 
