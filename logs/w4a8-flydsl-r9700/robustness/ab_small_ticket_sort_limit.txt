@@ -1,0 +1,71 @@
+# fused small-M kernel: block-index roles (base, default) vs ticket=true vs fused=false (two launches)
+# 3 paired rounds, bench_w4a8_flydsl_moe.py --weight-sets 16 --no-check --trials 5 (CUDA graph), us per call
+# driver: config overrides for the small-M configs only
+[base] r1 "M": 1, "median_us": 20.419047159307144
+[base] r1 "M": 2, "median_us": 28.60888220229239
+[base] r1 "M": 4, "median_us": 48.39280620217323
+[base] r1 "M": 8, "median_us": 86.417555809021
+[base] r1 "M": 16, "median_us": 150.04470348358154
+[ticket=true] r1 "M": 1, "median_us": 21.805748106941344
+[ticket=true] r1 "M": 2, "median_us": 28.869064349048543
+[ticket=true] r1 "M": 4, "median_us": 48.888493329286575
+[ticket=true] r1 "M": 8, "median_us": 86.98113759358723
+[ticket=true] r1 "M": 16, "median_us": 150.89914798736572
+[fused=false] r1 "M": 1, "median_us": 22.715733897301458
+[fused=false] r1 "M": 2, "median_us": 36.65073996498471
+[fused=false] r1 "M": 4, "median_us": 56.188749415533884
+[fused=false] r1 "M": 8, "median_us": 93.04022789001465
+[fused=false] r1 "M": 16, "median_us": 160.2960228919983
+[base] r2 "M": 1, "median_us": 20.440332817308832
+[base] r2 "M": 2, "median_us": 28.63422879632914
+[base] r2 "M": 4, "median_us": 48.403725028038025
+[base] r2 "M": 8, "median_us": 86.44336462020874
+[base] r2 "M": 16, "median_us": 149.23067526383832
+[ticket=true] r2 "M": 1, "median_us": 21.791274585421124
+[ticket=true] r2 "M": 2, "median_us": 28.86400357732233
+[ticket=true] r2 "M": 4, "median_us": 48.91578108072281
+[ticket=true] r2 "M": 8, "median_us": 87.04360988405016
+[ticket=true] r2 "M": 16, "median_us": 150.98609924316406
+[fused=false] r2 "M": 1, "median_us": 22.6937840061803
+[fused=false] r2 "M": 2, "median_us": 36.63652567636399
+[fused=false] r2 "M": 4, "median_us": 56.12024664878845
+[fused=false] r2 "M": 8, "median_us": 93.0388604893404
+[fused=false] r2 "M": 16, "median_us": 160.49070358276367
+[base] r3 "M": 1, "median_us": 20.460620070948746
+[base] r3 "M": 2, "median_us": 28.62185352253464
+[base] r3 "M": 4, "median_us": 48.39600250124931
+[base] r3 "M": 8, "median_us": 86.43005291620891
+[base] r3 "M": 16, "median_us": 150.11537075042725
+[ticket=true] r3 "M": 1, "median_us": 21.768420934677124
+[ticket=true] r3 "M": 2, "median_us": 28.853137538118183
+[ticket=true] r3 "M": 4, "median_us": 48.89274388551712
+[ticket=true] r3 "M": 8, "median_us": 87.05439170201619
+[ticket=true] r3 "M": 16, "median_us": 150.99486112594604
+[fused=false] r3 "M": 1, "median_us": 22.674810501836962
+[fused=false] r3 "M": 2, "median_us": 36.62334169660296
+[fused=false] r3 "M": 4, "median_us": 56.065007492348
+[fused=false] r3 "M": 8, "median_us": 92.98872246461757
+[fused=false] r3 "M": 16, "median_us": 160.64610481262207
+
+M=    1 base         median    20.44
+M=    1 fused=false  median    22.69
+M=    1 ticket=true  median    21.79
+M=    2 base         median    28.62
+M=    2 fused=false  median    36.64
+M=    2 ticket=true  median    28.86
+M=    4 base         median    48.40
+M=    4 fused=false  median    56.12
+M=    4 ticket=true  median    48.89
+M=    8 base         median    86.43
+M=    8 fused=false  median    93.04
+M=    8 ticket=true  median    87.04
+M=   16 base         median   150.04
+M=   16 fused=false  median   160.49
+M=   16 ticket=true  median   150.99
+
+# routing sort in the quant launch (KS <= limit) vs vLLM's moe_align_block_size (KS > limit), 2 paired rounds, --weight-sets 2 --trials 3
+# limit 32: vLLM's sort at both M; limit 128: the quant launch's sort (KS = 33 and 64)
+[limit=32]  r1 M=8200 1521.3  M=16384 3777.0
+[limit=128] r1 M=8200 1500.0  M=16384 3722.7
+[limit=32]  r2 M=8200 1524.0  M=16384 3779.9
+[limit=128] r2 M=8200 1498.7  M=16384 3723.2
