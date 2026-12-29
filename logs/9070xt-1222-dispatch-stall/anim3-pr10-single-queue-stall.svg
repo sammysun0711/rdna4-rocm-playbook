@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 680" width="1320" height="680">
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; }
+    .mono { font-family: monospace; }
+  </style>
+
+  <!-- Background & Header -->
+  <rect width="1320" height="680" fill="#F8FAFC"/>
+  <rect width="1320" height="72" fill="#0F172A"/>
+  <text x="30" y="34" font-size="22" font-weight="bold" fill="#FFFFFF">Animation 3: PR #10 (ROCm/rocm-systems#13775) — Single-Queue &gt; ~1 ms Stall (+230–290 µs)</text>
+  <text x="30" y="57" font-size="13.5" fill="#94A3B8">Control Path (KFD→MES configures 1 ms quantum) + Fast Path (every &gt;~1 ms PyTorch/HIP launch with acq≠NONE or sig≠0) work together.</text>
+
+  <!-- MAIN EXECUTION COMPARISON PANEL -->
+  <rect x="30" y="92" width="1260" height="394" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="50" y="122" font-size="15.5" font-weight="bold" fill="#0F172A">Animated Single-Queue Execution (Watch Each Dispatch Fill — No Pipe Collision Needed)</text>
+
+  <!-- ROW 1: Control L=900 us (< ~1 ms) -> OK -->
+  <text x="50" y="170" font-size="13.5" class="mono" font-weight="bold" fill="#047857">1. Control (L=900 µs)</text>
+  <text x="50" y="188" font-size="12" fill="#64748B">Below ~1.01 ms cutoff</text>
+  <rect x="265" y="148" width="995" height="44" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect x="269" y="152" width="0" height="36" rx="4" fill="#10B981">
+    <animate attributeName="width" values="0;230;230;0" keyTimes="0;0.30;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="384" y="175" font-size="12.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L (900.1 µs)</text>
+  <rect x="507" y="152" width="0" height="36" rx="4" fill="#059669">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.31;0.36;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="529" y="175" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+1</text>
+  <rect x="557" y="152" width="0" height="36" rx="4" fill="#059669">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.37;0.42;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="579" y="175" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+2</text>
+  <rect x="607" y="152" width="0" height="36" rx="4" fill="#059669">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.43;0.48;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="629" y="175" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+3</text>
+  <text x="670" y="175" font-size="13" font-weight="bold" fill="#047857">OK — P+2 gap = 3.8 µs (zero stall)</text>
+
+  <!-- ROW 2: Unprofiled L=1500 us (sig=0, acq=SYS) -> Stall hits at P+2 -->
+  <text x="50" y="242" font-size="13.5" class="mono" font-weight="bold" fill="#991B1B">2. Unprofiled (sig=0)</text>
+  <text x="50" y="260" font-size="12" fill="#64748B">HIP default (acq=SYS)</text>
+  <rect x="265" y="220" width="995" height="44" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect x="269" y="224" width="0" height="36" rx="4" fill="#DC2626">
+    <animate attributeName="width" values="0;360;360;0" keyTimes="0;0.45;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="449" y="247" font-size="12.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L (1500.1 µs — crosses ~1 ms cutoff!)</text>
+  <!-- 1ms cutoff marker -->
+  <line x1="510" y1="216" x2="510" y2="268" stroke="#FDE047" stroke-width="3"/>
+  <rect x="637" y="224" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.46;0.50;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="659" y="247" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+1</text>
+  <rect x="687" y="224" width="0" height="36" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="2" stroke-dasharray="5,3">
+    <animate attributeName="width" values="0;0;220;220;0" keyTimes="0;0.51;0.74;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="797" y="247" font-size="12.5" font-weight="bold" fill="#991B1B" text-anchor="middle">~266.9 µs STALL (at P+2)</text>
+  <rect x="913" y="224" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.75;0.79;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="935" y="247" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+2</text>
+  <rect x="963" y="224" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.80;0.84;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="985" y="247" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+3</text>
+  <text x="1020" y="247" font-size="12" font-weight="bold" fill="#991B1B">GEMM: inside next kernel</text>
+
+  <!-- ROW 3: Profiled rocprofv3 (sig=1) -> Stall SHIFTS BEFORE P+1 -->
+  <text x="50" y="314" font-size="13.5" class="mono" font-weight="bold" fill="#92400E">3. rocprofv3 (sig=1)</text>
+  <text x="50" y="332" font-size="12" fill="#64748B">completion_signal ≠ 0</text>
+  <rect x="265" y="292" width="995" height="44" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect x="269" y="296" width="0" height="36" rx="4" fill="#D97706">
+    <animate attributeName="width" values="0;360;360;0" keyTimes="0;0.45;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="449" y="319" font-size="12.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L (1500.1 µs) + completion_signal</text>
+  <rect x="635" y="296" width="0" height="36" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="2" stroke-dasharray="5,3">
+    <animate attributeName="width" values="0;0;235;235;0" keyTimes="0;0.46;0.70;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="752" y="319" font-size="12.5" font-weight="bold" fill="#92400E" text-anchor="middle">~287.5 µs STALL (shifted → P+1!)</text>
+  <rect x="876" y="296" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.71;0.75;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="898" y="319" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+1</text>
+  <rect x="926" y="296" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.76;0.80;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="948" y="319" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+2</text>
+  <rect x="976" y="296" width="0" height="36" rx="4" fill="#64748B">
+    <animate attributeName="width" values="0;0;44;44;0" keyTimes="0;0.81;0.85;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="998" y="319" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">P+3</text>
+  <text x="1032" y="319" font-size="12" font-weight="bold" fill="#92400E">Shifted before launch</text>
+
+  <!-- ROW 4: Raw HSA GEMM acq=NONE, rel=SYS, sig=0 -> ZERO STALL -->
+  <text x="50" y="386" font-size="13.5" class="mono" font-weight="bold" fill="#047857">4. Raw HSA AQL Fix</text>
+  <text x="50" y="404" font-size="12" fill="#64748B">acq=NONE, rel=SYS, s=0</text>
+  <rect x="265" y="364" width="995" height="44" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect x="269" y="368" width="0" height="36" rx="4" fill="#059669">
+    <animate attributeName="width" values="0;360;360;0" keyTimes="0;0.42;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="449" y="391" font-size="12.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">8192³ GEMM i (4.205 ms · rel=SYS)</text>
+  <rect x="637" y="368" width="0" height="36" rx="4" fill="#10B981">
+    <animate attributeName="width" values="0;0;360;360;0" keyTimes="0;0.44;0.86;0.92;1" dur="6s" repeatCount="indefinite"/>
+  </rect>
+  <text x="817" y="391" font-size="12.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">8192³ GEMM i+1 (4.205 ms · ZERO STALL!)</text>
+  <text x="1012" y="391" font-size="13" font-weight="bold" fill="#047857">8/8 C verified vs HIP</text>
+
+  <!-- Idle-GPU Warning Banner inside Panel -->
+  <rect x="50" y="424" width="1210" height="44" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="68" y="451" font-size="13" font-weight="bold" fill="#1E3A8A">Control + Fast Path: KFD→MES configures the 1 ms quantum; Fast Path hits ~265 µs on idle GPU (short &lt;1 ms 2nd-stream ops suppress it).</text>
+
+  <!-- BOTTOM PANEL: REVIEWER & HOST-PATCH CHECKLIST -->
+  <rect x="30" y="504" width="1260" height="156" rx="12" fill="#0F172A"/>
+  <text x="50" y="532" font-size="15.5" font-weight="bold" fill="#38BDF8">How to Evaluate PR #10 Single-Queue Stall (Reviewer &amp; Host-Patch Verification Checklist)</text>
+  <text x="50" y="560" font-size="12.8" class="mono" fill="#E2E8F0">1. Idle Gate:  Confirm no other GPU clients (amd-smi process); run HIP_VISIBLE_DEVICES=-1 (all binaries must exit 1).</text>
+  <text x="50" y="584" font-size="12.8" class="mono" fill="#FCA5A5">2. Reproduce:  ./build/stall_repro → L=900.1 µs OK (3.8 µs) vs L=1500.1 µs STALL (266.9 µs); even with GPU_MAX_HW_QUEUES=1.</text>
+  <text x="50" y="608" font-size="12.8" class="mono" fill="#34D399">3. AQL Split:  ./build/gemm_aql_bar0 → acq=NONE rel=SYS = 4.205 ms (8/8 C ok) vs acq=AGT/SYS = 4.415–4.430 ms (+229–244 µs).</text>
+  <text x="50" y="632" font-size="12.8" class="mono" fill="#FDE68A">4. Host Sweep: Hold mes_process_quantum_us=100000; sweep mes_gang_quantum_us (1→5→10→1 ms) &amp; check if cliff shifts linearly.</text>
+</svg>

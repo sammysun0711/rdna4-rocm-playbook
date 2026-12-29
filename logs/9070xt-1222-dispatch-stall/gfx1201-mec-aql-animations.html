@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>gfx1201 MEC / AQL / MES Interactive Animations — #9228 vs. PR #10 (#13775)</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --navy: #0f172a; --slate: #334155;
+    --green: #059669; --amber: #d97706; --red: #dc2626; --blue: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: var(--bg); color: var(--navy); }
+  header { background: var(--navy); color: #fff; padding: 20px 32px; }
+  header h1 { margin: 0 0 6px; font-size: 22px; }
+  header p { margin: 0; color: #94a3b8; font-size: 14px; }
+  .tabs { display: flex; gap: 10px; padding: 16px 32px 0; border-bottom: 2px solid #e2e8f0; background: #fff; flex-wrap: wrap; }
+  .tab { padding: 10px 18px; border: none; background: transparent; cursor: pointer; font-size: 14.5px; font-weight: 600; color: #64748b; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .container { max-width: 1340px; margin: 20px auto; padding: 0 24px 40px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--card); border: 1px solid #cbd5e1; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
+  .controls { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--navy); }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.active-mode { background: #0f172a; color: #38bdf8; border-color: #0f172a; }
+  .step-box { background: #f1f5f9; border-left: 4px solid var(--blue); padding: 12px 16px; border-radius: 6px; margin-top: 14px; font-size: 14px; line-height: 1.5; }
+  .svg-wrap { width: 100%; overflow-x: auto; }
+  svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+  th { background: #f8fafc; font-weight: 700; }
+  code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-family: monospace; font-size: 12.5px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .b-red { background: #fee2e2; color: #991b1b; }
+  .b-amber { background: #fef3c7; color: #92400e; }
+  .b-green { background: #dcfce7; color: #166534; }
+</style>
+</head>
+<body>
+<header>
+  <h1>gfx1201 (RX 9070 XT) MEC / AQL / MES Interactive Architecture Explainer</h1>
+  <p>Control Path (KFD → MES setup &amp; scheduling) + Fast Dispatch Path (AQL → Doorbell → CP_MEC1, 0 ioctl / 1,000 PyTorch launches) working together across real AI workloads.</p>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab(0)">1. Healthy AQL → MEC Fast Path</button>
+  <button class="tab" onclick="showTab(1)">2. TheRock #9228/#9297 (BARRIER_AND Ping-Pong)</button>
+  <button class="tab" onclick="showTab(2)">3. PR #10 / #13775 (Single-Queue &gt;~1 ms Stall)</button>
+  <button class="tab" onclick="showTab(3)">4. Reviewer Evaluation Comparison</button>
+</div>
+
+<div class="container">
+  <!-- TAB 0: FAST PATH -->
+  <div class="panel active" id="tab-0">
+    <div class="card">
+      <div class="controls">
+        <button class="btn primary" onclick="stepFast(-1)">◀ Prev Step</button>
+        <button class="btn primary" onclick="stepFast(1)">Next Step ▶</button>
+        <button class="btn" id="play-0" onclick="togglePlay(0)">⏸ Pause Auto-Play</button>
+        <span id="fast-ind" style="font-weight:700;color:#2563eb;font-size:13.5px;">Step 1 / 4</span>
+      </div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1320 380">
+          <rect width="1320" height="380" fill="#f8fafc" rx="8"/>
+          <!-- Slow Control Path -->
+          <rect x="30" y="250" width="440" height="108" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" stroke-dasharray="6,4"/>
+          <text x="48" y="276" font-size="14.5" font-weight="bold" fill="#1e3a8a">Control Path (Setup &amp; On-GPU Scheduling)</text>
+          <text x="48" y="300" font-size="12.5" font-family="monospace" fill="#1e293b">KFD ioctl → MQD (1 ms quantum) → MES (0x97)</text>
+          <text x="48" y="322" font-size="12.5" font-family="monospace" fill="#1d4ed8" font-weight="bold">MES maps MQD → Pipe/HQD (3× at PyTorch init)</text>
+          <text x="48" y="344" font-size="12" fill="#475569">Works WITH Fast Path: sets pipe placement &amp; quantum.</text>
+          <line x1="470" y1="286" x2="730" y2="206" stroke="#2563EB" stroke-width="2.5" stroke-dasharray="6,4"/>
+          <g id="c-token" transform="translate(470,286)">
+            <rect x="-32" y="-12" width="64" height="24" rx="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+            <text x="0" y="4" font-size="11" font-family="monospace" font-weight="bold" fill="#fff" text-anchor="middle">MQD</text>
+          </g>
+
+          <!-- 4 Stage Boxes -->
+          <rect id="f-box-0" x="30" y="28" width="250" height="172" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="3.5"/>
+          <text x="155" y="56" font-size="15.5" font-weight="bold" fill="#065f46" text-anchor="middle">1. HIP / ROCr (Host)</text>
+          <text x="46" y="84" font-size="12.5" font-family="monospace" fill="#1e293b">Write 64-B AQL packet:</text>
+          <text x="46" y="106" font-size="12.5" font-family="monospace" fill="#1e293b">• bar=1, acq, rel</text>
+          <text x="46" y="128" font-size="12.5" font-family="monospace" fill="#1e293b">• kernel_object</text>
+          <text x="46" y="150" font-size="12.5" font-family="monospace" fill="#1e293b">• completion_signal</text>
+          <text x="46" y="180" font-size="12" font-weight="bold" fill="#047857">Userspace only (no ioctl)</text>
+
+          <rect id="f-box-1" x="344" y="28" width="276" height="172" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+          <text x="482" y="56" font-size="15.5" font-weight="bold" fill="#92400e" text-anchor="middle">2. AQL Ring &amp; Doorbell</text>
+          <text x="364" y="88" font-size="12.5" font-family="monospace" fill="#1e293b">• 64-B packet in ring RAM</text>
+          <text x="364" y="112" font-size="12.5" font-family="monospace" fill="#1e293b">• MMIO Doorbell write:</text>
+          <text x="364" y="134" font-size="12.5" font-family="monospace" font-weight="bold" fill="#047857">  doorbell_signal = idx</text>
+          <text x="364" y="180" font-size="12" font-weight="bold" fill="#92400e">Direct PCIe Gen5 BAR write</text>
+
+          <rect id="f-box-2" x="684" y="28" width="290" height="172" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+          <text x="829" y="56" font-size="15.5" font-weight="bold" fill="#065f46" text-anchor="middle">3. CP_MEC1 (FW 3490)</text>
+          <text x="702" y="88" font-size="12.5" fill="#1e293b">• Fetches AQL from HQD 0</text>
+          <text x="702" y="112" font-size="12.5" fill="#1e293b">• Checks bar=1 &amp; GL2 fence</text>
+          <text x="702" y="136" font-size="12.5" fill="#1e293b">• Dispatches waves → SPI</text>
+          <text x="702" y="180" font-size="12" font-weight="bold" fill="#047857">2 Pipes × 2 User HQDs</text>
+
+          <rect id="f-box-3" x="1038" y="28" width="252" height="172" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+          <text x="1164" y="56" font-size="15.5" font-weight="bold" fill="#38bdf8" text-anchor="middle">4. SPI → 64 CUs</text>
+          <text x="1164" y="92" font-size="12.5" font-family="monospace" fill="#e2e8f0" text-anchor="middle">4 SE × 2 SA × 8 CUs</text>
+          <text x="1164" y="116" font-size="12.5" font-family="monospace" fill="#34d399" text-anchor="middle">128 SIMD32 (Wave32)</text>
+          <text x="1164" y="160" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">~90–92% WMMA_Util</text>
+
+          <!-- Arrows -->
+          <line x1="280" y1="114" x2="340" y2="114" stroke="#059669" stroke-width="3.5"/>
+          <line x1="620" y1="114" x2="680" y2="114" stroke="#059669" stroke-width="3.5"/>
+          <line x1="974" y1="114" x2="1034" y2="114" stroke="#059669" stroke-width="3.5"/>
+
+          <!-- Moving Token cleanly below boxes -->
+          <g id="f-token" transform="translate(155,222)">
+            <rect x="-32" y="-13" width="64" height="26" rx="13" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+            <text x="0" y="4" font-size="11.5" font-family="monospace" font-weight="bold" fill="#fff" text-anchor="middle">AQL</text>
+          </g>
+
+          <!-- Summary box right -->
+          <rect x="500" y="250" width="790" height="108" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="520" y="276" font-size="14.5" font-weight="bold" fill="#0f172a">How Control Path &amp; Fast Path Work Together in Real AI Workloads</text>
+          <text x="520" y="302" font-size="13" font-weight="bold" fill="#92400e">• TheRock #9228 (LLM Decode): Control Path (MES) collides 2 queues on Pipe 0 → Fast Path (CP_MEC1) ping-pongs.</text>
+          <text x="520" y="326" font-size="13" font-weight="bold" fill="#991b1b">• PR #10 (LLM Prefill/GEMM): Control Path sets 1 ms quantum → Fast Path stalls ~265 µs on AQL acq≠NONE.</text>
+          <text x="520" y="348" font-size="12" font-family="monospace" fill="#047857" font-weight="bold">Live proof on this RX 9070 XT: 0 /dev/kfd ioctl across 1,000 PyTorch launches (3 CREATE_QUEUE at init).</text>
+        </svg>
+      </div>
+      <div class="step-box" id="fast-desc"></div>
+    </div>
+  </div>
+
+  <!-- TAB 1: BARRIER_AND PING-PONG -->
+  <div class="panel" id="tab-1">
+    <div class="card">
+      <div class="controls">
+        <button class="btn active-mode" id="pp-mode-bad" onclick="setPPMode('bad')">Collision: Same Pipe (Default HIP)</button>
+        <button class="btn" id="pp-mode-good" onclick="setPPMode('good')">Workaround: Separate Pipes (GPU_MAX_HW_QUEUES=2)</button>
+        <button class="btn primary" onclick="stepPP(1)">Next Step ▶</button>
+        <button class="btn" id="play-1" onclick="togglePlay(1)">⏸ Pause</button>
+        <span id="pp-ind" style="font-weight:700;color:#d97706;font-size:13.5px;"></span>
+      </div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1320 390">
+          <rect width="1320" height="390" fill="#f8fafc" rx="8"/>
+          <!-- Pipe 0 Card -->
+          <rect x="24" y="20" width="760" height="350" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="2.5"/>
+          <text x="44" y="48" font-size="15" font-weight="bold" fill="#92400e">MEC Pipe 0 (2 User HQDs + 2 Driver-Reserved Kernel HQDs)</text>
+
+          <!-- HQD 0 -->
+          <rect id="pp-hqd0" x="44" y="66" width="335" height="114" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"/>
+          <text x="60" y="90" font-size="13.5" font-family="monospace" font-weight="bold" fill="#065f46">User HQD 0 — Main Stream (Busy)</text>
+          <text x="60" y="112" font-size="12.5" fill="#1e293b">• Running small kernels: K1 → K2 → K3</text>
+          <text x="60" y="132" font-size="12.5" fill="#1e293b">• HIP sets AQL bar=1 on every packet</text>
+          <text id="pp-hqd0-st" x="60" y="160" font-size="12.5" font-weight="bold" fill="#047857">Status: Running K1</text>
+
+          <!-- HQD 1 (EXPLICIT BLOCK LOCATION) -->
+          <rect id="pp-hqd1" x="398" y="66" width="366" height="114" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2.5"/>
+          <text id="pp-hqd1-title" x="414" y="90" font-size="13.5" font-family="monospace" font-weight="bold" fill="#991b1b">User HQD 1 — Aux [BLOCKED HERE]</text>
+          <text id="pp-hqd1-l1" x="414" y="112" font-size="12.5" fill="#1e293b">• Blocked on hipStreamWaitEvent(E_main)</text>
+          <text id="pp-hqd1-l2" x="414" y="132" font-size="12.5" font-family="monospace" font-weight="bold" fill="#991b1b">• AQL BARRIER_AND = UNSATISFIED</text>
+          <text id="pp-hqd1-st" x="414" y="160" font-size="12.5" font-weight="bold" fill="#b45309">Status: QUE_SLEEP=0x40</text>
+
+          <!-- Pipe 0 Execution Timeline -->
+          <text x="44" y="210" font-size="13.5" font-weight="bold" fill="#0f172a">Pipe 0 Active Execution Timeline (Step-by-Step):</text>
+          <rect x="44" y="222" width="720" height="58" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+          <g id="pp-timeline"></g>
+          <text id="pp-cost-note" x="404" y="306" font-size="13" font-weight="bold" fill="#991b1b" text-anchor="middle"></text>
+          <text x="44" y="344" font-size="12.5" font-family="monospace" fill="#78350f">Causal proof: QUE_SLEEP 0x01→35.1 µs | 0x40 (default)→18.6 µs | 0xff→3.5 µs</text>
+
+          <!-- Pipe 1 Card -->
+          <rect x="808" y="20" width="488" height="350" rx="12" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+          <text x="828" y="48" font-size="15" font-weight="bold" fill="#065f46">MEC Pipe 1 (2 User HQDs + 2 Kernel HQDs)</text>
+          <rect x="828" y="66" width="448" height="114" rx="8" fill="#f0fdf4" stroke="#10b981" stroke-width="2"/>
+          <text id="pp-p1-title" x="844" y="92" font-size="13.5" font-family="monospace" font-weight="bold" fill="#065f46">When Blocked Queue Lands on Pipe 1:</text>
+          <text x="844" y="118" font-size="12.5" fill="#1e293b">• Alone on Pipe 1 → SubAqlCheckActiveQueues() == 0</text>
+          <text x="844" y="140" font-size="12.5" font-weight="bold" fill="#047857">• IQ sleep timer NEVER arms; zero cross-queue switch</text>
+          <text x="844" y="162" font-size="12.5" font-weight="bold" fill="#047857">• Pipe 0 busy stream runs at 2.35–3.4 µs/kernel!</text>
+
+          <rect x="828" y="200" width="448" height="148" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="844" y="226" font-size="13.5" font-weight="bold" fill="#1e3a8a">How to Evaluate #9228 / #9297:</text>
+          <text x="844" y="252" font-size="12.5" font-family="monospace" fill="#1e293b">1. queue_repro.hip → 10–50 µs/kernel</text>
+          <text x="844" y="274" font-size="12.5" font-family="monospace" fill="#047857">2. GPU_MAX_HW_QUEUES=2 → ~2.4–3.4 µs</text>
+          <text x="844" y="296" font-size="12.5" font-family="monospace" fill="#92400e">3. hqdsnap.py → same pipe + barrier_retry=1</text>
+          <text x="844" y="318" font-size="12.5" font-family="monospace" fill="#1e40af">4. MEC FW fix: IqTimerRetryOffload + backoff</text>
+        </svg>
+      </div>
+      <div class="step-box" id="pp-desc"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PR #10 SINGLE-QUEUE STALL (PROGRESS BARS — NO SWEEPING LINE) -->
+  <div class="panel" id="tab-2">
+    <div class="card">
+      <div class="controls">
+        <button class="btn active-mode" id="pr-m-unprof" onclick="setPRMode('unprof')">Unprofiled HIP (sig=0, acq=SYS)</button>
+        <button class="btn" id="pr-m-prof" onclick="setPRMode('prof')">Profiled rocprofv3 (sig=1)</button>
+        <button class="btn" id="pr-m-fix" onclick="setPRMode('fix')">Raw HSA Fix (acq=NONE, rel=SYS)</button>
+        <button class="btn" id="pr-m-ctrl" onclick="setPRMode('ctrl')">Control (L=900 µs &lt; ~1 ms)</button>
+        <button class="btn primary" onclick="replayPR()">↻ Replay Dispatch</button>
+      </div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1320 260">
+          <rect width="1320" height="260" fill="#f8fafc" rx="8"/>
+          <text id="pr-title" x="30" y="36" font-size="16" font-weight="bold" fill="#0f172a"></text>
+          <rect x="30" y="64" width="1260" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <g id="pr-scene"></g>
+          <rect x="30" y="162" width="1260" height="76" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="48" y="190" font-size="13.5" font-weight="bold" fill="#1e3a8a">Idle-GPU Verification Rule &amp; Negative Check:</text>
+          <text x="48" y="216" font-size="13" fill="#1e293b">Short &lt;1 ms dispatches on a 2nd stream/process suppress this stall (a continuous 140 ms kernel does not) → ALWAYS verify on an idle GPU (and test HIP_VISIBLE_DEVICES=-1).</text>
+        </svg>
+      </div>
+      <div class="step-box" id="pr-desc"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: REVIEWER COMPARISON TABLE -->
+  <div class="panel" id="tab-3">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:18px;">Reviewer Quick-Reference: Evaluating Both gfx1201 Issues Without Mixing Them Up</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Related Issue</th>
+            <th>TheRock #9228 / #9297 (BARRIER_AND Ping-Pong)</th>
+            <th>PR #10 / ROCm/rocm-systems#13775 (Single-Queue &gt;~1 ms)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Real AI Workloads Affected</strong></td>
+            <td><strong>LLM Decode</strong> (small batch, 20–400 µs kernels &lt; 1 ms), e.g., vLLM GLM 4.7 Flash TP4 drops ~2× (31–35 vs 17.6 ms TPOT) when MoE aux stream collides on Pipe 0</td>
+            <td><strong>LLM Prefill, Training &amp; Diffusion</strong> (1.2–16+ ms kernels &gt; ~1 ms), e.g., 2048×8192² FP8 GEMM (-15–20%), 8192³ FP8 GEMM (-5.7%), PyTorch 192M BF16 op (-22%)</td>
+          </tr>
+          <tr>
+            <td><strong>Primary Symptom</strong></td>
+            <td><span class="badge b-amber">+7–47 µs on every small kernel</span> (3–15× slowdown; bimodal per spawn)</td>
+            <td><span class="badge b-red">+230–290 µs after any kernel &gt; ~1 ms</span> (~1.01–1.05 ms cutoff; deterministic)</td>
+          </tr>
+          <tr>
+            <td><strong>Where the Block Is</strong></td>
+            <td><strong>2nd queue on the same MEC pipe</strong> blocked on <code>BARRIER_AND</code> (<code>hipStreamWaitEvent</code>)</td>
+            <td><strong>Single queue</strong> — still reproduces with <code>GPU_MAX_HW_QUEUES=1</code> on an idle GPU</td>
+          </tr>
+          <tr>
+            <td><strong>Effect of <code>GPU_MAX_HW_QUEUES=2</code></strong></td>
+            <td><span class="badge b-green">Fixes / hides it</span> (separates busy &amp; waiter onto Pipe 0 vs Pipe 1)</td>
+            <td><strong>No effect</strong> (stall persists on a single queue)</td>
+          </tr>
+          <tr>
+            <td><strong>AQL Packet Trigger</strong></td>
+            <td>Busy queue <code>bar=1</code> + Waiting queue <code>BARRIER_AND</code> (<code>barrier_retry=1</code>)</td>
+            <td><code>acq_fence_scope = AGENT/SYSTEM</code> or <code>completion_signal != 0</code> (<code>rel</code> alone does NOT stall)</td>
+          </tr>
+          <tr>
+            <td><strong>Fastest Reproducer</strong></td>
+            <td><code>queue_repro.hip</code> / <code>pipe_probe.hip</code> + <code>hqdsnap.py</code> (check <code>QUE_SLEEP</code>)</td>
+            <td><code>./build/stall_repro</code> (idle GPU) + <code>./build/gemm_aql_bar0</code> (8/8 verified) + <code>HIP_VISIBLE_DEVICES=-1</code></td>
+          </tr>
+          <tr>
+            <td><strong>Control + Fast Path Role</strong></td>
+            <td><strong>Control (MES):</strong> maps 2 streams onto Pipe 0 · <strong>Fast (CP_MEC1):</strong> ping-pongs <code>bar=1</code> ↔ <code>BARRIER_AND</code></td>
+            <td><strong>Control (KFD→MES):</strong> configures <code>1 ms</code> quantum · <strong>Fast (AQL→CP_MEC1):</strong> stalls on <code>acq≠NONE</code> or <code>sig≠0</code></td>
+          </tr>
+          <tr>
+            <td><strong>Permanent Fix Layer</strong></td>
+            <td><code>CP_MEC1</code> RS64 FW: port <code>IqTimerRetryOffload</code> + bounded skip/backoff</td>
+            <td>Host sweep §6.2 (<code>amdgpu.mes_gang_quantum_us</code>) to separate MES driver vs. MEC/MES FW timer</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let curTab = 0;
+function showTab(i) {
+  curTab = i;
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+  if (i === 2) replayPR();
+}
+
+// --- Animation 1: Control Path + Fast Path Working Together ---
+const fastSteps = [
+  { x: 155, cx: 730, cy: 206, showC: true, box: -1, desc: "<strong>Step 1 — Control Path (1× at stream init):</strong> <code>ioctl(CREATE_QUEUE)</code> tells KFD to allocate an MQD (with <code>KFD_MES_GANG_QUANTUM = 1 ms</code>) and sends <code>MESAPI__ADD_QUEUE</code> to <strong>MES (0x97)</strong>, which maps the MQD onto <code>CP_MEC1 HQD 0</code> (3× at PyTorch init)." },
+  { x: 155, cx: 470, cy: 286, showC: false, box: 0, desc: "<strong>Step 2 — Fast Path: HIP / ROCr (Every Kernel Launch):</strong> Now that HQD 0 is mapped, every PyTorch/vLLM/HIP op writes a 64-byte AQL packet (<code>bar</code>, <code>acq</code>, <code>rel</code>, <code>sig</code>) directly into userspace ring memory — <strong>0 ioctl across 1,000 PyTorch launches</strong>." },
+  { x: 482, cx: 470, cy: 286, showC: false, box: 1, desc: "<strong>Step 3 — Fast Path: AQL Ring &amp; PCIe MMIO Doorbell:</strong> Userspace writes <code>write_index</code> directly to the GPU's PCIe Gen5 MMIO doorbell register, completely bypassing the Linux kernel." },
+  { x: 829, cx: 470, cy: 286, showC: false, box: 2, desc: "<strong>Step 4 — Fast Path: CP_MEC1 (FW 3490):</strong> The mapped User HQD (placed by MES in Step 1) fetches the AQL packet, enforces <code>bar=1</code> / GL2 acquire-release fences, and dispatches workgroups to SPI." },
+  { x: 1164, cx: 470, cy: 286, showC: false, box: 3, desc: "<strong>Step 5 — SPI → 64 CUs / 128 SIMD32:</strong> Waves execute at full speed (~90–92% estimated <code>WMMA_Util</code>). Both paths work together: Control Path decides pipe placement &amp; quantum; Fast Path drives every AI kernel." }
+];
+let fastIdx = 0, play0 = true;
+function renderFast() {
+  const st = fastSteps[fastIdx];
+  document.getElementById('fast-ind').textContent = `Step ${fastIdx+1} / ${fastSteps.length}`;
+  document.getElementById('fast-desc').innerHTML = st.desc;
+  document.getElementById('f-token').setAttribute('transform', `translate(${st.x},222)`);
+  document.getElementById('f-token').setAttribute('opacity', st.showC ? '0.25' : '1');
+  document.getElementById('c-token').setAttribute('transform', `translate(${st.cx},${st.cy})`);
+  document.getElementById('c-token').setAttribute('opacity', st.showC ? '1' : '0.25');
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('f-box-'+i).setAttribute('stroke-width', i === st.box ? '4' : '1.5');
+  }
+}
+function stepFast(d) { fastIdx = (fastIdx + d + fastSteps.length) % fastSteps.length; renderFast(); }
+
+// --- Animation 2: BARRIER_AND Ping-Pong (Explicit Block + Growing Pipe 0 Timeline) ---
+const ppBadSteps = [
+  {
+    s0: "Running K1 (3 µs)", s1: "BLOCKED on BARRIER_AND (sleeping)",
+    bars: `<rect x="48" y="228" width="95" height="46" rx="4" fill="#10b981"/><text x="95" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>`,
+    cost: "Step 1/5: HQD 0 runs K1 normally while HQD 1 is blocked on BARRIER_AND (QUE_SLEEP=0x40).",
+    desc: "<strong>Step 1/5 — Where the Block Is:</strong> Aux stream on <code>User HQD 1</code> is <strong>blocked</strong> on an unsatisfied <code>AQL BARRIER_AND</code> (<code>hipStreamWaitEvent</code>). Meanwhile, Main stream on <code>User HQD 0</code> runs <code>K1</code> (3 µs) on Pipe 0."
+  },
+  {
+    s0: "Hits bar=1 → OFFLOADED!", s1: "QUE_SLEEP expired → AVAILABLE!",
+    bars: `<rect x="48" y="228" width="95" height="46" rx="4" fill="#10b981"/><text x="95" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>
+           <rect x="147" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="224" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">1. Offload HQD 0</text><text x="224" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">Full Disconnect</text>`,
+    cost: "Step 2/5: HQD 1's timer expires → HQD 0 hits bar=1 and disconnects itself!",
+    desc: "<strong>Step 2/5 — Switch #1 (Disconnect):</strong> HQD 1's <code>QUE_SLEEP=0x40</code> expires, marking it <code>queue_available</code>. HQD 0 hits its AQL <code>bar=1</code> wait, sees HQD 1 available, and calls <code>AqlBarrierBitOffload()</code> — disconnecting itself from Pipe 0!"
+  },
+  {
+    s0: "Waiting (Disconnected)", s1: "Reconnected → BARRIER_AND STILL BLOCKED!",
+    bars: `<rect x="48" y="228" width="95" height="46" rx="4" fill="#10b981"/><text x="95" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>
+           <rect x="147" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="224" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">1. Offload HQD 0</text><text x="224" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">Full Disconnect</text>
+           <rect x="306" y="228" width="175" height="46" rx="4" fill="#d97706"/><text x="393" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">2. HQD 1 Re-Probes</text><text x="393" y="264" font-size="11" fill="#fef3c7" text-anchor="middle">BARRIER_AND BLOCKED!</text>`,
+    cost: "Step 3/5: HQD 1 reconnects, hits its unsatisfied BARRIER_AND again, and goes back to sleep!",
+    desc: "<strong>Step 3/5 — Wasted Re-Probe:</strong> <code>CP_MEC1</code> runs <code>QueueConnect</code> for HQD 1, re-checks the <code>BARRIER_AND</code>, finds the event is <em>still</em> unsatisfied, and re-arms <code>QUE_SLEEP=0x40</code>."
+  },
+  {
+    s0: "Reconnecting (+7–47 µs lost!)", s1: "Back to QUE_SLEEP=0x40",
+    bars: `<rect x="48" y="228" width="95" height="46" rx="4" fill="#10b981"/><text x="95" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>
+           <rect x="147" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="224" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">1. Offload HQD 0</text><text x="224" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">Full Disconnect</text>
+           <rect x="306" y="228" width="175" height="46" rx="4" fill="#d97706"/><text x="393" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">2. HQD 1 Re-Probes</text><text x="393" y="264" font-size="11" fill="#fef3c7" text-anchor="middle">BARRIER_AND BLOCKED!</text>
+           <rect x="485" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="562" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">3. Reconnect HQD 0</text><text x="562" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">QueueConnect</text>`,
+    cost: "Step 4/5: Total round trip (Steps 1–3: 2 full HQD switches) adds +7–47 µs/kernel (3–15× slowdown)!",
+    desc: "<strong>Step 4/5 — Switch #2 (Reconnect):</strong> HQD 0 finally reconnects to Pipe 0 after two full disconnect/reconnect cycles — adding <strong>+7–47 µs</strong> to a tiny 3 µs kernel (cutting vLLM decode ~2×)."
+  },
+  {
+    s0: "Finally runs K2 (3 µs)", s1: "BLOCKED (cycle repeats!)",
+    bars: `<rect x="48" y="228" width="95" height="46" rx="4" fill="#10b981"/><text x="95" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>
+           <rect x="147" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="224" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">1. Offload HQD 0</text><text x="224" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">Full Disconnect</text>
+           <rect x="306" y="228" width="175" height="46" rx="4" fill="#d97706"/><text x="393" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">2. HQD 1 Re-Probes</text><text x="393" y="264" font-size="11" fill="#fef3c7" text-anchor="middle">BARRIER_AND BLOCKED!</text>
+           <rect x="485" y="228" width="155" height="46" rx="4" fill="#dc2626"/><text x="562" y="248" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle">3. Reconnect HQD 0</text><text x="562" y="264" font-size="11" fill="#fee2e2" text-anchor="middle">QueueConnect</text>
+           <rect x="644" y="228" width="114" height="46" rx="4" fill="#10b981"/><text x="701" y="256" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">K2 (3µs)</text>`,
+    cost: "Step 5/5: K2 runs, and the ping-pong repeats on subsequent retries until Event E fires.",
+    desc: "<strong>Step 5/5 — Cycle Repeats:</strong> <code>K2</code> finally runs, and the ping-pong repeats every time <code>QUE_SLEEP</code> expires. Switch to <strong>Workaround: Separate Pipes</strong> above to see why <code>GPU_MAX_HW_QUEUES=2</code> eliminates this completely."
+  }
+];
+let ppMode = 'bad', ppIdx = 0, play1 = true;
+function setPPMode(m) {
+  ppMode = m; ppIdx = 0;
+  document.getElementById('pp-mode-bad').classList.toggle('active-mode', m === 'bad');
+  document.getElementById('pp-mode-good').classList.toggle('active-mode', m === 'good');
+  renderPP();
+}
+function renderPP() {
+  if (ppMode === 'good') {
+    document.getElementById('pp-ind').textContent = 'Separate Pipes: Zero Ping-Pong';
+    document.getElementById('pp-hqd0-st').textContent = 'Status: Running smoothly (2.35–3.4 µs)';
+    document.getElementById('pp-hqd1-title').textContent = 'User HQD 1 (Empty — Moved to Pipe 1)';
+    document.getElementById('pp-hqd1-l1').textContent = '• GPU_MAX_HW_QUEUES=2 isolates';
+    document.getElementById('pp-hqd1-l2').textContent = '  the blocked stream onto Pipe 1';
+    document.getElementById('pp-hqd1-st').textContent = 'Status: No Pipe 0 Collision!';
+    document.getElementById('pp-timeline').innerHTML = `
+      <rect x="48" y="228" width="120" height="46" rx="4" fill="#10b981"/><text x="108" y="256" font-size="12.5" font-weight="bold" fill="#fff" text-anchor="middle">K1 (3µs)</text>
+      <rect x="174" y="228" width="120" height="46" rx="4" fill="#10b981"/><text x="234" y="256" font-size="12.5" font-weight="bold" fill="#fff" text-anchor="middle">K2 (3µs)</text>
+      <rect x="300" y="228" width="120" height="46" rx="4" fill="#10b981"/><text x="360" y="256" font-size="12.5" font-weight="bold" fill="#fff" text-anchor="middle">K3 (3µs)</text>
+      <rect x="426" y="228" width="120" height="46" rx="4" fill="#10b981"/><text x="486" y="256" font-size="12.5" font-weight="bold" fill="#fff" text-anchor="middle">K4 (3µs)</text>
+      <rect x="552" y="228" width="120" height="46" rx="4" fill="#10b981"/><text x="612" y="256" font-size="12.5" font-weight="bold" fill="#fff" text-anchor="middle">K5 (3µs)</text>`;
+    document.getElementById('pp-cost-note').textContent = 'Zero HQD offloads — 2.35–3.4 µs/kernel (full speed)!';
+    document.getElementById('pp-cost-note').setAttribute('fill', '#047857');
+    document.getElementById('pp-desc').innerHTML = "<strong>Separate Pipes (<code>GPU_MAX_HW_QUEUES=2</code>):</strong> Busy HQD 0 runs alone on Pipe 0 and Blocked HQD 2 sits alone on Pipe 1. Because <code>SubAqlCheckActiveQueues() == 0</code> on Pipe 1, the IQ timer never arms and Pipe 0 never offloads.";
+  } else {
+    const st = ppBadSteps[ppIdx];
+    document.getElementById('pp-ind').textContent = `Ping-Pong Step ${ppIdx+1} / 5`;
+    document.getElementById('pp-hqd0-st').textContent = st.s0;
+    document.getElementById('pp-hqd1-title').textContent = 'User HQD 1 — Aux [BLOCKED HERE]';
+    document.getElementById('pp-hqd1-l1').textContent = '• Blocked on hipStreamWaitEvent(E_main)';
+    document.getElementById('pp-hqd1-l2').textContent = '• AQL BARRIER_AND = UNSATISFIED';
+    document.getElementById('pp-hqd1-st').textContent = st.s1;
+    document.getElementById('pp-timeline').innerHTML = st.bars;
+    document.getElementById('pp-cost-note').textContent = st.cost;
+    document.getElementById('pp-cost-note').setAttribute('fill', '#991b1b');
+    document.getElementById('pp-desc').innerHTML = st.desc;
+  }
+}
+function stepPP(d) { if (ppMode === 'bad') { ppIdx = (ppIdx + d + 5) % 5; renderPP(); } }
+
+// --- Animation 3: PR #10 Single Queue (Animated Progress Bars, NO Sweeping Vertical Bar) ---
+let prMode = 'unprof', prTimer = null;
+const prConfigs = {
+  unprof: {
+    title: "Unprofiled HIP / Raw HSA (sig=0, acq=SYS, Single Queue, Idle GPU)",
+    segs: [
+      { x: 40, w: 380, fill: "#dc2626", txt: "L (1500.1 µs — crosses ~1 ms cutoff!)", tc: "#fff", mark: 285 },
+      { x: 428, w: 54, fill: "#64748b", txt: "P+1", tc: "#fff" },
+      { x: 490, w: 260, fill: "#fee2e2", stroke: "#dc2626", dash: "6,3", txt: "~266.9 µs STALL (before P+2)", tc: "#991b1b" },
+      { x: 758, w: 54, fill: "#64748b", txt: "P+2", tc: "#fff" },
+      { x: 820, w: 54, fill: "#64748b", txt: "P+3", tc: "#fff" }
+    ],
+    desc: "<strong>Unprofiled Single Queue (<code>sig=0</code>):</strong> Even with <code>GPU_MAX_HW_QUEUES=1</code>, once <code>L</code> crosses ~1.01–1.05 ms, <code>P+1</code> runs immediately (~16 µs) and then a <strong>~266.9 µs stall</strong> hits before <code>P+2</code>. On 8192³ GEMMs, unprofiled instrumentation shows the pause inside the next kernel after the first 64 blocks start."
+  },
+  prof: {
+    title: "Under rocprofv3 (completion_signal != 0 → Stall Shifts Forward Before P+1!)",
+    segs: [
+      { x: 40, w: 380, fill: "#d97706", txt: "L (1500.1 µs) + completion_signal", tc: "#fff" },
+      { x: 428, w: 280, fill: "#fef3c7", stroke: "#d97706", dash: "6,3", txt: "~287.5 µs STALL (shifted → P+1!)", tc: "#92400e" },
+      { x: 716, w: 54, fill: "#64748b", txt: "P+1", tc: "#fff" },
+      { x: 778, w: 54, fill: "#64748b", txt: "P+2", tc: "#fff" },
+      { x: 840, w: 54, fill: "#64748b", txt: "P+3", tc: "#fff" }
+    ],
+    desc: "<strong>Profiler Shift (<code>rocprofv3</code>, <code>sig=1</code>):</strong> Attaching a per-packet <code>completion_signal</code> moves the stall from <code>P+2</code> forward to <code>P+1</code> (~287.5 µs). On 8192³ GEMMs, it moves the pause out of the kernel and into the inter-kernel gap (279–310 µs)."
+  },
+  fix: {
+    title: "Raw HSA AQL Split-Fence Fix (acq=NONE, rel=SYS, sig=0 → ZERO STALL, 8/8 Verified)",
+    segs: [
+      { x: 40, w: 460, fill: "#059669", txt: "8192³ GEMM i (4.205 ms · acq=NONE, rel=SYS)", tc: "#fff" },
+      { x: 510, w: 460, fill: "#10b981", txt: "8192³ GEMM i+1 (4.205 ms · ZERO STALL!)", tc: "#fff" },
+      { x: 985, w: 210, fill: "#dcfce7", stroke: "#059669", txt: "8/8 C verified vs HIP", tc: "#065f46" }
+    ],
+    desc: "<strong>Split Acquire vs. Release Proof (<code>gemm_aql_bar0.hip</code>):</strong> Only <code>acq_fence_scope</code> (<code>AGENT/SYSTEM</code>) or <code>sig=1</code> triggers the +229–263 µs stall. Keeping <code>rel=AGENT/SYSTEM</code> with <code>acq=NONE, sig=0</code> runs at <strong>4.203–4.205 ms</strong> (8/8 byte-for-byte verified vs HIP)."
+  },
+  ctrl: {
+    title: "Negative Control (L = 900.1 µs < ~1 ms Cutoff → OK, 3.8 µs Gap)",
+    segs: [
+      { x: 40, w: 250, fill: "#10b981", txt: "L (900.1 µs < ~1 ms)", tc: "#fff" },
+      { x: 300, w: 54, fill: "#059669", txt: "P+1", tc: "#fff" },
+      { x: 362, w: 54, fill: "#059669", txt: "P+2", tc: "#fff" },
+      { x: 424, w: 54, fill: "#059669", txt: "P+3", tc: "#fff" },
+      { x: 492, w: 420, fill: "#dcfce7", stroke: "#059669", txt: "OK — P+2 gap = 3.8 µs (MI308X = 0.0 µs)", tc: "#065f46" }
+    ],
+    desc: "<strong>Control Check (<code>stall_repro.hip</code>):</strong> Below ~1.012 ms, no stall occurs (<code>P+2 = 3.8 µs</code>). Both 900 µs and 1500 µs are classified from measured gaps with actual measured <code>L</code> printed."
+  }
+};
+function setPRMode(m) {
+  prMode = m;
+  ['unprof','prof','fix','ctrl'].forEach(k => document.getElementById('pr-m-'+k).classList.toggle('active-mode', k === m));
+  replayPR();
+}
+function replayPR() {
+  if (prTimer) clearInterval(prTimer);
+  const cfg = prConfigs[prMode];
+  document.getElementById('pr-title').textContent = cfg.title;
+  document.getElementById('pr-desc').innerHTML = cfg.desc;
+  const totalW = cfg.segs.reduce((a, s) => a + s.w, 0);
+  let prog = 0;
+  prTimer = setInterval(() => {
+    prog += 18;
+    let rem = prog, html = '';
+    for (const s of cfg.segs) {
+      const curW = Math.max(0, Math.min(s.w, rem));
+      rem -= s.w;
+      if (curW > 0) {
+        const st = s.stroke ? `stroke="${s.stroke}" stroke-width="2" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}` : '';
+        html += `<rect x="${s.x}" y="76" width="${curW}" height="48" rx="5" fill="${s.fill}" ${st}/>`;
+        if (curW > s.w * 0.65) {
+          html += `<text x="${s.x + s.w/2}" y="105" font-size="13" font-weight="bold" fill="${s.tc}" text-anchor="middle">${s.txt}</text>`;
+        }
+        if (s.mark && curW > (s.mark - s.x)) {
+          html += `<line x1="${s.mark}" y1="68" x2="${s.mark}" y2="132" stroke="#fde047" stroke-width="3"/>`;
+        }
+      }
+    }
+    document.getElementById('pr-scene').innerHTML = html;
+    if (prog >= totalW + 40) clearInterval(prTimer);
+  }, 25);
+}
+
+function togglePlay(idx) {
+  if (idx === 0) { play0 = !play0; document.getElementById('play-0').textContent = play0 ? '⏸ Pause Auto-Play' : '▶ Auto-Play'; }
+  if (idx === 1) { play1 = !play1; document.getElementById('play-1').textContent = play1 ? '⏸ Pause' : '▶ Auto-Play'; }
+}
+
+setInterval(() => { if (curTab === 0 && play0) stepFast(1); }, 2200);
+setInterval(() => { if (curTab === 1 && play1 && ppMode === 'bad') stepPP(1); }, 2200);
+
+renderFast(); renderPP(); setPRMode('unprof');
+</script>
+</body>
+</html>

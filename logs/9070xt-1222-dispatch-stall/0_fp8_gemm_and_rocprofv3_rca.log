@@ -1,0 +1,57 @@
+### 0. Environment & Queue-Intercept Check
+Kernel: 7.0.0-44-generic
+ROCP/HSA/HIP env vars:
+HIP_CLANG_PATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel/lib/llvm/bin
+HIP_DEVICE_LIB_PATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_core/lib/llvm/amdgcn/bitcode
+HIP_FORCE_DEV_KERNARG=1
+HIP_PATH=/usr/local/lib/python3.14/dist-packages/_rocm_sdk_devel
+HSA_ENABLE_IPC_MODE_LEGACY=1
+HSA_NO_SCRATCH_RECLAIM=1
+ROCPROFILER_QUEUE_INTERPOSITION=0
+
+amd-smi firmware (GPU 0):
+  CP_PFP: 3220
+  CP_ME: 3110
+  CP_MEC1: 3490
+  RLC: 12484000
+  SDMA0: 7966358
+  PM: 00.104.80.00
+
+### 1. FlyDSL (flydsl_fp8_gemm_gfx1201.py, 128x256x128_gn8) 3-Mode Study + Live amd-smi
+FlyDSL 8192x8192x8192 | per-iter-sync | cold=80 iters= 200 | mean= 3.987 ms (275.79 T) | 1st/last=3.958/4.016 ms | SCLK=2003 MHz | Pwr=255.3W | V=774mV | Hot/Mem=57/51C | WMMA_Util=105.0% (n=3)
+FlyDSL 8192x8192x8192 | per-iter-sync | cold=80 iters=1000 | mean= 4.027 ms (273.03 T) | 1st/last=4.019/4.050 ms | SCLK=2311 MHz | Pwr=316.2W | V=813mV | Hot/Mem=63/53C | WMMA_Util= 90.2% (n=12)
+FlyDSL 8192x8192x8192 | back-to-back  | cold=80 iters=1000 | mean= 4.322 ms (254.40 T) | 1st/last=4.322/4.322 ms | SCLK=2306 MHz | Pwr=316.7W | V=811mV | Hot/Mem=67/57C | WMMA_Util= 84.2% (n=12)
+FlyDSL 16384x16384x8192 | per-iter-sync | cold=80 iters= 200 | mean=16.334 ms (269.26 T) | 1st/last=16.324/16.343 ms | SCLK=2242 MHz | Pwr=316.6W | V=790mV | Hot/Mem=71/61C | WMMA_Util= 91.6% (n=9)
+FlyDSL 16384x16384x8192 | per-iter-sync | cold=80 iters=1000 | mean=16.406 ms (268.08 T) | 1st/last=16.406/16.414 ms | SCLK=2239 MHz | Pwr=316.5W | V=788mV | Hot/Mem=77/66C | WMMA_Util= 91.4% (n=51)
+FlyDSL 16384x16384x8192 | back-to-back  | cold=80 iters=1000 | mean=16.871 ms (260.68 T) | 1st/last=16.871/16.871 ms | SCLK=2233 MHz | Pwr=316.4W | V=786mV | Hot/Mem=81/72C | WMMA_Util= 89.1% (n=51)
+
+### 2. Original HIP (fp8_gemm_gfx1201.hip, 128x256x128_gn8) 3-Mode Study + Live amd-smi (pure HIP, no [queue-intercept], no rocprofv3)
+HIP 8192x8192x8192 | per-iter-sync | cold=80 iters= 200 | mean= 4.128 ms (266.34 T) | 1st/last=4.128/4.128 ms | SCLK=2308 MHz | Pwr=319.5W | V=825mV | Hot/Mem=56/50C | WMMA_Util= 88.0% (n=2)
+HIP 8192x8192x8192 | per-iter-sync | cold=80 iters=1000 | mean= 4.126 ms (266.49 T) | 1st/last=4.113/4.144 ms | SCLK=2293 MHz | Pwr=316.4W | V=817mV | Hot/Mem=63/53C | WMMA_Util= 88.7% (n=13)
+HIP 8192x8192x8192 | back-to-back  | cold=80 iters=1000 | mean= 4.419 ms (248.82 T) | 1st/last=4.419/4.419 ms | SCLK=2289 MHz | Pwr=316.2W | V=814mV | Hot/Mem=68/57C | WMMA_Util= 82.9% (n=13)
+HIP 16384x16384x8192 | per-iter-sync | cold=80 iters= 200 | mean=16.760 ms (262.42 T) | 1st/last=16.752/16.767 ms | SCLK=2214 MHz | Pwr=316.4W | V=791mV | Hot/Mem=71/61C | WMMA_Util= 90.4% (n=13)
+HIP 16384x16384x8192 | per-iter-sync | cold=80 iters=1000 | mean=16.846 ms (261.07 T) | 1st/last=16.847/16.847 ms | SCLK=2210 MHz | Pwr=316.4W | V=789mV | Hot/Mem=77/67C | WMMA_Util= 90.1% (n=56)
+HIP 16384x16384x8192 | back-to-back  | cold=80 iters=1000 | mean=17.288 ms (254.40 T) | 1st/last=17.288/17.288 ms | SCLK=2200 MHz | Pwr=316.4W | V=786mV | Hot/Mem=81/72C | WMMA_Util= 88.2% (n=56)
+
+### 3. Direct rocprofv3 --kernel-trace Hardware Timestamps (PyTorch x.mul_, 128M vs 192M BF16)
+Found 20 mul kernels:
+  [ 0] dur=  515.8 us | gap_to_next=15823.2 us | grid=16777216
+  [ 1] dur= 1504.8 us | gap_to_next=  287.4 us | grid=16777216
+  [ 2] dur= 1088.0 us | gap_to_next=  277.0 us | grid=16777216
+  [ 3] dur=  880.8 us | gap_to_next=   57.8 us | grid=16777216
+  [ 4] dur=  878.0 us | gap_to_next=   13.8 us | grid=16777216
+  [ 5] dur=  880.4 us | gap_to_next=   13.3 us | grid=16777216
+  [ 6] dur=  880.3 us | gap_to_next=   12.9 us | grid=16777216
+  [ 7] dur=  881.4 us | gap_to_next=   12.9 us | grid=16777216
+  [ 8] dur=  880.6 us | gap_to_next=   13.3 us | grid=16777216
+  [ 9] dur=  879.5 us | gap_to_next= 8989.9 us | grid=16777216
+  [10] dur=  524.2 us | gap_to_next=    5.7 us | grid=25165824
+  [11] dur= 1387.7 us | gap_to_next=  289.3 us | grid=25165824
+  [12] dur= 1320.9 us | gap_to_next=  285.7 us | grid=25165824
+  [13] dur= 1322.8 us | gap_to_next=  313.6 us | grid=25165824
+  [14] dur= 1319.2 us | gap_to_next=  288.3 us | grid=25165824
+  [15] dur= 1320.8 us | gap_to_next=  287.1 us | grid=25165824
+  [16] dur= 1321.9 us | gap_to_next=  277.8 us | grid=25165824
+  [17] dur= 1321.7 us | gap_to_next=  286.3 us | grid=25165824
+  [18] dur= 1321.4 us | gap_to_next=  277.2 us | grid=25165824
+  [19] dur= 1321.4 us | gap_to_next=    0.0 us | grid=25165824

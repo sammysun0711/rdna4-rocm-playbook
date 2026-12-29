@@ -1,0 +1,299 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2100 1590" width="2100" height="1590">
+  <defs>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="2100" height="1590" fill="#F8FAFC"/>
+
+  <!-- Header Banner -->
+  <rect x="0" y="0" width="2100" height="110" fill="#0F172A"/>
+  <text x="40" y="48" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#FFFFFF">AMD RDNA4 (gfx1201 · RX 9070 XT) — AQL · KFD · MES · CP / MEC (2-Pipe HQD) Architecture</text>
+  <text x="40" y="84" font-family="Arial, Helvetica, sans-serif" font-size="16.5" fill="#94A3B8">Live Evidence: amdgpu 7.2.3.31700100 · Linux 7.0.0-44 · MES FW 0x97 (uni_mes=1) · CP_MEC1 RS64 FW 3490 (2 Pipes × 4 HQDs = 4 User + 4 Kernel) · 64 CUs</text>
+
+  <!-- Legend Bar -->
+  <rect x="40" y="126" width="2020" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <line x1="65" y1="148" x2="118" y2="148" stroke="#059669" stroke-width="4" marker-end="url(#arrow-green)"/>
+  <text x="128" y="153" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#065F46">Fast Dispatch Path (AQL → Doorbell → CP_MEC1 → CUs)</text>
+
+  <line x1="620" y1="148" x2="673" y2="148" stroke="#2563EB" stroke-width="3.5" stroke-dasharray="8,5" marker-end="url(#arrow-blue)"/>
+  <text x="683" y="153" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1E40AF">Control Path (KFD → MQD → MES → HQD Map)</text>
+
+  <rect x="1125" y="137" width="20" height="20" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+  <text x="1153" y="153" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#991B1B">PR #10 (#13775: ~265 µs &gt;~1 ms)</text>
+
+  <rect x="1485" y="137" width="20" height="20" rx="4" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <text x="1513" y="153" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#92400E">TheRock #9228/#9297 (BARRIER_AND Ping-Pong)</text>
+
+  <!-- ==================== LAYER 1: HOST USERSPACE ==================== -->
+  <rect x="40" y="188" width="2020" height="224" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+  <rect x="40" y="188" width="2020" height="38" rx="14" fill="#1E293B"/>
+  <rect x="40" y="212" width="2020" height="14" fill="#1E293B"/>
+  <text x="64" y="213" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#F8FAFC">HOST USERSPACE (Zero-Kernel Fast Path After Queue Creation)</text>
+
+  <!-- Box 1A: HIP / CLR / PyTorch / vLLM -->
+  <rect x="68" y="244" width="460" height="148" rx="10" fill="#F0FDF4" stroke="#10B981" stroke-width="2"/>
+  <text x="88" y="274" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#065F46">HIP / CLR · PyTorch · vLLM · rocprofv3</text>
+  <text x="88" y="302" font-family="monospace" font-size="13.5" fill="#1E293B">• hipLaunchKernelGGL() → AQL bar=1, acq=SYS</text>
+  <text x="88" y="325" font-family="monospace" font-size="13.5" fill="#92400E">• hipStreamWaitEvent() → AQL BARRIER_AND</text>
+  <text x="88" y="348" font-family="monospace" font-size="13.5" fill="#991B1B">• rocprofv3 → injects per-pkt completion_sig</text>
+  <text x="88" y="371" font-family="monospace" font-size="13.5" fill="#475569">• HIP creates 5+ queues (GPU_MAX_HW_QUEUES)</text>
+
+  <!-- Arrow 1A -> 1B -->
+  <line x1="528" y1="318" x2="582" y2="318" stroke="#059669" stroke-width="3.5" marker-end="url(#arrow-green)"/>
+
+  <!-- Box 1B: ROCr / HSA Runtime -->
+  <rect x="590" y="244" width="470" height="148" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <text x="610" y="274" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#065F46">ROCr / HSA Runtime (libhsa-runtime64)</text>
+  <text x="610" y="302" font-family="monospace" font-size="13.5" fill="#1E293B">• hsa_queue_create() → up to 128 user queues</text>
+  <text x="610" y="325" font-family="monospace" font-size="13.5" fill="#1E293B">• Ring size: 64 .. 131,072 packets (64 B each)</text>
+  <text x="610" y="348" font-family="monospace" font-size="13.5" fill="#1E293B">• Writes write_index to MMIO Doorbell directly</text>
+  <text x="610" y="371" font-family="monospace" font-size="13.5" fill="#1E40AF">• One-time queue setup via KFD ioctl (below)</text>
+
+  <!-- Arrow 1B -> 1C -->
+  <line x1="1060" y1="318" x2="1114" y2="318" stroke="#059669" stroke-width="3.5" marker-end="url(#arrow-green)"/>
+
+  <!-- Box 1C: AQL Ring Buffer Packet Layout -->
+  <rect x="1122" y="244" width="912" height="148" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2.5"/>
+  <text x="1142" y="273" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#92400E">AQL (Architected Queuing Language) Ring Buffer — 64-Byte Packet in Memory</text>
+  <rect x="1142" y="288" width="128" height="44" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+  <text x="1206" y="308" font-family="monospace" font-size="12.5" font-weight="bold" fill="#78350F" text-anchor="middle">header (16b)</text>
+  <text x="1206" y="324" font-family="monospace" font-size="11" fill="#92400E" text-anchor="middle">type · bar=0/1</text>
+
+  <rect x="1276" y="288" width="176" height="44" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+  <text x="1364" y="308" font-family="monospace" font-size="12.5" font-weight="bold" fill="#991B1B" text-anchor="middle">acq_fence_scope ★</text>
+  <text x="1364" y="324" font-family="monospace" font-size="11" fill="#991B1B" text-anchor="middle">NONE / AGT / SYS</text>
+
+  <rect x="1458" y="288" width="160" height="44" rx="4" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+  <text x="1538" y="308" font-family="monospace" font-size="12.5" font-weight="bold" fill="#166534" text-anchor="middle">rel_fence_scope</text>
+  <text x="1538" y="324" font-family="monospace" font-size="11" fill="#166534" text-anchor="middle">NONE / AGT / SYS</text>
+
+  <rect x="1624" y="288" width="212" height="44" rx="4" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+  <text x="1730" y="308" font-family="monospace" font-size="12.5" font-weight="bold" fill="#1E293B" text-anchor="middle">grid / wg / kernel_obj</text>
+  <text x="1730" y="324" font-family="monospace" font-size="11" fill="#475569" text-anchor="middle">+ kernarg_address</text>
+
+  <rect x="1842" y="288" width="172" height="44" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+  <text x="1928" y="308" font-family="monospace" font-size="12.5" font-weight="bold" fill="#991B1B" text-anchor="middle">completion_sig ★</text>
+  <text x="1928" y="324" font-family="monospace" font-size="11" fill="#991B1B" text-anchor="middle">0 or hsa_signal_t</text>
+
+  <text x="1142" y="357" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#991B1B">★ PR #10 Evidence (gemm_aql_bar0, 8/8 verified): acq=AGT/SYS or sig≠0 triggers +229–263 µs stall after &gt;~1 ms;</text>
+  <text x="1142" y="378" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#166534">   acq=NONE with rel=AGT/SYS runs with ZERO stall (4.203–4.205 ms vs 4.186 ms NONE/NONE) while preserving output coherence.</text>
+
+  <!-- ==================== LAYER 2: LINUX KERNEL DRIVER ==================== -->
+  <rect x="40" y="446" width="950" height="196" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+  <rect x="40" y="446" width="950" height="36" rx="14" fill="#1D4ED8"/>
+  <rect x="40" y="468" width="950" height="14" fill="#1D4ED8"/>
+  <text x="64" y="470" font-family="Arial, Helvetica, sans-serif" font-size="16.5" font-weight="bold" fill="#FFFFFF">LINUX KERNEL DRIVER: amdgpu.ko + amdkfd (7.2.3.31700100 · Linux 7.0.0-44)</text>
+
+  <text x="68" y="508" font-family="monospace" font-size="13.5" font-weight="bold" fill="#1E3A8A">kfd_device_queue_manager.c : add_queue_mes()  [ROCm/amdgpu@f818e1c3fa05]</text>
+  <text x="68" y="534" font-family="monospace" font-size="13.5" fill="#1E293B">• Reserves 2 kernel HQDs/pipe (4 total) → leaves 4 user HQDs (2 per pipe) for KFD</text>
+  <text x="68" y="558" font-family="monospace" font-size="13.5" font-weight="bold" fill="#991B1B">• Hardcodes KFD_MES_GANG_QUANTUM = 10000 (1 ms) &amp; PROCESS_QUANTUM = 100000 (10 ms)</text>
+  <text x="68" y="582" font-family="monospace" font-size="13.5" fill="#1E293B">• Sends MESAPI__ADD_QUEUE to MES ring · uni_mes=1 · cwsr_enable=1 · sched_policy=0</text>
+  <text x="68" y="606" font-family="monospace" font-size="13.5" fill="#475569">• Shared driver path: gfx1201 (mes_v12_0) &amp; gfx1250 (mes_v12_1); NOT gfx942 (HWS)</text>
+  <text x="68" y="628" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1E40AF">  (Host CPU is NOT in the per-kernel dispatch path — only queue create / evict / destroy.)</text>
+
+  <!-- PCIe Doorbell Bridge Box -->
+  <rect x="1030" y="446" width="1030" height="196" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <rect x="1030" y="446" width="1030" height="36" rx="14" fill="#047857"/>
+  <rect x="1030" y="468" width="1030" height="14" fill="#047857"/>
+  <text x="1054" y="470" font-family="Arial, Helvetica, sans-serif" font-size="16.5" font-weight="bold" fill="#FFFFFF">PCIe Gen5 x16 BAR — Hardware Doorbell &amp; Ring Memory Access (Bypassing Linux Kernel)</text>
+
+  <text x="1058" y="510" font-family="Arial, Helvetica, sans-serif" font-size="14.5" font-weight="bold" fill="#065F46">Used by EVERY PyTorch / vLLM / HIP kernel launch (verified live: 0 ioctl across 1,000 PyTorch launches):</text>
+  <text x="1058" y="538" font-family="monospace" font-size="13.5" fill="#1E293B">1. Userspace writes 64-byte AQL packet into ring buffer (system RAM / VRAM)</text>
+  <text x="1058" y="562" font-family="monospace" font-size="13.5" fill="#1E293B">2. Userspace atomically stores header (release) and writes write_index to MMIO Doorbell</text>
+  <text x="1058" y="586" font-family="monospace" font-size="13.5" fill="#1E293B">3. GPU Doorbell controller routes the write directly to the mapped HQD inside CP_MEC1</text>
+  <text x="1058" y="610" font-family="monospace" font-size="13.5" fill="#047857">   (If the queue is unmapped/evicted, MES intercepts the doorbell &amp; re-maps the MQD → HQD)</text>
+
+  <!-- Vertical Connectors Layer 1 -> Layer 2 -->
+  <line x1="720" y1="392" x2="720" y2="444" stroke="#2563EB" stroke-width="3.5" stroke-dasharray="8,5" marker-end="url(#arrow-blue)"/>
+  <text x="530" y="426" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#1E40AF">ioctl(CREATE_QUEUE)</text>
+
+  <line x1="1540" y1="392" x2="1540" y2="444" stroke="#059669" stroke-width="4" marker-end="url(#arrow-green)"/>
+  <text x="1556" y="426" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#065F46">AQL Packet + MMIO Doorbell Write</text>
+
+  <!-- ==================== LAYER 3: ON-GPU HARDWARE & FIRMWARE (RX 9070 XT gfx1201) ==================== -->
+  <rect x="40" y="680" width="2020" height="726" rx="16" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+  <rect x="40" y="680" width="2020" height="40" rx="16" fill="#0F172A"/>
+  <rect x="40" y="706" width="2020" height="14" fill="#0F172A"/>
+  <text x="64" y="706" font-family="Arial, Helvetica, sans-serif" font-size="17.5" font-weight="bold" fill="#38BDF8">ON-GPU SILICON &amp; FIRMWARE: AMD Radeon RX 9070 XT (gfx1201 · Navi48 · PCI 0000:03:00.0 · 317 W TBP · 100 MHz wall_clock64)</text>
+
+  <!-- Vertical Connectors Layer 2 -> Layer 3 -->
+  <line x1="380" y1="642" x2="380" y2="740" stroke="#2563EB" stroke-width="3.5" stroke-dasharray="8,5" marker-end="url(#arrow-blue)"/>
+  <text x="394" y="668" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#1E40AF">MESAPI__ADD_QUEUE (MQD + 1 ms gang_quantum)</text>
+
+  <line x1="1540" y1="642" x2="1540" y2="740" stroke="#059669" stroke-width="4" marker-end="url(#arrow-green)"/>
+  <text x="1556" y="668" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#065F46">Doorbell Wake + AQL Ring Fetch</text>
+
+  <!-- Box 3A: MES (Micro Engine Scheduler) -->
+  <rect x="68" y="746" width="580" height="368" rx="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+  <text x="88" y="778" font-family="Arial, Helvetica, sans-serif" font-size="18.5" font-weight="bold" fill="#1E3A8A">MES — Micro Engine Scheduler</text>
+  <text x="88" y="803" font-family="monospace" font-size="13" font-weight="bold" fill="#1D4ED8">FW: mes_fw = 0x97 (151) · mes_kiq = 0x97 · uni_mes = 1</text>
+  <line x1="88" y1="816" x2="628" y2="816" stroke="#BFDBFE" stroke-width="1.5"/>
+  <text x="88" y="842" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#1E293B">• On-GPU microcontroller replacing legacy HWS (gfx942).</text>
+  <text x="88" y="866" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#1E293B">• Maps user MQDs breadth-first across Pipe 0 &amp; Pipe 1.</text>
+  <text x="88" y="890" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#92400E">  → With 2–3 HIP streams, dependent queues can collide</text>
+  <text x="88" y="910" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#92400E">    on the same pipe (TheRock#9228 "spawn lottery").</text>
+  <text x="88" y="938" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#1E293B">• Time-slices gangs &amp; processes; triggers CWSR via RLC.</text>
+  <rect x="88" y="958" width="540" height="72" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.8"/>
+  <text x="102" y="982" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#991B1B">PR #10 Hypothesis A (pending patched-host sweep):</text>
+  <text x="102" y="1003" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#7F1D1D">1 ms gang_quantum expires → MES yields HQD at next</text>
+  <text x="102" y="1021" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#7F1D1D">AQL acquire fence (AGT/SYS) or completion_signal.</text>
+  <text x="88" y="1060" font-family="monospace" font-size="12.5" fill="#475569">Graphics CP: CP_PFP fw 3220 · CP_ME fw 3110</text>
+  <text x="88" y="1082" font-family="monospace" font-size="12.5" fill="#475569">SDMA0/1: fw 7966358 (2 engines × 6 queues)</text>
+  <text x="88" y="1102" font-family="monospace" font-size="12.5" fill="#475569">RLC: fw 12484000 · PMFW/SMU: fw 00.104.80.00</text>
+
+  <!-- Bidirectional On-GPU Runtime Link: MES <-> CP_MEC1 (Not independent!) -->
+  <line x1="648" y1="868" x2="722" y2="868" stroke="#2563EB" stroke-width="3.5" stroke-dasharray="7,4" marker-end="url(#arrow-blue)"/>
+  <text x="685" y="846" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#1E40AF" text-anchor="middle">Map MQDs</text>
+  <text x="685" y="860" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#1E40AF" text-anchor="middle">&amp; Preempt</text>
+
+  <line x1="726" y1="924" x2="652" y2="924" stroke="#DC2626" stroke-width="3" marker-end="url(#arrow-red)"/>
+  <text x="685" y="944" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#991B1B" text-anchor="middle">Quantum /</text>
+  <text x="685" y="958" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#991B1B" text-anchor="middle">Yield (GPU)</text>
+
+  <!-- Box 3B: Command Processor (CP) — CP_MEC1 2-Pipe × 4-HQD Layout -->
+  <rect x="730" y="746" width="1304" height="368" rx="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.5"/>
+  <text x="752" y="778" font-family="Arial, Helvetica, sans-serif" font-size="18.5" font-weight="bold" fill="#065F46">CP_MEC1 — Micro Engine Compute (RS64 FW: 3490 / 0xda2) · 2 Pipes × 4 HQDs = 4 User + 4 Kernel HQDs</text>
+
+  <!-- PIPE 0 (Left): Shows TheRock #9228/#9297 BARRIER_AND Ping-Pong Collision -->
+  <rect x="752" y="794" width="636" height="232" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+  <rect x="752" y="794" width="636" height="30" rx="10" fill="#FEF3C7"/>
+  <rect x="752" y="812" width="636" height="12" fill="#FEF3C7"/>
+  <text x="768" y="815" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#92400E">MEC Pipe 0 (4 HQDs) — Collision Case: BARRIER_AND Ping-Pong (#9228 / #9297)</text>
+
+  <!-- Pipe 0 User HQDs -->
+  <rect x="768" y="836" width="235" height="94" rx="7" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <text x="885" y="857" font-family="monospace" font-size="13" font-weight="bold" fill="#065F46" text-anchor="middle">User HQD 0 (Busy Queue)</text>
+  <text x="780" y="877" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#1E293B">• Running small kernels (bar=1)</text>
+  <text x="780" y="895" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#92400E">• At bar=1 EOP wait, sees HQD 1</text>
+  <text x="780" y="913" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#92400E">  → calls AqlBarrierBitOffload!</text>
+
+  <rect x="1138" y="836" width="235" height="94" rx="7" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <text x="1255" y="857" font-family="monospace" font-size="13" font-weight="bold" fill="#92400E" text-anchor="middle">User HQD 1 (Blocked Queue)</text>
+  <text x="1150" y="877" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#1E293B">• Waiting on AQL BARRIER_AND</text>
+  <text x="1150" y="895" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#92400E">• barrier_retry=1, QUE_SLEEP=0x40</text>
+  <text x="1150" y="913" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#92400E">• Wakes → fails → sleeps again</text>
+
+  <!-- Ping-Pong Bidirectional Arrows between HQD 0 and HQD 1 -->
+  <line x1="1005" y1="868" x2="1133" y2="868" stroke="#D97706" stroke-width="2.8" marker-end="url(#arrow-amber)"/>
+  <text x="1070" y="860" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#B45309" text-anchor="middle">Offload / Switch</text>
+  <line x1="1133" y1="900" x2="1005" y2="900" stroke="#D97706" stroke-width="2.8" marker-end="url(#arrow-amber)"/>
+  <text x="1070" y="917" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#B45309" text-anchor="middle">Reconnect (2×)</text>
+
+  <!-- Pipe 0 Kernel HQDs + Summary -->
+  <rect x="768" y="942" width="180" height="30" rx="5" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="858" y="962" font-family="monospace" font-size="12" fill="#64748B" text-anchor="middle">Kernel HQD (Rsvd)</text>
+  <rect x="956" y="942" width="180" height="30" rx="5" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="1046" y="962" font-family="monospace" font-size="12" fill="#64748B" text-anchor="middle">Kernel HQD (Rsvd)</text>
+  <text x="1148" y="962" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#B45309">Cost: +7–47 µs/kernel (3–15×)</text>
+  <text x="768" y="996" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#78350F">• Causal proof: QUE_SLEEP 0x01→35.1 µs · 0x40→18.6 µs · 0xff→3.5 µs</text>
+  <text x="768" y="1014" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#78350F">• Workaround: GPU_MAX_HW_QUEUES=2 (forces separate pipes) · MI400 uses HW ADCQ</text>
+
+  <!-- PIPE 1 (Right): Clean Isolation + PR #10 Single-Queue Stall -->
+  <rect x="1406" y="794" width="606" height="232" rx="10" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+  <rect x="1406" y="794" width="606" height="30" rx="10" fill="#DCFCE7"/>
+  <rect x="1406" y="812" width="606" height="12" fill="#DCFCE7"/>
+  <text x="1422" y="815" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#065F46">MEC Pipe 1 (4 HQDs) — No Pipe Collision vs. PR #10 Single-Queue Stall</text>
+
+  <!-- Pipe 1 User HQDs -->
+  <rect x="1422" y="836" width="275" height="94" rx="7" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+  <text x="1559" y="857" font-family="monospace" font-size="13" font-weight="bold" fill="#991B1B" text-anchor="middle">User HQD 2 (Single Queue &gt;~1 ms)</text>
+  <text x="1434" y="877" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#1E293B">• Alone on pipe (GPU_MAX_HW_QUEUES=1)</text>
+  <text x="1434" y="895" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#991B1B">• Kernel &gt;~1.01–1.05 ms + acq≠NONE/sig≠0</text>
+  <text x="1434" y="913" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#991B1B">• Still hits +230–290 µs stall (#13775)!</text>
+
+  <rect x="1712" y="836" width="284" height="94" rx="7" fill="#F0FDF4" stroke="#10B981" stroke-width="1.8"/>
+  <text x="1854" y="857" font-family="monospace" font-size="13" font-weight="bold" fill="#065F46" text-anchor="middle">User HQD 3 (Isolated / Helper)</text>
+  <text x="1724" y="877" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#1E293B">• Blocked waiter alone on Pipe 1:</text>
+  <text x="1724" y="895" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#047857">  IQ timer never arms (2.35 µs/kernel)</text>
+  <text x="1724" y="913" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#047857">• Short &lt;1 ms spins here suppress #13775</text>
+
+  <!-- Pipe 1 Kernel HQDs + Summary -->
+  <rect x="1422" y="942" width="180" height="30" rx="5" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="1512" y="962" font-family="monospace" font-size="12" fill="#64748B" text-anchor="middle">Kernel HQD (Rsvd)</text>
+  <rect x="1610" y="942" width="180" height="30" rx="5" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="1700" y="962" font-family="monospace" font-size="12" fill="#64748B" text-anchor="middle">Kernel HQD (Rsvd)</text>
+  <text x="1802" y="962" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#065F46">Total User HQDs = 4</text>
+  <text x="1422" y="996" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7F1D1D">• PR #10 Hypothesis B: pipe-level ~1 ms dispatch-inactivity timer in MEC/MES FW</text>
+  <text x="1422" y="1014" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#065F46">• Mitigations: 2 independent non-blocking streams (-62%) or raw HSA acq=NONE (rel=SYS)</text>
+
+  <!-- Bottom strip inside CP_MEC1 -->
+  <rect x="752" y="1038" width="1260" height="62" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="768" y="1062" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A">What CP_MEC1 does on every AQL packet:</text>
+  <text x="768" y="1084" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#334155">Fetches 64-byte AQL packets from mapped User HQDs (0–3) → decodes to compute dispatches → evaluates bar=1 / BARRIER_AND / GL2 acquire-release fences / completion_signal → feeds SPI.</text>
+
+  <!-- Arrow CP_MEC1 -> SPI / Shader Array -->
+  <line x1="1380" y1="1114" x2="1380" y2="1162" stroke="#059669" stroke-width="4" marker-end="url(#arrow-green)"/>
+  <text x="1396" y="1144" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#065F46">Workgroup Dispatch → SPI (Shader Processor Input)</text>
+
+  <!-- Bottom Row inside GPU: Cross-Arch Comparison + Shader Execution Array -->
+  <rect x="68" y="1168" width="580" height="216" rx="12" fill="#F8FAFC" stroke="#64748B" stroke-width="2"/>
+  <text x="88" y="1198" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#334155">Cross-Generation Comparison</text>
+  <line x1="88" y1="1212" x2="628" y2="1212" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="88" y="1238" font-family="monospace" font-size="12.5" font-weight="bold" fill="#991B1B">• gfx1201 (Navi48): RS64 MEC · MES · 2 pipes</text>
+  <text x="88" y="1258" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#475569">  Hits BOTH #13775 (~265 µs &gt;1 ms) &amp; #9228 (3–15×).</text>
+  <text x="88" y="1284" font-family="monospace" font-size="12.5" fill="#92400E">• gfx1100 (7900 XTX): RS64 MEC · MES · 4 pipes</text>
+  <text x="88" y="1304" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#475569">  #9228 needs ≥4 waiting streams to collide on a pipe.</text>
+  <text x="88" y="1330" font-family="monospace" font-size="12.5" font-weight="bold" fill="#1D4ED8">• gfx942 (MI308X): Legacy HWS (NO MES)</text>
+  <text x="88" y="1350" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1D4ED8">  0.0 µs stall on stall_repro (.pftrace verified).</text>
+  <text x="88" y="1372" font-family="monospace" font-size="12" fill="#475569">• gfx1250 (MI400): HW ADCQ avoids #9228; shares MES path.</text>
+
+  <!-- Shader Execution Array -->
+  <rect x="730" y="1168" width="1304" height="216" rx="12" fill="#0F172A" stroke="#334155" stroke-width="2"/>
+  <text x="754" y="1202" font-family="Arial, Helvetica, sans-serif" font-size="18.5" font-weight="bold" fill="#38BDF8">SPI → Shader Engines &amp; Compute Units (gfx1201 · RDNA4)</text>
+  <text x="754" y="1230" font-family="monospace" font-size="14" fill="#E2E8F0">4 Shader Engines × 2 Shader Arrays (array_count = 8) × 8 CUs/SA = 64 CUs  ·  128 SIMD32</text>
+
+  <rect x="754" y="1248" width="298" height="68" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="903" y="1275" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Shader Engine 0</text>
+  <text x="903" y="1298" font-family="monospace" font-size="12.5" fill="#94A3B8" text-anchor="middle">2 SA · 16 CUs · 32 SIMD32</text>
+
+  <rect x="1072" y="1248" width="298" height="68" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="1221" y="1275" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Shader Engine 1</text>
+  <text x="1221" y="1298" font-family="monospace" font-size="12.5" fill="#94A3B8" text-anchor="middle">2 SA · 16 CUs · 32 SIMD32</text>
+
+  <rect x="1390" y="1248" width="298" height="68" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="1539" y="1275" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Shader Engine 2</text>
+  <text x="1539" y="1298" font-family="monospace" font-size="12.5" fill="#94A3B8" text-anchor="middle">2 SA · 16 CUs · 32 SIMD32</text>
+
+  <rect x="1708" y="1248" width="302" height="68" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="1859" y="1275" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Shader Engine 3</text>
+  <text x="1859" y="1298" font-family="monospace" font-size="12.5" fill="#94A3B8" text-anchor="middle">2 SA · 16 CUs · 32 SIMD32</text>
+
+  <text x="754" y="1346" font-family="monospace" font-size="13.5" fill="#34D399">• Wave32 · 16 waves/SIMD (2,048 max waves) · FP8 WMMA: 2,048 FLOPs/cycle/CU (389.3 TFLOPS @ 2.97 GHz)</text>
+  <text x="754" y="1367" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#94A3B8">• Once waves land on CUs, FP8 GEMM runs at ~90–92% estimated WMMA_Util; both #13775 and #9228 originate upstream in CP_MEC1 / MES.</text>
+
+  <!-- ==================== LAYER 4: REAL AI WORKLOAD -> ISSUE MAPPING ==================== -->
+  <rect x="40" y="1426" width="2020" height="140" rx="14" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+  <rect x="40" y="1426" width="2020" height="34" rx="14" fill="#1E293B"/>
+  <rect x="40" y="1446" width="2020" height="14" fill="#1E293B"/>
+  <text x="64" y="1449" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#F8FAFC">REAL AI WORKLOAD MAPPING — Which Workloads Hit Which gfx1201 Bug? (Both Run on the Same Fast AQL → CP_MEC1 Path)</text>
+
+  <!-- Card 1: LLM Decode -->
+  <rect x="64" y="1472" width="635" height="80" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <text x="82" y="1496" font-family="Arial, Helvetica, sans-serif" font-size="14.5" font-weight="bold" fill="#92400E">1. LLM Decode (Small Batch: 20–400 µs kernels &lt; 1 ms)</text>
+  <text x="82" y="1518" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1E293B">→ Hits TheRock #9228 / #9297 (+7–47 µs/kernel, vLLM TP4 ~2× slower)</text>
+  <text x="82" y="1539" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#78350F">   Trigger: MoE aux stream (BARRIER_AND) collides on Pipe 0 · Fix: GPU_MAX_HW_QUEUES=2</text>
+
+  <!-- Card 2: LLM Prefill / Training / Diffusion -->
+  <rect x="720" y="1472" width="655" height="80" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+  <text x="738" y="1496" font-family="Arial, Helvetica, sans-serif" font-size="14.5" font-weight="bold" fill="#991B1B">2. LLM Prefill · Training · Diffusion (1.2–16+ ms kernels &gt; ~1 ms)</text>
+  <text x="738" y="1518" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1E293B">→ Hits PR #10 / #13775 (+230–290 µs/kernel: 2048×8192² -15–20%, 8192³ -5.7%)</text>
+  <text x="738" y="1539" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#7F1D1D">   Trigger: Single queue + HIP default AQL acq=SYS/AGT · Mitigate: 2 streams or acq=NONE</text>
+
+  <!-- Card 3: Synthetic Probes -->
+  <rect x="1396" y="1472" width="640" height="80" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+  <text x="1414" y="1496" font-family="Arial, Helvetica, sans-serif" font-size="14.5" font-weight="bold" fill="#1E3A8A">3. Diagnostic Probes (stall_repro.hip · queue_repro.hip)</text>
+  <text x="1414" y="1518" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1E293B">→ Only these tiny spin kernels are synthetic — used to isolate exact thresholds</text>
+  <text x="1414" y="1539" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1E40AF">   (e.g. ~1.01–1.05 ms cliff, QUE_SLEEP sweep) without memory/thermal noise.</text>
+</svg>
